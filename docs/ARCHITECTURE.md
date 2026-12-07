@@ -1,0 +1,215 @@
+# Software Architecture: Claims Mailer
+
+Companion to `PRD.md`. This document says how the system is built and which rules the code structure enforces. Product behavior lives in the PRD; screens live in `UI_UX.md`.
+
+## 1. Design philosophy
+
+Applied from Lauren Tan's "All Code Is Slop (Except Mine)" and suited to a one-time delivery with no maintenance:
+
+1. **Make mistakes inexpressible.** Prefer a design where a wrong action cannot be written (types, one sending function, a state machine) over a rule that asks people to be careful.
+2. **Where a mistake is still possible, catch it with an automated check** that fails the build and says what to do instead.
+3. **Prose is the last layer.** Comments are banned; rationale lives in `docs/ADR/` and in names, types and tests.
+4. **Keep the repository clean.** Coding agents copy whatever patterns they find, so no workarounds, no dead code, one pattern per problem.
+5. **Spend most effort on verification:** run the real app, drive it like a user, keep evidence.
+
+Cost ordering of defenses, cheapest first: structure and types, static analysis, runtime and property verification, prose, human review.
+
+## 2. System context
+
+```
+Client browser ──HTTPS──▶  [ Claims Mailer: one process ]  ──▶ Amazon SES ──▶ recipients
+Recipient browser ─HTTPS─▶   web + worker + SQLite file          │
+Amazon SNS ──HTTPS webhook──▶  (bounces, complaints)  ◀──────────┘
+Developer browser ─HTTPS─▶   /admin
+```
+
+One process holds the web server and one background worker thread. One SQLite file holds all state. A file lock prevents a second process from starting.
+
+## 3. Stack
+
+Python 3.12, FastAPI with synchronous routes, Jinja2 templates with HTMX for small page updates, SQLite via the standard library (hand-written parameterized SQL in repository classes), boto3 (SES v2). Allowed runtime dependencies: fastapi, uvicorn, jinja2, python-multipart, boto3, openpyxl, argon2-cffi, pyotp, cryptography. Dev: pytest, hypothesis, ruff, mypy, import-linter, playwright, mutmut, coverage, pip-audit. Anything else needs an ADR and an update to `ALLOWED_DEPS.txt`, which a check enforces.
+
+Why this shape: fewer dependencies and no ORM means fewer breakages years later; sync code is easier to reason about for crash-safety; SQLite needs no maintenance at 500 emails a day.
+
+## 4. Layers and dependency rules
+
+```
+src/mailer/
+  domain/         pure logic, no I/O. values, states, scheduler, rendering, tokens, policy, ports
+  application/    use cases. importing, campaigns, sending, unsubscribing, events, auth, licensing
+  infra/          adapters. db/ (repositories, migrations), mail/ (ses_gateway, fake_gateway),
+                  files/ (csv_reader, xlsx_reader), system (clock, rng, secrets)
+  web/            FastAPI routes, templates, static (no external assets)
+  bootstrap.py    composition root: the only module allowed to import infra and web together
+  config.py       typed settings from environment, validated at startup
+tests/            unit/ property/ integration/ e2e/ guardrails/
+tools/            checks/ (custom lint), driver/ (verification driver)
+docs/             ADR/, RUNBOOK.md
+```
+
+Enforced with import-linter contracts (build fails on violation):
+
+- `domain` imports nothing from `application`, `infra`, `web`.
+- `application` imports only `domain`. It talks to the outside through ports defined in `domain/ports.py`.
+- `web` imports `application` and `domain`, never `infra`.
+- `infra` imports `domain` and implements its ports.
+- `boto3` is imported only in `infra/mail/ses_gateway.py`. `sqlite3` only in `infra/db/`. `openpyxl` and `csv` only in `infra/files/`.
+- The directory names double as context for coding agents: if a file does I/O it belongs in `infra`, if it decides something it belongs in `domain`.
+
+## 5. Ports (interfaces defined in domain)
+
+`Clock` (now in UTC), `Rng` (seedable randomness for scheduling), `SecretSource` (cryptographic randomness for codes), `MailGateway` (send one message, returns provider id or a classified error), `LicenseProvider` (status: active or suspended), repositories for recipients, campaigns, suppressions, sessions, events, audit.
+
+Real adapters live in `infra`; tests use fakes. Nothing in `domain` or `application` may read the system clock, call `random`, or sleep. A check enforces it. This is what makes the scheduler and the worker testable with a controllable clock.
+
+`LicenseProvider` is deliberately the single seam for the undecided hosting and license design (PRD D4): v1 reads a database flag toggled from `/admin`; a remote check can replace it later without touching other code.
+
+## 6. Scheduler (pure function, `domain/scheduler.py`)
+
+Signature, in prose: given the recipients still to place, the existing load per day, the current time, the config and an `Rng`, return a plan mapping each recipient to a send time. No I/O.
+
+Rules:
+
+1. **Day allocation.** Starting today (if today is a sending day and enough window remains) and then following sending days, give each day capacity = effective daily cap(day index) minus what is already scheduled that day. Effective cap follows the ramp (section 11). Fill days in order. Leftovers roll forward.
+2. **Shuffle** the recipients with the seeded `Rng` so same-domain addresses do not cluster.
+3. **Batch sizes.** For a day with n recipients, draw random batch sizes in [MIN_BATCH, MAX_BATCH] that sum to exactly n. If n < MIN_BATCH there is one batch of n. Batch order is random.
+4. **Slots.** The usable window (08:00 to 18:00 in SEND_TIMEZONE, or the remainder if starting mid-day, after a small start buffer) is divided into contiguous slots, each proportional to its batch size. DST is handled per local date.
+5. **Times inside a slot.** Random offsets, sorted, with MIN_GAP seconds enforced between consecutive emails (subtract the total mandatory gaps from the slot length, sample, sort, add back i times the gap).
+6. **Hourly cap.** Verify no rolling hour exceeds MAX_PER_HOUR. If violated, resample (bounded attempts); if still violated, fall back to evenly spaced times with jitter. The function always returns a valid plan.
+
+Invariants checked by property tests for any input: every recipient appears exactly once; times are inside the window; times are strictly increasing within a day with the minimum gap; batch sizes obey the bounds and sum to n; per-day counts never exceed capacity; hourly cap holds; same seed gives the same plan.
+
+## 7. Recipient state machine (`domain/states.py`)
+
+| From | To | Trigger |
+|------|----|---------|
+| pending | scheduled | campaign scheduled |
+| scheduled | sending | worker claims a due recipient |
+| scheduled | suppressed | suppression found at send time |
+| scheduled | cancelled | campaign cancelled |
+| sending | sent | provider accepted the message |
+| sending | scheduled | transient error and attempts remain (new retry time) |
+| sending | failed | permanent error or attempts exhausted |
+| sending | needs_review | startup found a stale "sending" claim |
+| needs_review | sent | client says it was sent |
+| needs_review | scheduled | client says send again |
+| sent | bounced | hard-bounce event |
+| sent | complained | complaint event |
+
+Terminal: failed, suppressed, cancelled, bounced, complained. Any other transition is a programming error and raises. The transition table is data, and a test compares it to this document's table, so the diagram cannot silently drift from the code.
+
+## 8. Sending pipeline (`application/sending.py`)
+
+`sending.py` is the only module allowed to call `MailGateway`. OTP emails go through the same module as a transactional category (outside the daily cap, but rate limited). A check enforces this single call site.
+
+Worker loop, one tick every few seconds:
+
+1. If license is suspended, or sending is paused, or the guard has tripped: do nothing.
+2. Select recipients with status `scheduled` and `send_at <= now`, oldest first, at most a few per tick.
+3. For each: in one database transaction re-check suppression, re-check the daily cap, and change the status to `sending` with an attempt record. This claim happens before any network call.
+4. Call the gateway outside the transaction.
+5. Record the outcome in a second transaction: `sent` with the provider message id, or retry or failed according to the error class.
+
+Crash safety: at startup, any recipient still `sending` becomes `needs_review`. The app never resends on its own when the outcome is unknown. This trades a rare manual click for a hard guarantee of no duplicates.
+
+Lateness: if the process was down and a send is more than GRACE minutes late, the remaining recipients of that day are re-planned over the remaining window (or the next sending day). No catch-up burst, ever.
+
+Error classes (domain type): transient (throttling, network, 5xx), permanent (invalid address, rejected), configuration (credentials, unverified identity, sandbox). Configuration errors pause all sending and show an explanation; they do not burn retries.
+
+## 9. Compliance machinery
+
+- **Footer and headers are system-owned.** `domain/rendering.py` builds each message from the template body plus a mandatory footer (postal address, unsubscribe link). The edit form cannot touch them. Rendering fails if either is missing, so a code path that skips them cannot send.
+- **Headers:** `List-Unsubscribe` (https URL) and `List-Unsubscribe-Post: List-Unsubscribe=One-Click`. A contract test confirms the provider keeps them. From is on the sending subdomain; Reply-To is the client's real mailbox.
+- **Unsubscribe token:** URL-safe encoding of the normalized email and campaign id plus an HMAC-SHA256 tag keyed by `UNSUBSCRIBE_SECRET`, compared in constant time. No expiry (unsubscribe links must work forever). `GET` shows a confirm page and changes nothing (mail scanners prefetch links); `POST` unsubscribes and is idempotent and also serves the one-click header.
+- **Suppression** is a table keyed by normalized email, reasons: unsubscribed, hard_bounce, complaint, manual. Rows are never deleted by the app.
+- **Events webhook:** `POST /events/ses` verifies the SNS signature (certificate host must match the SNS domain pattern, topic ARN must match config), handles subscription confirmation, deduplicates by SNS message id, then applies suppression and state changes. Unverifiable messages get a 4xx and are logged.
+- **Auto-pause guard:** after at least MIN_SAMPLE sends in the rolling window, if bounce rate or complaint rate crosses its threshold, set the paused-by-guard flag. Only an explicit client resume clears it.
+
+## 10. Data model (SQLite, WAL mode, UTC ISO-8601 timestamps)
+
+Migrations are numbered `.sql` files applied in order at startup, each in a transaction, recorded in `schema_migrations`. There are no down-migrations; a pre-migration backup is taken automatically.
+
+| Table | Key columns |
+|-------|-------------|
+| users | id, email (unique, normalized), role (client or developer), password_hash and totp_secret (developer only) |
+| otp_challenges | id, user_id, code_hash, expires_at, attempts, consumed_at |
+| sessions | id_hash, user_id, created_at, last_seen_at, expires_at |
+| template | singleton row: subject, body_text, updated_at |
+| campaigns | id, created_at, name, source_filename, subject_snapshot, body_snapshot, status, total |
+| recipients | id, campaign_id, email, first_name, last_name, company, list_type, status, send_at, attempt_count, last_error_code, provider_message_id, sent_at; unique(campaign_id, email) |
+| send_attempts | id, recipient_id, started_at, finished_at, outcome, error_code, provider_message_id |
+| suppressions | email (primary key), reason, created_at, source_campaign_id |
+| provider_events | sns_message_id (unique), received_at, kind, processed_at |
+| audit_log | id, at, actor, action, detail_json |
+| app_state | singleton: paused, paused_by_guard, license_status, license_changed_at, first_send_day |
+
+Campaigns snapshot the template at scheduling time so later edits cannot change a scheduled campaign. All SQL is parameterized; a check rejects any `execute` call whose SQL is not a string literal.
+
+## 11. Configuration and defaults
+
+All settings come from environment variables, parsed into one typed immutable object at startup. Missing or invalid required values stop the app with a message naming the variable. Required (no default, by design): `SEND_TIMEZONE`, `POSTAL_ADDRESS`, `COMPANY_NAME`, `SENDER_ADDRESS`, `REPLY_TO_ADDRESS`, `PUBLIC_BASE_URL`, `UNSUBSCRIBE_SECRET`, `CLIENT_EMAIL`, `SNS_TOPIC_ARN`, AWS region and credentials source.
+
+| Setting | Default |
+|---------|---------|
+| Daily cap / campaign max | 500 / 500 |
+| Window | 08:00 to 18:00 local |
+| Sending days | Monday to Friday |
+| Batch size | 20 to 150 |
+| Minimum gap | 20 seconds |
+| Max per rolling hour | 75 |
+| Ramp (cap by sending-day index) | 50, 100, 150, 200, 300, 400, then 500; can be disabled |
+| Retry attempts / backoff | 3 / 2, 10, 30 minutes |
+| Lateness grace | 30 minutes |
+| OTP | 6 digits, 10 minute expiry, 5 attempts, 15 minute lockout |
+| Session | 60 minutes idle, 8 hours absolute |
+| Guard | at least 50 sends; pause at bounce rate of 5 percent or complaint rate of 0.1 percent |
+| Recipient data retention | 90 days after campaign completion; suppressions kept forever |
+| Backups | daily, keep 14 |
+
+These are product choices, not provider-documented limits; they can be tuned without code changes where marked configurable.
+
+## 12. Error handling
+
+Errors are values in `domain` (typed results), exceptions only for programmer errors. Bare `except` and `except Exception` are banned except in two allow-listed places: the worker's top-level loop (log, back off, continue) and the web layer's last-resort handler (log, show a generic page with a reference id). Every user-facing error maps to a plain-language message defined in one module.
+
+## 13. Observability
+
+JSON logs to stdout, emails masked, one correlation id per request and per send attempt. `/healthz` reports database reachable, worker alive (heartbeat age), license state, and a startup self-check summary (config valid, SES identity verified, sandbox status, DNS checks that can be done). The same data renders on a Status page for the client. Diagnostics export is the same data plus recent error counts, redacted.
+
+## 14. Verification strategy (maps to the defense ordering)
+
+1. **Structure:** layers, ports, state machine, mandatory-footer rendering, single send site.
+2. **Static analysis:** strict mypy, ruff with banned APIs, import-linter, custom checks in `tools/checks/` (section 15). Each check's message tells the author what to do instead.
+3. **Runtime verification:** end-to-end scenarios driven through the real web app with a fake gateway and fake clock via `tools/driver`; screenshots saved as evidence. Contract tests for the SES adapter using SES simulator addresses (success, bounce, complaint, suppression-list), run manually and marked as such.
+4. **Property and stateful tests (hypothesis):** scheduler invariants; CSV and XLSX fuzzing; a stateful machine that performs random sequences of schedule, tick, crash, restart, duplicate event, unsubscribe and checks the three global invariants (no duplicate sends, no suppressed sends, never over cap).
+5. **Mutation testing** (mutmut) on `domain/scheduler.py`, `domain/states.py` and `application/sending.py`. Surviving mutants are treated as missing tests.
+6. **Prose:** `AGENTS.md`, ADRs, runbook. Smallest layer.
+7. **Human and cross-agent review:** every phase is reviewed by a different coding agent than the one that wrote it, using the review prompt.
+
+When any defect is found, the order is: add a check or restructure so it cannot recur, clean up any copies of the bad pattern, add a test that reproduces it. Never fix with a comment.
+
+## 15. Custom checks (`tools/checks/`)
+
+Each prints the file, the line, and what to do instead.
+
+- `no_comments`: fails on any `#` comment except `type: ignore[code]`, `noqa: CODE` and `pragma: no cover`. Message: move the reason into a name, a type, a test, or `docs/ADR/`.
+- `single_send_site`: provider send calls only in `infra/mail/ses_gateway.py`; gateway calls only in `application/sending.py`.
+- `banned_calls`: `datetime.now/utcnow`, `time.time`, `time.sleep`, `random.*`, `print`, `eval`, `exec`, `pickle`, `subprocess`, `os.system`, direct environment reads outside `config.py`. Message names the port to use.
+- `sql_literals`: every `execute` or `executemany` first argument must be a string literal.
+- `no_safe_filter`: Jinja templates may not use `|safe` or autoescape off.
+- `deps_allowlist`: dependencies in `pyproject.toml` must match `ALLOWED_DEPS.txt`.
+- `limits`: file under 400 lines, functions under 10 cyclomatic complexity and 5 parameters, no `Any`, no TODO or FIXME.
+- Canary tests in `tests/guardrails/` contain a deliberately violating sample for each check and assert it fails, so a guardrail cannot silently stop working.
+
+## 16. Security notes
+
+Sessions are random ids stored hashed. Cookies are `Secure`, `HttpOnly`, `SameSite=Lax`. CSRF token on every state-changing form. OTP and admin login are rate limited by account and by IP. Uploads are capped in size and row count, parsed without executing anything, and cell values beginning with `=`, `+`, `-` or `@` are stored as plain text and neutralized in exports. Admin uses Argon2 password hashing and TOTP. Secrets never appear in logs or diagnostics.
+
+## 17. Decisions recorded (short ADR list; full files in `docs/ADR/`)
+
+- ADR-1: Single process, SQLite, synchronous code.
+- ADR-2: SES on a separate sending subdomain; Reply-To to the client mailbox.
+- ADR-3: Needs-review instead of automatic resend after crash.
+- ADR-4: Comments banned; rationale in ADRs.
+- ADR-5: License behind an interface; mechanism deferred (PRD D4).
+- ADR-6: Warm-up ramp on by default.
