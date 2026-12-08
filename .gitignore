@@ -1,6 +1,15 @@
 __pycache__/
 *.py[cod]
 *.egg-info/
+.env
+.env.*
+!.env.example
+*.db
+*.db-wal
+*.db-shm
+data/
+backups/
+.venv/
 .coverage
 .hypothesis/
 .import_linter_cache/

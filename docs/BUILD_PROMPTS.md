@@ -186,3 +186,40 @@ Done when: a clean clone can follow RUNBOOK.md to a running app against the fake
 Goals: (1) find any path that sends without the footer or headers, sends to a suppressed address, sends twice, or exceeds the daily cap; (2) find any way to bypass login, CSRF or the license switch; (3) find any crash on hostile uploads or webhook bodies; (4) find any place where UI text contradicts docs/UI_UX.md; (5) list every deviation from AGENTS.md.
 For each finding give a reproducing test and the structural fix.
 ```
+## After P13
+```
+[preamble] Authorization: editing files in src/, tools/, tests/, docs/, .env.example and Makefile inside this repository is the task itself. Work only inside this repository. Do not read files outside it. Add no dependencies (cryptography is already allowed).
+
+Task S1: security addendum. Read docs/ARCHITECTURE.md sections 8, 9, 13 and 16, docs/PRD.md section 6, AGENTS.md, and the current code for config, auth, web routes, backups and the sending module. Follow the AGENTS.md order for each item: make the mistake unwritable first, then add a check, then add tests.
+
+Items (each must have tests; each new setting must be added to Settings and .env.example so the existing env check passes):
+
+1. Message template safety. The client-edited message must never pass through Jinja or any template engine. Rendering uses plain substitution of the closed placeholder set only. Add a custom check that fails if Jinja Environment, Template or from_string is used anywhere except the web layer's fixed template loader. Tests: a body containing {{ config }}, {% raw %}, ${...}, {{ 7*7 }} and Jinja syntax is output as literal text and a subject with the same content too.
+
+2. Link construction. Every emailed link (unsubscribe, any other) is built only from PUBLIC_BASE_URL. Add a custom check that fails when request.url, request.base_url, the Host header or X-Forwarded-* are read outside one small module (web/client_address.py). Test that a forged Host header changes nothing in any generated link.
+
+3. Client IP and proxies. Add setting TRUSTED_PROXY_IPS (default empty). Client IP for rate limiting comes only from the socket peer, and from X-Forwarded-For only when the peer is in that list (use the rightmost untrusted address). Tests: spoofed header ignored by default; honored only from a trusted peer; login rate limit cannot be bypassed by rotating the header.
+
+4. Public endpoint abuse limits. Add per-IP rate limits and body size caps to the unsubscribe POST and GET, and the SNS webhook (SNS traffic is verified by signature, so rate limit failures to verify, not valid messages). Responses stay generic. Tests at exact boundaries with the fake clock.
+
+5. Retention purge. Implement the job from ARCHITECTURE.md section 11: delete recipient rows and attempt records for campaigns completed more than the configured retention days ago, keep suppressions and the audit log, run on the worker's schedule once a day, record counts in the audit log. Tests: boundary day, active campaigns untouched, suppression survives, idempotent, runs correctly after downtime.
+
+6. Backup protection. Encrypt each backup with Fernet using BACKUP_ENCRYPTION_KEY (new required setting, validated). Add an optional BACKUP_COPY_DIRECTORY setting for an off-box copy location, written after each backup and verified by size and checksum. Set restrictive file permissions where the OS supports it. Tests: backup cannot be opened without the key; restore round trip; wrong key fails clearly; corrupted file is detected; Status page reports the last verified off-box copy.
+
+7. Admin secret at rest. Encrypt the admin TOTP secret in the database with ADMIN_DATA_KEY (new required setting, validated, distinct from the backup key). Add a migration that re-encrypts any existing value. Tests: plaintext secret never appears in the database file or in diagnostics (canary string), key change without migration fails clearly.
+
+8. Unsubscribe secret protection. Store a one-way fingerprint (HMAC of a fixed label, never the secret itself) of UNSUBSCRIBE_SECRET in app_state on first start. At every start, refuse to run if the configured secret does not match the stored fingerprint unless the explicit setting ACKNOWLEDGE_UNSUBSCRIBE_SECRET_CHANGE=1 is set, in which case log a prominent audit entry. The error message explains that changing the secret invalidates all old unsubscribe links. Tests for first start, same secret, changed secret, acknowledged change.
+
+9. New sign-in notice. After every successful client login, send a plain "new sign-in" email through application/sending.py as a transactional message (time in SEND_TIMEZONE, coarse client address, no secrets, no links except none). Tests: sent once per login, not sent on failed attempts, never counts toward the daily cap, send failure never blocks login.
+
+10. AWS least privilege and cost safety, documentation plus self-check. In docs/RUNBOOK.md add: an exact IAM policy JSON limited to ses:SendEmail on the one verified identity and the configuration set; steps to create a dedicated IAM user with no console access; set a low SES daily sending quota matching the daily cap plus margin; a billing alarm; an SNS subscription confirmation checklist; rotation steps for AWS keys that do not touch UNSUBSCRIBE_SECRET. Add a startup self-check line on the Status page that warns when the SES account's daily quota is more than 3 times the app's daily cap (read through the SES adapter in infra only).
+
+11. Safe error and log review. Add a test that triggers every user-facing error path and asserts no response or log line contains the canary secrets (unsubscribe secret, both new keys, OTP code, session id, full email addresses).
+
+12. Secrets in git. Extend the env_files check to scan tracked files for the values of the canary secret patterns (long base64-like strings assigned to the known secret setting names) and fail with a message explaining how to remove and rotate. Add a canary sample.
+
+Keep each item in its own commit with a clear message. Do not weaken any existing check.
+
+Report: for each of the 12 items, the files changed, the tests added, and the evidence. List any item you could not complete and why.
+Done when: `make check` passes with zero warnings, `make test-e2e` passes, the new custom checks have canaries that fail them, and the report confirms no dependency was added.
+```

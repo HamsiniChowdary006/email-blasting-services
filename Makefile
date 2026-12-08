@@ -7,7 +7,7 @@ check:
 	$(PYTHON) -m ruff check src tests tools
 	$(PYTHON) -m mypy
 	$(PYTHON) -c "from importlinter.cli import lint_imports; raise SystemExit(lint_imports())"
-	$(PYTHON) -m tools.checks
+	$(PYTHON) -m tools.checks.run
 	$(PYTHON) -m pytest
 
 test-e2e:

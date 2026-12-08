@@ -1,0 +1,304 @@
+from dataclasses import fields
+from datetime import time
+from io import BytesIO
+from pathlib import Path
+from struct import pack
+from zoneinfo import ZoneInfo as SystemZoneInfo
+from zoneinfo import ZoneInfoNotFoundError
+
+import pytest
+from hypothesis import given
+from hypothesis import strategies as st
+
+from mailer import config
+from mailer.config import (
+    ConfigurationError,
+    Settings,
+    load_settings,
+    settings_environment_fields,
+    settings_from_mapping,
+)
+
+TZIF_UTC = (
+    b"TZif\0"
+    + b"\0" * 15
+    + pack(">6l", 0, 0, 0, 0, 1, 4)
+    + pack(">lbb", 0, 0, 0)
+    + b"UTC\0"
+)
+
+
+@pytest.fixture(autouse=True)
+def provide_test_utc_zoneinfo(monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_zoneinfo(key: str) -> SystemZoneInfo:
+        if key != "UTC":
+            raise ZoneInfoNotFoundError(key)
+        return SystemZoneInfo.from_file(BytesIO(TZIF_UTC), key=key)
+
+    monkeypatch.setattr(config, "ZoneInfo", test_zoneinfo)
+
+
+def valid_mapping() -> dict[str, str]:
+    return {
+        "SEND_TIMEZONE": "UTC",
+        "POSTAL_ADDRESS": "123 Main Street, Boston, MA 02108",
+        "COMPANY_NAME": "Example Company",
+        "SENDER_ADDRESS": "sender@example.com",
+        "REPLY_TO_ADDRESS": "reply@example.com",
+        "PUBLIC_BASE_URL": "https://mailer.example.com",
+        "UNSUBSCRIBE_SECRET": "x" * 32,
+        "CLIENT_EMAIL": "client@example.com",
+        "SNS_TOPIC_ARN": "arn:aws:sns:us-east-1:123456789012:events",
+        "AWS_REGION": "us-east-1",
+        "DATABASE_PATH": "./data/claims-mailer.db",
+    }
+
+
+def test_complete_mapping_builds_settings_with_architecture_defaults() -> None:
+    settings = settings_from_mapping(valid_mapping())
+
+    expected = {
+        "postal_address": "123 Main Street, Boston, MA 02108",
+        "company_name": "Example Company",
+        "sender_address": "sender@example.com",
+        "reply_to_address": "reply@example.com",
+        "public_base_url": "https://mailer.example.com",
+        "client_email": "client@example.com",
+        "sns_topic_arn": "arn:aws:sns:us-east-1:123456789012:events",
+        "aws_region": "us-east-1",
+        "database_path": "./data/claims-mailer.db",
+        "daily_cap": 500,
+        "campaign_max": 500,
+        "window_start": time(8),
+        "window_end": time(18),
+        "sending_days": (0, 1, 2, 3, 4),
+        "min_batch": 20,
+        "max_batch": 150,
+        "min_gap_seconds": 20,
+        "max_per_hour": 75,
+        "ramp_caps": (50, 100, 150, 200, 300, 400, 500),
+        "ramp_enabled": True,
+        "retry_attempts": 3,
+        "retry_backoff_minutes": (2, 10, 30),
+        "lateness_grace_minutes": 30,
+        "otp_digits": 6,
+        "otp_expiry_minutes": 10,
+        "otp_max_attempts": 5,
+        "otp_lockout_minutes": 15,
+        "session_idle_minutes": 60,
+        "session_absolute_hours": 8,
+        "guard_min_sample": 50,
+        "guard_bounce_rate": 0.05,
+        "guard_complaint_rate": 0.001,
+        "recipient_retention_days": 90,
+        "backup_interval_days": 1,
+        "backup_retention_days": 14,
+    }
+
+    assert settings.send_timezone.key == "UTC"
+    assert settings.unsubscribe_secret == "x" * 32
+    for name, value in expected.items():
+        assert getattr(settings, name) == value
+
+
+@pytest.mark.parametrize(
+    "variable",
+    [variable for variable, required in settings_environment_fields() if required],
+)
+def test_each_missing_required_variable_is_reported(variable: str) -> None:
+    values = valid_mapping()
+    values.pop(variable)
+
+    with pytest.raises(ConfigurationError) as raised:
+        settings_from_mapping(values)
+
+    assert variable in str(raised.value)
+
+
+def test_all_simultaneous_configuration_errors_are_reported() -> None:
+    values = valid_mapping()
+    values.update(
+        SEND_TIMEZONE="not/a-zone",
+        PUBLIC_BASE_URL="http://mailer.example.com",
+        UNSUBSCRIBE_SECRET="too-short",
+        CLIENT_EMAIL="not-an-address",
+        DAILY_CAP="not-a-number",
+    )
+
+    with pytest.raises(ConfigurationError) as raised:
+        settings_from_mapping(values)
+
+    message = str(raised.value)
+    for variable in (
+        "SEND_TIMEZONE",
+        "PUBLIC_BASE_URL",
+        "UNSUBSCRIBE_SECRET",
+        "CLIENT_EMAIL",
+        "DAILY_CAP",
+    ):
+        assert variable in message
+
+
+@pytest.mark.parametrize(
+    ("variable", "value"),
+    [
+        ("PUBLIC_BASE_URL", "http://mailer.example.com"),
+        ("PUBLIC_BASE_URL", "https://mailer.example.com:invalid"),
+        ("SEND_TIMEZONE", "not/a-zone"),
+        ("SENDER_ADDRESS", ".sender..name@example.com"),
+        ("WINDOW_START", "18:00"),
+        ("WINDOW_END", "08:00"),
+        ("MIN_BATCH", "151"),
+        ("RAMP_CAPS", "50,100,150,200,300,400,501"),
+    ],
+)
+def test_invalid_boundary_values_name_the_setting(variable: str, value: str) -> None:
+    values = valid_mapping()
+    values[variable] = value
+
+    with pytest.raises(ConfigurationError) as raised:
+        settings_from_mapping(values)
+
+    assert variable in str(raised.value)
+
+
+@pytest.mark.parametrize(
+    "variable",
+    [
+        "DAILY_CAP",
+        "CAMPAIGN_MAX",
+        "MIN_BATCH",
+        "MAX_BATCH",
+        "MIN_GAP_SECONDS",
+        "MAX_PER_HOUR",
+        "RETRY_ATTEMPTS",
+        "LATENESS_GRACE_MINUTES",
+        "OTP_DIGITS",
+        "OTP_EXPIRY_MINUTES",
+        "OTP_MAX_ATTEMPTS",
+        "OTP_LOCKOUT_MINUTES",
+        "SESSION_IDLE_MINUTES",
+        "SESSION_ABSOLUTE_HOURS",
+        "GUARD_MIN_SAMPLE",
+        "RECIPIENT_RETENTION_DAYS",
+        "BACKUP_INTERVAL_DAYS",
+        "BACKUP_RETENTION_DAYS",
+    ],
+)
+def test_positive_integer_settings_reject_zero(variable: str) -> None:
+    values = valid_mapping()
+    values[variable] = "0"
+
+    with pytest.raises(ConfigurationError) as raised:
+        settings_from_mapping(values)
+
+    assert variable in str(raised.value)
+
+
+@pytest.mark.parametrize("variable", ["RAMP_CAPS", "RETRY_BACKOFF_MINUTES"])
+def test_positive_integer_lists_reject_zero(variable: str) -> None:
+    values = valid_mapping()
+    values[variable] = "1,0,3"
+
+    with pytest.raises(ConfigurationError) as raised:
+        settings_from_mapping(values)
+
+    assert variable in str(raised.value)
+
+
+def test_unsubscribe_secret_rejects_31_characters_and_accepts_32() -> None:
+    values = valid_mapping()
+    values["UNSUBSCRIBE_SECRET"] = "s" * 31
+
+    with pytest.raises(ConfigurationError) as raised:
+        settings_from_mapping(values)
+
+    assert "UNSUBSCRIBE_SECRET" in str(raised.value)
+    values["UNSUBSCRIBE_SECRET"] += "s"
+    assert settings_from_mapping(values).unsubscribe_secret == "s" * 32
+
+
+def test_secret_is_redacted_from_repr_and_str() -> None:
+    secret = "secret-canary-do-not-display-123456"
+    values = valid_mapping()
+    values["UNSUBSCRIBE_SECRET"] = secret
+    settings = settings_from_mapping(values)
+
+    assert secret not in repr(settings)
+    assert secret not in str(settings)
+
+
+def test_real_environment_overrides_dotenv_file(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    (tmp_path / ".env").write_text(
+        'COMPANY_NAME="File Company"\nSEND_TIMEZONE=UTC\n',
+        encoding="utf-8",
+    )
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("MAILER_LOAD_DOTENV", "1")
+    for key, value in valid_mapping().items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.setenv("COMPANY_NAME", "Environment Company")
+
+    settings = load_settings()
+
+    assert settings.company_name == "Environment Company"
+    assert settings.send_timezone.key == "UTC"
+
+
+def test_dotenv_file_is_ignored_when_opt_in_is_unset(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    (tmp_path / ".env").write_text(
+        "COMPANY_NAME=File Company\n",
+        encoding="utf-8",
+    )
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("MAILER_LOAD_DOTENV", raising=False)
+    for key, value in valid_mapping().items():
+        monkeypatch.setenv(key, value)
+
+    settings = load_settings()
+
+    assert settings.company_name == "Example Company"
+
+
+def test_dotenv_parser_keeps_quoted_values_and_does_not_interpolate(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    (tmp_path / ".env").write_text(
+        'COMPANY_NAME="${UNEXPANDED} = literal"\n',
+        encoding="utf-8",
+    )
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("MAILER_LOAD_DOTENV", "1")
+    for key, value in valid_mapping().items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.delenv("COMPANY_NAME", raising=False)
+
+    settings = load_settings()
+
+    assert settings.company_name == "${UNEXPANDED} = literal"
+
+
+@given(st.dictionaries(st.text(max_size=40), st.text(max_size=100), max_size=30))
+def test_random_garbage_values_never_raise_unexpected_errors(
+    garbage: dict[str, str],
+) -> None:
+    values = valid_mapping()
+    values.update(garbage)
+
+    try:
+        settings_from_mapping(values)
+    except ConfigurationError:
+        return
+
+
+def test_settings_environment_names_are_defined_on_settings_fields() -> None:
+    declared = {item.name.upper() for item in fields(Settings)}
+
+    assert declared == {variable for variable, _ in settings_environment_fields()}

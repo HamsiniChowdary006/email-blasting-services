@@ -82,8 +82,16 @@ def inspect_imports(module: ast.Module, filename: str) -> list[str]:
         "use a typed port or a validated data format instead."
         for node in ast.walk(module)
         for line_number, module_name in imported_modules(node)
-        if module_name.split(".", maxsplit=1)[0] in FORBIDDEN_IMPORTS
+        if forbidden_import(module_name, filename)
     ]
+
+
+def forbidden_import(module_name: str, filename: str) -> bool:
+    root_name = module_name.split(".", maxsplit=1)[0]
+    allowed_git_check = (
+        root_name == "subprocess" and filename == "tools/checks/env_files.py"
+    )
+    return root_name in FORBIDDEN_IMPORTS and not allowed_git_check
 
 
 def inspect_call(
