@@ -39,6 +39,12 @@ class EmailAddress:
         return self.value
 
 
+def masked_email(address: EmailAddress) -> str:
+    local_part, _separator, domain = address.value.partition("@")
+    visible = local_part[:1] if local_part else ""
+    return f"{visible}***@{domain}"
+
+
 def email_address(raw_value: str) -> Result[EmailAddress, EmailRejection]:
     value = raw_value.strip()
     if has_header_injection_characters(raw_value) or has_control_characters(value):
