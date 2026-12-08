@@ -15,14 +15,9 @@ check:
 test-e2e:
 	@echo "End-to-end driver is not implemented yet."
 
-ifeq ($(OS),Windows_NT)
 mutate:
-	@echo "Run in WSL: python -m mutmut run --paths-to-mutate src/mailer/domain/scheduler.py --tests-dir tests/unit"
+	@echo "Mutation testing is not configured for mutmut 3 yet."
 	@exit 1
-else
-mutate:
-	$(PYTHON) -m mutmut run --paths-to-mutate src/mailer/domain/scheduler.py --tests-dir tests/unit
-endif
 
 run:
 	@echo "Application runtime is not implemented yet."

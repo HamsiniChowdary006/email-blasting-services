@@ -1,10 +1,21 @@
 # Product Requirements Document: Claims Mailer
 
-Status: draft v1. Companion docs: `ARCHITECTURE.md` (how), `UI_UX.md` (look and behavior), `AGENTS.md` (rules for coding agents).
+Status: draft v2 (scope cut for first delivery). Companion docs: `ARCHITECTURE.md` (how), `UI_UX.md` (look and behavior), `AGENTS.md` (rules for coding agents).
 
 ## 1. Summary
 
 A private application that lets one person send up to 500 individual, personalized emails per day from his company's domain, spread across the working day so the mail looks like normal human sending. It is delivered once and must run without developer intervention afterwards.
+
+## 1a. Scope for first delivery
+
+The first delivery is the smallest app that can safely send real mail. Everything else is v1.1 and is built only after the first real campaign has gone out cleanly.
+
+| Tier | Features |
+|------|----------|
+| v1 (build now) | F-01 login, F-02 template, F-03 upload, F-04 review and schedule, F-05 paced delivery, F-15 cap and ramp, F-06 unsubscribe, F-07 suppression list view, F-08 pause and resume, F-09 needs-review, F-10 admin suspend (password only), retries |
+| v1.1 (after first real send) | F-12 bounce and complaint handling, F-13 auto-pause guard, F-11 diagnostics export, F-14 daily backups, TOTP for admin, security addendum, mutation testing, final audit |
+
+Consequence of deferring F-12 and F-13: bounces and complaints are not processed by the app in v1. Until v1.1 ships, the developer checks the SES console bounce and complaint rates after every campaign, keeps the ramp on (D3), and keeps early campaigns small. The `/events/ses` route does not exist in v1.
 
 ## 2. User and context
 
@@ -34,8 +45,8 @@ IDs are used by tests and the feature map. Defaults and numbers live in `ARCHITE
 
 ### Access
 - **F-01 Login with one-time code.** Only allow-listed client emails can log in. A 6-digit code is emailed; it expires, allows limited attempts, then locks out temporarily. Sessions expire on idle and on absolute age.
-- **F-10 Developer admin.** Separate hidden login (password plus authenticator code). Shows license status, a suspend/restore switch, audit log. Suspending blocks client login and stops all sending immediately.
-- **F-11 Diagnostics export.** Developer and client can export a redacted diagnostics file (config summary, recent errors, counters) so the developer can debug without server access.
+- **F-10 Developer admin.** [v1] Separate hidden login (password only in v1; authenticator code added in v1.1). Shows license status, a suspend/restore switch, audit log. Suspending blocks client login and stops all sending immediately.
+- **F-11 Diagnostics export [v1.1].** Developer and client can export a redacted diagnostics file (config summary, recent errors, counters) so the developer can debug without server access.
 
 ### Core flow (three steps)
 - **F-02 Template.** A default template is preloaded. The client can edit subject and plain-text body with placeholders (`{{first_name}}`, `{{last_name}}`, `{{company}}`). Unknown placeholders are rejected with a clear message. The unsubscribe link and the postal address footer are added automatically and cannot be edited or removed.
@@ -52,11 +63,11 @@ IDs are used by tests and the feature map. Defaults and numbers live in `ARCHITE
 ### Compliance and reputation
 - **F-06 Unsubscribe.** Every email has a visible unsubscribe link and standard one-click unsubscribe headers. The recipient's page confirms in one step, no login. Unsubscribed addresses are never emailed again, in any campaign, ever. Suppression is checked at upload and again at the moment of sending.
 - **F-07 Suppression list view.** The client can view and export the suppression list. Removing an address is not possible in the app (re-adding requires the developer), to prevent accidental re-mailing.
-- **F-12 Automatic bounce and complaint handling.** Hard bounces and spam complaints reported by the mail provider are added to the suppression list automatically.
-- **F-13 Auto-pause guard.** If bounce or complaint rates cross thresholds after a minimum number of sends, sending pauses itself and shows a banner explaining why. Only the client's explicit resume continues it.
+- **F-12 Automatic bounce and complaint handling [v1.1].** Hard bounces and spam complaints reported by the mail provider are added to the suppression list automatically.
+- **F-13 Auto-pause guard [v1.1].** If bounce or complaint rates cross thresholds after a minimum number of sends, sending pauses itself and shows a banner explaining why. Only the client's explicit resume continues it.
 
 ### Resilience
-- **F-14 Backups.** The database is backed up automatically each day with a fixed retention; a restore procedure is documented in `RUNBOOK.md`.
+- **F-14 Backups [v1.1].** The database is backed up automatically each day with a fixed retention; a restore procedure is documented in `RUNBOOK.md`. In v1 the automatic pre-migration backup and a documented manual copy of the database file are the only protection.
 
 ## 6. Non-functional requirements
 
@@ -89,10 +100,11 @@ IDs are used by tests and the feature map. Defaults and numbers live in `ARCHITE
 ## 9. Acceptance criteria
 
 - The full three-step flow works end to end against a fake mail provider with a controllable clock, in under a simulated day.
-- Property tests prove the three invariants above under random inputs, crashes, restarts and duplicate events.
+- A stateful property test proves the three invariants above under random inputs, crashes, restarts and unsubscribes. No real recipient is mailed before this test exists and passes.
 - A recipient who unsubscribes is excluded from every later send, including when re-uploaded.
 - Killing the process at any step and restarting produces no duplicate and no lost email (needs-review covers ambiguous cases).
 - Suspending the license stops sending within one scheduler tick and blocks login.
+- Acceptance applies to v1 features only; v1.1 features have their own criteria when they are scheduled.
 - `make check` passes with zero warnings, and all guardrail canary tests pass.
 - A fresh developer can deploy from `RUNBOOK.md` alone.
 
@@ -100,7 +112,8 @@ IDs are used by tests and the feature map. Defaults and numbers live in `ARCHITE
 
 | Risk | Mitigation |
 |------|-----------|
-| Cold-lead complaints damage the new domain's reputation | Ramp, pacing, auto-pause guard, automatic suppression, plain content |
+| Cold-lead complaints damage the new domain's reputation | Ramp, pacing, unsubscribe, plain content. Auto-pause and automatic suppression of bounces arrive in v1.1; until then the developer watches SES rates manually and keeps early campaigns small |
+| Unprocessed bounces push SES reputation down in v1 | Small first campaigns, validated lists, manual SES console check after each campaign, v1.1 follows immediately after the first send |
 | AWS declines or delays production access | Handover checklist lists the SES request text; sending is blocked with a clear message until approved |
 | Provider API or policy changes after delivery | Out of scope for "no fixes"; stated in the handover document |
 | Client edits DNS or credentials and breaks sending | Startup self-check screen explains exactly what is wrong |
@@ -109,6 +122,8 @@ IDs are used by tests and the feature map. Defaults and numbers live in `ARCHITE
 ## Appendix A: Feature map (user's point of view)
 
 The verification driver (`tools/driver`) is built from this list. Every feature has a user path and the evidence that it works.
+
+Driver scope: v1 rows only. v1.1 rows are marked and added to the driver when built.
 
 | ID | Feature | User path | Evidence |
 |----|---------|-----------|----------|
@@ -122,7 +137,7 @@ The verification driver (`tools/driver`) is built from this list. Every feature 
 | F-08 | Pause and resume | Dashboard, pause, resume | Status changes, no burst after resume |
 | F-09 | Resolve needs-review | Dashboard, Needs review | Item moves to sent or back to scheduled |
 | F-10 | Admin suspend | Admin login, switch | Client login blocked, sending stopped |
-| F-11 | Diagnostics export | Menu, Diagnostics | Redacted file downloads |
-| F-12 | Bounce handling | Provider event arrives | Address appears in suppression list |
-| F-13 | Auto-pause | Fake high bounce rate | Banner and paused status |
+| F-11 [v1.1] | Diagnostics export | Menu, Diagnostics | Redacted file downloads |
+| F-12 [v1.1] | Bounce handling | Provider event arrives | Address appears in suppression list |
+| F-13 [v1.1] | Auto-pause | Fake high bounce rate | Banner and paused status |
 | F-15 | Daily cap rollover | Schedule more than the cap | Remainder planned for next sending day |

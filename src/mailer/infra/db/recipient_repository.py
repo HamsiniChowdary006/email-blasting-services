@@ -15,7 +15,13 @@ from mailer.domain.records import (
 )
 from mailer.domain.states import RecipientStatus
 from mailer.domain.states import transition as valid_transition
-from mailer.domain.values import CampaignId, EmailAddress, RecipientId, SendAttemptId
+from mailer.domain.values import (
+    CampaignId,
+    EmailAddress,
+    ProviderMessageId,
+    RecipientId,
+    SendAttemptId,
+)
 from mailer.infra.db.database import Database
 from mailer.infra.db.repository_support import parse_timestamp, utc_timestamp
 
@@ -27,7 +33,12 @@ class SqliteRecipientRepository:
     def add_many(self, campaign_id: CampaignId, rows: Sequence[NewRecipient]) -> None:
         with self.database.transaction():
             self.database.connection.executemany(
-                "INSERT INTO recipients(campaign_id,email,first_name,last_name,company,list_type,status) VALUES (?,?,?,?,?,?,?)",
+                (
+                    "INSERT INTO "
+                    "recipients(campaign_id,email,first_name,last_name,"
+                    "company,list_type,status) "
+                    "VALUES (?,?,?,?,?,?,?)"
+                ),
                 tuple(
                     (
                         campaign_id,
@@ -60,7 +71,10 @@ class SqliteRecipientRepository:
 
     def count_by_status(self, campaign_id: CampaignId) -> dict[RecipientStatus, int]:
         rows = self.database.connection.execute(
-            "SELECT status, COUNT(*) AS count FROM recipients WHERE campaign_id = ? GROUP BY status",
+            (
+                "SELECT status, COUNT(*) AS count FROM recipients WHERE campaign_id "
+                "= ? GROUP BY status"
+            ),
             (campaign_id,),
         ).fetchall()
         return {RecipientStatus(str(r["status"])): int(r["count"]) for r in rows}
@@ -69,17 +83,23 @@ class SqliteRecipientRepository:
         self, start: datetime, end: datetime
     ) -> tuple[datetime, ...]:
         rows = self.database.connection.execute(
-            "SELECT send_at FROM recipients WHERE send_at >= ? AND send_at < ? ORDER BY send_at,id",
+            (
+                "SELECT send_at FROM recipients WHERE send_at >= ? AND send_at < ? "
+                "ORDER BY send_at,id"
+            ),
             (utc_timestamp(start), utc_timestamp(end)),
         ).fetchall()
         return tuple(
-            parse_timestamp(str(r["send_at"])) for r in rows if r["send_at"] is not None
+            parse_required(r["send_at"]) for r in rows if r["send_at"] is not None
         )
 
     def schedule(self, assignments: Sequence[tuple[RecipientId, datetime]]) -> None:
         with self.database.transaction():
             self.database.connection.executemany(
-                "UPDATE recipients SET status = ?, send_at = ? WHERE id = ? AND status = ?",
+                (
+                    "UPDATE recipients SET status = ?, send_at = ? WHERE id = ? AND "
+                    "status = ?"
+                ),
                 tuple(
                     ("scheduled", utc_timestamp(at), ident, "pending")
                     for ident, at in assignments
@@ -90,7 +110,10 @@ class SqliteRecipientRepository:
         valid_transition(request.expected_from, request.to)
         with self.database.transaction():
             cursor = self.database.connection.execute(
-                "UPDATE recipients SET status = ?, send_at = ? WHERE id = ? AND status = ?",
+                (
+                    "UPDATE recipients SET status = ?, send_at = ? WHERE id = ? AND "
+                    "status = ?"
+                ),
                 (
                     request.to.value,
                     stamp_or_none(request.send_at),
@@ -106,7 +129,11 @@ class SqliteRecipientRepository:
         with self.database.transaction():
             count = self.claimed_count(request)
             rows = self.database.connection.execute(
-                "SELECT r.* FROM recipients r JOIN campaigns c ON c.id = r.campaign_id WHERE r.status = ? AND r.send_at <= ? AND c.status = ? ORDER BY r.send_at,r.id",
+                (
+                    "SELECT r.* FROM recipients r JOIN campaigns c ON c.id = "
+                    "r.campaign_id WHERE r.status = ? AND r.send_at <= ? AND "
+                    "c.status = ? ORDER BY r.send_at,r.id"
+                ),
                 ("scheduled", utc_timestamp(request.now), "scheduled"),
             ).fetchall()
             for row in rows:
@@ -127,18 +154,25 @@ class SqliteRecipientRepository:
                     suppressed.append(recipient.id)
                     continue
                 cursor = self.database.connection.execute(
-                    "UPDATE recipients SET status = ?, claimed_at = ? WHERE id = ? AND status = ?",
+                    (
+                        "UPDATE recipients SET status = ?, claimed_at = ? WHERE id = "
+                        "? AND status = ?"
+                    ),
                     ("sending", utc_timestamp(request.now), recipient.id, "scheduled"),
                 )
                 if cursor.rowcount == 1:
                     attempt = self.database.connection.execute(
-                        "INSERT INTO send_attempts(recipient_id,started_at) VALUES (?,?)",
+                        (
+                            "INSERT INTO send_attempts(recipient_id,started_at) "
+                            "VALUES (?,?)"
+                        ),
                         (recipient.id, utc_timestamp(request.now)),
                     )
+                    attempt_id = attempt.lastrowid
+                    if attempt_id is None:
+                        raise ProgrammerError("Insert did not return a row id.")
                     claimed.append(
-                        ClaimedRecipient(
-                            recipient, SendAttemptId(int(attempt.lastrowid))
-                        )
+                        ClaimedRecipient(recipient, SendAttemptId(attempt_id))
                     )
                     count += 1
         return ClaimOutcome(tuple(claimed), tuple(suppressed))
@@ -146,13 +180,20 @@ class SqliteRecipientRepository:
     def finish_attempt(self, result: AttemptResult) -> None:
         with self.database.transaction():
             row = self.database.connection.execute(
-                "SELECT recipient_id FROM send_attempts WHERE id = ? AND outcome IS NULL",
+                (
+                    "SELECT recipient_id FROM send_attempts WHERE id = ? AND outcome "
+                    "IS NULL"
+                ),
                 (result.attempt_id,),
             ).fetchone()
             if row is None:
                 raise ProgrammerError("Attempt is already finished.")
             self.database.connection.execute(
-                "UPDATE send_attempts SET finished_at=?, outcome=?, error_code=?, provider_message_id=? WHERE id=? AND outcome IS NULL",
+                (
+                    "UPDATE send_attempts SET finished_at=?, outcome=?, "
+                    "error_code=?, provider_message_id=? WHERE id=? AND outcome IS "
+                    "NULL"
+                ),
                 (
                     utc_timestamp(result.finished_at),
                     result.outcome.value,
@@ -162,7 +203,12 @@ class SqliteRecipientRepository:
                 ),
             )
             self.database.connection.execute(
-                "UPDATE recipients SET status=?, send_at=?, attempt_count=attempt_count + CASE WHEN ? IN ('sent','transient_error','permanent_error') THEN 1 ELSE 0 END, last_error_code=?, provider_message_id=?, sent_at=? WHERE id=?",
+                (
+                    "UPDATE recipients SET status=?, send_at=?, "
+                    "attempt_count=attempt_count + CASE WHEN ? IN "
+                    "('sent','transient_error','permanent_error') THEN 1 ELSE 0 END, "
+                    "last_error_code=?, provider_message_id=?, sent_at=? WHERE id=?"
+                ),
                 (
                     result.next_status.value,
                     stamp_or_none(result.next_send_at),
@@ -194,7 +240,10 @@ class SqliteRecipientRepository:
         valid_transition(RecipientStatus.NEEDS_REVIEW, to_status)
         with self.database.transaction():
             cursor = self.database.connection.execute(
-                "UPDATE recipients SET status=?, send_at=?, sent_at=? WHERE id=? AND status=?",
+                (
+                    "UPDATE recipients SET status=?, send_at=?, sent_at=? WHERE id=? "
+                    "AND status=?"
+                ),
                 (
                     to_status.value,
                     stamp_or_none(send_at),
@@ -207,7 +256,11 @@ class SqliteRecipientRepository:
 
     def claimed_count(self, request: ClaimRequest) -> int:
         row = self.database.connection.execute(
-            "SELECT COUNT(*) AS count FROM recipients WHERE status IN ('sending','sent','needs_review','bounced','complained') AND claimed_at >= ? AND claimed_at < ?",
+            (
+                "SELECT COUNT(*) AS count FROM recipients WHERE status IN "
+                "('sending','sent','needs_review','bounced','complained') AND "
+                "claimed_at >= ? AND claimed_at < ?"
+            ),
             (utc_timestamp(request.day_start), utc_timestamp(request.day_end)),
         ).fetchone()
         return int(row["count"])
@@ -227,7 +280,7 @@ def row_to_recipient(row: sqlite3.Row) -> Recipient:
         parse_or_none(row["claimed_at"]),
         int(row["attempt_count"]),
         str_or_none(row["last_error_code"]),
-        str_or_none(row["provider_message_id"]),
+        message_id_or_none(row["provider_message_id"]),
         parse_or_none(row["sent_at"]),
     )
 
@@ -238,6 +291,17 @@ def parse_or_none(value: object) -> datetime | None:
 
 def stamp_or_none(value: datetime | None) -> str | None:
     return utc_timestamp(value) if value is not None else None
+
+
+def parse_required(value: object) -> datetime:
+    parsed = parse_timestamp(str(value))
+    if parsed is None:
+        raise ProgrammerError("Stored timestamp is missing.")
+    return parsed
+
+
+def message_id_or_none(value: object) -> ProviderMessageId | None:
+    return ProviderMessageId(str(value)) if value is not None else None
 
 
 def str_or_none(value: object) -> str | None:
