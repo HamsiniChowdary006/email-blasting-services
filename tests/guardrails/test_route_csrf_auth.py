@@ -7,7 +7,7 @@ from tests.fakes.web_env import make_web_env
 STATE_CHANGING_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 CSRF_ALLOWLIST = frozenset({"/unsubscribe/{token}"})
 AUTH_ALLOWLIST = frozenset(
-    {"/login", "/login/verify", "/unsubscribe/{token}", "/healthz"}
+    {"/login", "/login/verify", "/admin/login", "/unsubscribe/{token}", "/healthz"}
 )
 AUTH_MARKERS = frozenset({"require_client", "require_admin"})
 
@@ -71,6 +71,13 @@ def test_login_home_and_logout_routes_carry_the_expected_markers(
         login = api_route(env.app, "/login", "POST")
         verify = api_route(env.app, "/login/verify", "POST")
         unsubscribe = api_route(env.app, "/unsubscribe/{token}", "POST")
+        step2 = api_route(env.app, "/step2", "GET")
+        schedule = api_route(env.app, "/schedule", "POST")
+        skipped = api_route(env.app, "/campaigns/{campaign_id}/skipped.csv", "GET")
+        admin_login = api_route(env.app, "/admin/login", "POST")
+        admin_home = api_route(env.app, "/admin", "GET")
+        suspend = api_route(env.app, "/admin/suspend", "POST")
+        admin_logout = api_route(env.app, "/admin/logout", "POST")
     finally:
         env.database.close()
 
@@ -79,6 +86,14 @@ def test_login_home_and_logout_routes_carry_the_expected_markers(
     assert "require_csrf" in dependency_names(login)
     assert "require_csrf" in dependency_names(verify)
     assert "require_csrf" not in dependency_names(unsubscribe)
+    assert "require_client" in dependency_names(step2)
+    assert {"require_client", "require_csrf"} <= dependency_names(schedule)
+    assert "require_client" in dependency_names(skipped)
+    assert "require_csrf" in dependency_names(admin_login)
+    assert "require_admin" not in dependency_names(admin_login)
+    assert "require_admin" in dependency_names(admin_home)
+    assert {"require_admin", "require_csrf"} <= dependency_names(suspend)
+    assert {"require_admin", "require_csrf"} <= dependency_names(admin_logout)
 
 
 def test_checker_flags_an_unmarked_state_changing_route() -> None:

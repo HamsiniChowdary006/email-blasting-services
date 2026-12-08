@@ -130,6 +130,29 @@ def test_fake_gateway_crash_after_delivery_records_delivery() -> None:
     assert gateway.sent_messages == (message,)
 
 
+def test_fake_gateway_identity_status_is_verified() -> None:
+    gateway = FakeMailGateway()
+
+    result = gateway.identity_status(address("sender@send.example.com"))
+
+    assert isinstance(result, Ok)
+    assert result.value.identity == "sender@send.example.com"
+    assert result.value.verified_for_sending is True
+    assert result.value.dkim_status == "SUCCESS"
+    assert result.value.is_fake is True
+
+
+def test_fake_gateway_account_status_is_production() -> None:
+    gateway = FakeMailGateway()
+
+    result = gateway.account_status()
+
+    assert isinstance(result, Ok)
+    assert result.value.production_access is True
+    assert result.value.sending_enabled is True
+    assert result.value.is_fake is True
+
+
 def test_fake_gateway_accepts_transactional_message() -> None:
     gateway = FakeMailGateway()
     message = transactional_message()

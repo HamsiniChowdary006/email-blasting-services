@@ -2,6 +2,7 @@ from collections.abc import Mapping, Sequence
 from contextlib import AbstractContextManager, nullcontext
 from datetime import date, datetime
 
+from mailer.domain.import_types import SkippedRow
 from mailer.domain.ports import LicenseStatus
 from mailer.domain.records import (
     AppState,
@@ -84,9 +85,12 @@ class FakeCampaignRepository:
         )
 
     def list_recent(self, limit: int) -> tuple[Campaign, ...]:
-        return tuple(
-            sorted(self.campaigns.values(), key=lambda row: row.created_at)[-limit:]
+        ordered = sorted(
+            self.campaigns.values(),
+            key=lambda row: (row.created_at, int(row.id)),
+            reverse=True,
         )
+        return tuple(ordered[:limit])
 
 
 class FakeSuppressionRepository:
@@ -205,6 +209,18 @@ class FakeAuditRepository:
         if limit <= 0:
             return ()
         return tuple(reversed(self.entries[-limit:]))
+
+
+class FakeImportSkipRepository:
+    def __init__(self) -> None:
+        self.skips: dict[CampaignId, list[SkippedRow]] = {}
+
+    def add_many(self, campaign_id: CampaignId, rows: Sequence[SkippedRow]) -> None:
+        self.skips.setdefault(campaign_id, []).extend(rows)
+
+    def list_for_campaign(self, campaign_id: CampaignId) -> tuple[SkippedRow, ...]:
+        rows = self.skips.get(campaign_id, [])
+        return tuple(sorted(rows, key=lambda row: row.row_number))
 
 
 class FakeProviderEventRepository:

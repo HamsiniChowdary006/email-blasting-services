@@ -220,3 +220,204 @@ input:focus-visible,
 .table-scroll {
   overflow-x: auto;
 }
+
+textarea {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--background);
+  color: var(--text);
+  font-size: 16px;
+  font-family: inherit;
+}
+
+textarea:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.button-danger {
+  background: var(--danger);
+  color: var(--background);
+  border: 0;
+}
+
+.button-link {
+  display: inline-block;
+  padding: 12px 20px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  color: var(--text);
+  text-decoration: none;
+  margin-top: 16px;
+}
+
+.button-danger-link {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.banner-warning {
+  border-color: var(--warning);
+}
+
+.banner-success {
+  border-color: var(--success);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+}
+
+.big-count {
+  font-size: 32px;
+  font-weight: 700;
+  margin: 8px 0;
+}
+
+.count {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+th,
+td {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.timeline {
+  height: 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--background);
+}
+
+.timeline-fill {
+  height: 100%;
+  background: var(--success);
+}
+
+.times {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  list-style: none;
+  padding: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+.actions form {
+  display: inline;
+}
+
+.review-item {
+  border-top: 1px solid var(--border);
+  padding: 12px 0;
+}
+
+.field-help {
+  color: var(--muted);
+}
+
+.locked-footer {
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  padding: 12px 16px;
+  margin: 16px 0;
+  background: var(--background);
+  color: var(--muted);
+}
+
+.report-card {
+  border: 1px solid var(--success);
+  border-radius: 6px;
+  padding: 12px 16px;
+  margin: 16px 0;
+}
+
+.preview pre {
+  white-space: pre-wrap;
+  font-family: inherit;
+  margin: 0;
+}
+
+.step {
+  color: var(--primary);
+  text-decoration: none;
+}
+
+.step-current {
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.step-disabled {
+  color: var(--muted);
+}
+
+.search-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: end;
+}
+
+.search-form label {
+  margin: 0;
+}
+
+.pagination {
+  display: flex;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.status-list {
+  list-style: none;
+  padding: 0;
+}
+
+.status-item {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 12px 16px;
+  margin: 12px 0;
+  background: var(--surface);
+}
+
+.status-fix {
+  font-weight: 600;
+}
+
+.admin-topbar {
+  background: var(--danger-surface);
+  border-bottom: 2px solid var(--danger);
+}
+
+.admin-label {
+  font-weight: 700;
+  color: var(--danger);
+}

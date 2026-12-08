@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from botocore.exceptions import ClientError  # type: ignore[import-untyped]
 
 from mailer.infra.mail.ses_gateway import (
+    SesAccountResponse,
     SesContent,
     SesDestination,
     SesIdentityResponse,
@@ -26,7 +27,14 @@ class StubSesClient:
         self.identity_result: SesIdentityResponse = {
             "VerificationStatus": "SUCCESS",
             "VerifiedForSendingStatus": True,
+            "DkimAttributes": {"Status": "SUCCESS", "SigningEnabled": True},
         }
+        self.account_result: SesAccountResponse = {
+            "ProductionAccessEnabled": True,
+            "SendingEnabled": True,
+            "EnforcementStatus": "HEALTHY",
+        }
+        self.account_requests = 0
         self.error: Exception | None = None
 
     def send_email(
@@ -54,6 +62,12 @@ class StubSesClient:
         if self.error is not None:
             raise self.error
         return self.identity_result
+
+    def get_account(self) -> SesAccountResponse:
+        self.account_requests += 1
+        if self.error is not None:
+            raise self.error
+        return self.account_result
 
 
 def client_error(code: str, status: int, message: str) -> ClientError:

@@ -1,18 +1,27 @@
 import hashlib
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
+from typing import cast
 
 import uvicorn
 from fastapi import FastAPI
 
+from mailer.application.admin import AdminConfig, AdminDeps
 from mailer.application.auth import (
     AuthConfig,
     AuthDeps,
     seed_client_user,
     seed_developer_user,
 )
+from mailer.application.campaigns import (
+    DEFAULT_TEMPLATE_BODY as DEFAULT_TEMPLATE_BODY,
+)
+from mailer.application.campaigns import (
+    DEFAULT_TEMPLATE_SUBJECT as DEFAULT_TEMPLATE_SUBJECT,
+)
+from mailer.application.campaigns_types import CampaignDeps
 from mailer.application.sending import (
     SendingDeps,
     SendingMessageConfig,
@@ -23,15 +32,25 @@ from mailer.application.sending import (
     tick,
 )
 from mailer.application.sending_types import DEFAULT_TICK_LIMIT
+from mailer.application.status import StatusDeps
 from mailer.application.unsubscribing import UnsubscribeDeps
 from mailer.config import Settings
-from mailer.domain.ports import Clock, MailGateway, Rng, SecretSource
+from mailer.domain.import_types import ImportLimits
+from mailer.domain.ports import (
+    Clock,
+    IdentityChecker,
+    MailGateway,
+    RecipientFileReaders,
+    Rng,
+    SecretSource,
+)
 from mailer.domain.rendering import SenderIdentity
 from mailer.domain.schedule_types import SchedulerConfig
 from mailer.infra.db.app_state_repository import SqliteAppStateRepository
 from mailer.infra.db.audit_repository import SqliteAuditRepository
 from mailer.infra.db.campaign_repository import SqliteCampaignRepository
 from mailer.infra.db.database import Database
+from mailer.infra.db.import_skip_repository import SqliteImportSkipRepository
 from mailer.infra.db.migrator import apply_migrations
 from mailer.infra.db.otp_repository import SqliteOtpChallengeRepository
 from mailer.infra.db.process_lock import ProcessLock
@@ -40,10 +59,14 @@ from mailer.infra.db.session_repository import SqliteSessionRepository
 from mailer.infra.db.suppression_repository import SqliteSuppressionRepository
 from mailer.infra.db.template_repository import SqliteTemplateRepository
 from mailer.infra.db.user_repository import SqliteUserRepository
+from mailer.infra.files.csv_export import CsvExporter
+from mailer.infra.files.csv_reader import CsvRecipientReader
+from mailer.infra.files.xlsx_reader import XlsxRecipientReader
 from mailer.infra.mail.fake_gateway import FakeMailGateway
 from mailer.infra.mail.ses_gateway import build_ses_gateway
 from mailer.infra.system.clock import SystemClock
 from mailer.infra.system.license import DbLicenseProvider
+from mailer.infra.system.passwords import Argon2PasswordHasher
 from mailer.infra.system.rate_limiter import SingleProcessRateLimiter
 from mailer.infra.system.rng import SystemRng
 from mailer.infra.system.secrets import SystemSecretSource
@@ -51,13 +74,6 @@ from mailer.infra.system.worker import Worker
 from mailer.web.app import AppDeps, create_app
 
 MIGRATIONS_DIRECTORY = Path(__file__).parent / "infra" / "db" / "migrations"
-DEFAULT_TEMPLATE_SUBJECT = "Following up"
-DEFAULT_TEMPLATE_BODY = (
-    "Hello {{first_name}},\n\n"
-    "I am reaching out about your claim and would welcome a short "
-    "conversation.\n\n"
-    "Best regards"
-)
 
 
 def open_database(settings: Settings, clock: Clock | None = None) -> Database:
@@ -135,12 +151,7 @@ def sending_deps(
             rng if rng is not None else SystemRng(),
         ),
         message=SendingMessageConfig(
-            SenderIdentity(
-                settings.sender_address,
-                settings.reply_to_address,
-                settings.company_name,
-                settings.postal_address,
-            ),
+            sender_identity(settings),
             settings.unsubscribe_secret.encode(),
             settings.public_base_url,
         ),
@@ -151,6 +162,44 @@ def sending_deps(
             settings.lateness_grace_minutes,
             DEFAULT_TICK_LIMIT,
         ),
+    )
+
+
+def sender_identity(settings: Settings) -> SenderIdentity:
+    return SenderIdentity(
+        settings.sender_address,
+        settings.reply_to_address,
+        settings.company_name,
+        settings.postal_address,
+    )
+
+
+def campaigns_deps(
+    settings: Settings,
+    database: Database,
+    sending: SendingDeps,
+    clock: Clock,
+    rng: Rng | None = None,
+) -> CampaignDeps:
+    return CampaignDeps(
+        campaigns=SqliteCampaignRepository(database),
+        recipients=SqliteRecipientRepository(database),
+        suppressions=SqliteSuppressionRepository(database),
+        template=SqliteTemplateRepository(database),
+        app_state=SqliteAppStateRepository(database),
+        audit=SqliteAuditRepository(database),
+        skips=SqliteImportSkipRepository(database),
+        transactions=database,
+        clock=clock,
+        rng=rng if rng is not None else SystemRng(),
+        scheduler_config=scheduler_config(settings),
+        sender=sender_identity(settings),
+        unsubscribe_secret=settings.unsubscribe_secret.encode(),
+        public_base_url=settings.public_base_url,
+        sending_deps=sending,
+        exporter=CsvExporter(),
+        limits=ImportLimits(max_valid_rows=settings.campaign_max),
+        readers=RecipientFileReaders(CsvRecipientReader(), XlsxRecipientReader()),
     )
 
 
@@ -190,6 +239,71 @@ class AuthRuntime:
     sending: SendingDeps
     clock: Clock
     secrets: SecretSource
+
+
+def admin_config(settings: Settings) -> AdminConfig:
+    app_secret = hashlib.sha256(
+        b"claims-mailer-app-secret:" + settings.unsubscribe_secret.encode()
+    ).digest()
+    return AdminConfig(
+        client_email=settings.client_email,
+        app_secret=app_secret,
+        session_idle_minutes=settings.session_idle_minutes,
+        session_absolute_hours=settings.session_absolute_hours,
+        max_failures=settings.otp_max_attempts,
+        lockout_minutes=settings.otp_lockout_minutes,
+    )
+
+
+def admin_deps(
+    settings: Settings, database: Database, clock: Clock, secrets: SecretSource
+) -> AdminDeps:
+    return AdminDeps(
+        users=SqliteUserRepository(database),
+        sessions=SqliteSessionRepository(database),
+        app_state=SqliteAppStateRepository(database),
+        audit=SqliteAuditRepository(database),
+        transactions=database,
+        clock=clock,
+        secrets=secrets,
+        hasher=Argon2PasswordHasher(),
+        limiter=SingleProcessRateLimiter(clock),
+        config=admin_config(settings),
+        campaigns=SqliteCampaignRepository(database),
+        suppressions=SqliteSuppressionRepository(database),
+    )
+
+
+def status_deps(
+    settings: Settings,
+    gateway: MailGateway,
+    clock: Clock,
+    worker: Worker | None,
+) -> StatusDeps:
+    return StatusDeps(
+        identity=cast(IdentityChecker, gateway),
+        sender_address=settings.sender_address,
+        configuration_ok=True,
+        worker_heartbeat_age=partial(_worker_heartbeat_age, worker, clock),
+        last_backup_at=partial(last_backup_at, settings),
+        clock=clock,
+    )
+
+
+def _worker_heartbeat_age(worker: Worker | None, clock: Clock) -> float | None:
+    if worker is None or worker.heartbeat is None:
+        return None
+    return max((clock.now() - worker.heartbeat).total_seconds(), 0.0)
+
+
+def last_backup_at(settings: Settings) -> datetime | None:
+    directory = Path(settings.backup_directory)
+    if not directory.is_dir():
+        return None
+    stamps = [entry.stat().st_mtime for entry in directory.iterdir() if entry.is_file()]
+    if not stamps:
+        return None
+    return datetime.fromtimestamp(max(stamps), tz=UTC)
 
 
 def auth_deps(settings: Settings, database: Database, runtime: AuthRuntime) -> AuthDeps:
@@ -242,6 +356,9 @@ def web_app(
     app_deps = AppDeps(
         unsubscribe=unsubscribe_deps(settings, database, clock),
         auth=auth_deps(settings, database, AuthRuntime(sending, clock, secrets)),
+        campaigns=campaigns_deps(settings, database, sending, clock, chosen.rng),
+        admin=admin_deps(settings, database, clock, secrets),
+        status=status_deps(settings, gateway, clock, worker),
         company_name=settings.company_name,
         cookie_secure=settings.cookie_secure,
         database_ping=database.ping,

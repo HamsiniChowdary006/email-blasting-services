@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Annotated, Callable
+from typing import TYPE_CHECKING, Callable
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
@@ -242,29 +242,6 @@ def make_login_verify(deps: "AppDeps") -> Callable[..., Response]:
     return login_verify
 
 
-def make_home_page(
-    deps: "AppDeps", require_client: Callable[[Request], SessionUser]
-) -> Callable[..., HTMLResponse]:
-    def home_page(
-        request: Request,
-        user: Annotated[SessionUser, Depends(require_client)],
-    ) -> HTMLResponse:
-        token = make_csrf_token(deps.auth, request.cookies.get(SESSION_COOKIE, ""))
-        context: dict[str, object] = {
-            "company_name": deps.company_name,
-            "signed_in": True,
-            "csrf_token": token,
-            "heading": messages.HOME_HEADING,
-            "signed_in_text": messages.signed_in_as(user.email.value),
-            "status_label": messages.HOME_STATUS_LABEL,
-            "status_active": messages.HOME_STATUS_ACTIVE,
-            "next_steps": messages.HOME_NEXT_STEPS,
-        }
-        return render_page("home.html", HTTP_OK, context)
-
-    return home_page
-
-
 def make_logout_submit(deps: "AppDeps") -> Callable[[Request], RedirectResponse]:
     def logout_submit(request: Request) -> RedirectResponse:
         logout(deps.auth, request.cookies.get(SESSION_COOKIE, ""))
@@ -303,13 +280,6 @@ def create_auth_router(deps: "AppDeps") -> APIRouter:
         methods=["POST"],
         response_class=HTMLResponse,
         dependencies=[Depends(require_csrf)],
-    )
-    router.add_api_route(
-        "/",
-        make_home_page(deps, require_client),
-        methods=["GET"],
-        response_class=HTMLResponse,
-        dependencies=[Depends(require_client)],
     )
     router.add_api_route(
         "/logout",

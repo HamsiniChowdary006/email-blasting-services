@@ -86,6 +86,13 @@ def test_csv_nul_byte_is_unreadable() -> None:
     assert result.error.kind is ImportFileErrorKind.UNREADABLE
 
 
+def test_csv_unbalanced_quote_is_unreadable() -> None:
+    result = CsvRecipientReader().read(b'email,first_name\n",Name\n', ImportLimits())
+
+    assert isinstance(result, Err)
+    assert result.error.kind is ImportFileErrorKind.UNREADABLE
+
+
 def test_csv_row_cap_is_enforced() -> None:
     result = CsvRecipientReader().read(
         b"email\na@example.com\nb@example.com\n", ImportLimits(max_rows=1)

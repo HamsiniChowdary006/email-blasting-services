@@ -70,6 +70,37 @@ def test_sends_within_grace_are_not_replanned(tmp_path: Path) -> None:
     assert report.sent == len(rows)
 
 
+def test_forced_replan_moves_sends_within_grace(tmp_path: Path) -> None:
+    env = make_sending_env(
+        tmp_path, SendingEnvOptions(tick_limit=5, start=START + timedelta(minutes=10))
+    )
+    campaign_id = add_scheduled_campaign(env, emails(4), START)
+    try:
+        unforced = replan_overdue(env.deps)
+        forced = replan_overdue(env.deps, force=True)
+        rows = campaign_recipients(env, campaign_id)
+        send_times = scheduled_times(rows)
+    finally:
+        env.database.close()
+
+    assert unforced == 0
+    assert forced == len(rows)
+    assert all(
+        moment >= START + timedelta(minutes=10) + START_BUFFER for moment in send_times
+    )
+    assert len(set(send_times)) == len(send_times)
+
+
+def test_forced_replan_without_candidates_moves_nothing(tmp_path: Path) -> None:
+    env = make_sending_env(tmp_path, SendingEnvOptions(tick_limit=5))
+    try:
+        forced = replan_overdue(env.deps, force=True)
+    finally:
+        env.database.close()
+
+    assert forced == 0
+
+
 def test_resume_after_pause_replans_instead_of_bursting(tmp_path: Path) -> None:
     env = make_sending_env(tmp_path, SendingEnvOptions(tick_limit=5))
     campaign_id = add_scheduled_campaign(env, emails(6), START)

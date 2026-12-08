@@ -14,11 +14,17 @@ TEMPLATES = Environment(
 DEFAULT_CONTEXT: Mapping[str, object] = {
     "app_name": messages.APP_NAME,
     "status_link": messages.STATUS_LINK,
+    "suppression_link": messages.SUPPRESSION_LINK,
     "sign_out_button": messages.SIGN_OUT_BUTTON,
+    "error_summary_heading": messages.ERROR_SUMMARY_HEADING,
     "step_one": messages.STEP_ONE,
     "step_two": messages.STEP_TWO,
     "step_three": messages.STEP_THREE,
     "signed_in": False,
+    "admin_area": False,
+    "admin_heading": messages.ADMIN_HEADING,
+    "current_step": "",
+    "step_two_enabled": False,
     "csrf_token": "",
     "company_name": "",
 }

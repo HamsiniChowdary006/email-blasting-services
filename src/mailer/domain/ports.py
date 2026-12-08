@@ -5,7 +5,12 @@ from typing import Mapping, Protocol, Sequence, TypeAlias, TypeVar
 
 from mailer.domain import records
 from mailer.domain.errors import Result, SendError
-from mailer.domain.import_types import ImportFailure, ImportLimits, RawTable
+from mailer.domain.import_types import (
+    ImportFailure,
+    ImportLimits,
+    RawTable,
+    SkippedRow,
+)
 from mailer.domain.records import (
     AppState,
     AttemptResult,
@@ -71,6 +76,45 @@ class MailGateway(Protocol):
 
 class LicenseProvider(Protocol):
     def status(self) -> LicenseStatus: ...
+
+
+class PasswordHasher(Protocol):
+    def hash(self, password: str) -> str: ...
+
+    def verify(self, password: str, stored_hash: str) -> bool: ...
+
+
+class CsvExporter(Protocol):
+    def suppression_csv(self, rows: Sequence[Suppression]) -> str: ...
+
+    def skipped_csv(self, rows: Sequence[SkippedRow]) -> str: ...
+
+    def example_csv(self) -> str: ...
+
+
+@dataclass(frozen=True)
+class IdentityCheck:
+    identity: str
+    verified_for_sending: bool
+    dkim_status: str
+    raw_status: str
+    is_fake: bool = False
+
+
+@dataclass(frozen=True)
+class AccountCheck:
+    production_access: bool
+    sending_enabled: bool
+    enforcement_status: str
+    is_fake: bool = False
+
+
+class IdentityChecker(Protocol):
+    def identity_status(
+        self, address: EmailAddress
+    ) -> Result[IdentityCheck, SendError]: ...
+
+    def account_status(self) -> Result[AccountCheck, SendError]: ...
 
 
 class RateLimiter(Protocol):
@@ -246,6 +290,12 @@ class SessionRepository(Protocol):
     def delete(self, id_hash: SessionIdHash) -> None: ...
 
     def delete_for_user(self, user_id: UserId) -> None: ...
+
+
+class ImportSkipRepository(Protocol):
+    def add_many(self, campaign_id: CampaignId, rows: Sequence[SkippedRow]) -> None: ...
+
+    def list_for_campaign(self, campaign_id: CampaignId) -> tuple[SkippedRow, ...]: ...
 
 
 class ProviderEventRepository(Protocol):

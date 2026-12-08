@@ -6,13 +6,23 @@ from tests.fakes.auth import (
     FakeSessionRepository,
     FakeUserRepository,
 )
-from tests.fakes.repositories import FakeRecipientRepository
+from tests.fakes.repositories import (
+    FakeImportSkipRepository,
+    FakeRecipientRepository,
+)
+from tests.fakes.ses import StubSesClient
+from tests.fakes.system import FakePasswordHasher
 
 from mailer.domain import ports
+from mailer.infra.db.import_skip_repository import SqliteImportSkipRepository
 from mailer.infra.db.otp_repository import SqliteOtpChallengeRepository
 from mailer.infra.db.recipient_repository import SqliteRecipientRepository
 from mailer.infra.db.session_repository import SqliteSessionRepository
 from mailer.infra.db.user_repository import SqliteUserRepository
+from mailer.infra.files.csv_export import CsvExporter
+from mailer.infra.mail.fake_gateway import FakeMailGateway
+from mailer.infra.mail.ses_gateway import SesMailGateway
+from mailer.infra.system.passwords import Argon2PasswordHasher
 
 MAX_PORT_PARAMETERS = 5
 
@@ -29,6 +39,10 @@ PORT_TYPES = (
     ports.OtpChallengeRepository,
     ports.SessionRepository,
     ports.RateLimiter,
+    ports.ImportSkipRepository,
+    ports.PasswordHasher,
+    ports.CsvExporter,
+    ports.IdentityChecker,
 )
 
 
@@ -77,6 +91,30 @@ def test_auth_implementations_cover_every_port_method() -> None:
         for name in port_method_names(port_type):
             assert callable(getattr(sqlite_type, name))
             assert callable(getattr(fake_type, name))
+
+
+def test_import_skip_implementations_cover_every_port_method() -> None:
+    for name in port_method_names(ports.ImportSkipRepository):
+        assert callable(getattr(SqliteImportSkipRepository, name))
+        assert callable(getattr(FakeImportSkipRepository, name))
+
+
+def test_password_hasher_implementations_cover_every_port_method() -> None:
+    for name in port_method_names(ports.PasswordHasher):
+        assert callable(getattr(Argon2PasswordHasher, name))
+        assert callable(getattr(FakePasswordHasher, name))
+
+
+def test_csv_exporter_covers_every_port_method() -> None:
+    for name in port_method_names(ports.CsvExporter):
+        assert callable(getattr(CsvExporter, name))
+
+
+def test_identity_checker_gateways_cover_every_port_method() -> None:
+    ses_gateway = SesMailGateway(StubSesClient())
+    for name in port_method_names(ports.IdentityChecker):
+        assert callable(getattr(FakeMailGateway, name))
+        assert callable(getattr(ses_gateway, name))
 
 
 def test_rate_limiter_fake_covers_the_port() -> None:

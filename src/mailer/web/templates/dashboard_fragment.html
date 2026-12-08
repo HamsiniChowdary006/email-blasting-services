@@ -1,0 +1,126 @@
+{% for banner in banners %}
+<div class="banner banner-{{ banner.kind }}" role="alert">
+<p>{{ banner.text }}</p>
+</div>
+{% endfor %}
+{% if has_campaign %}
+<div class="cards">
+<section class="card" aria-labelledby="today-heading">
+<h2 id="today-heading">{{ today_heading }}</h2>
+<p class="big-count">{{ today_claimed }} / {{ today_planned }}</p>
+<p>{{ next_send_label }}: {{ next_send }}</p>
+<div class="timeline" role="img" aria-label="{{ timeline_label }}: {{ progress_percent }}%">
+<div class="timeline-fill" style="width: {{ progress_percent }}%"></div>
+</div>
+</section>
+<section class="card" aria-labelledby="overall-heading">
+<h2 id="overall-heading">{{ overall_heading }}</h2>
+<p><strong>{{ campaign_name }}</strong> <span class="badge">{{ campaign_status }}</span></p>
+<div class="table-scroll">
+<table>
+<tbody>
+{% for row in count_rows %}
+<tr><th scope="row">{{ row.label }}</th><td class="count">{{ row.count }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+<div class="actions">
+{% if can_pause %}
+<form method="post" action="/pause/confirm">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<button class="button-secondary" type="submit">{{ pause_button }}</button>
+</form>
+{% endif %}
+{% if can_resume %}
+{% if resume_needs_confirm %}
+<form method="post" action="/resume/confirm">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<button class="button-primary" type="submit">{{ resume_button }}</button>
+</form>
+{% else %}
+<form method="post" action="/resume">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<button class="button-primary" type="submit">{{ resume_button }}</button>
+</form>
+{% endif %}
+{% endif %}
+{% if can_cancel %}
+<a class="button-link button-danger-link" href="/campaigns/{{ campaign_id }}/cancel">{{ cancel_button }}</a>
+{% endif %}
+</div>
+</section>
+</div>
+<section class="card" aria-labelledby="schedule-heading">
+<h2 id="schedule-heading">{{ schedule_heading }}</h2>
+<h3>{{ next_sends_heading }}</h3>
+{% if next_times %}
+<ul class="times">
+{% for moment in next_times %}
+<li class="count">{{ moment }}</li>
+{% endfor %}
+</ul>
+{% else %}
+<p>{{ next_send }}</p>
+{% endif %}
+</section>
+{% if needs_review_rows %}
+<section class="card" aria-labelledby="needs-review-heading">
+<h2 id="needs-review-heading">{{ needs_review_heading }}</h2>
+{% for row in needs_review_rows %}
+<div class="review-item">
+<p>{{ needs_review_question }} <strong>{{ row.email }}</strong></p>
+<form method="post" action="/needs-review/{{ row.id }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<button class="button-secondary" type="submit" name="resolution" value="sent">{{ sent_button }}</button>
+<button class="button-secondary" type="submit" name="resolution" value="again">{{ again_button }}</button>
+</form>
+</div>
+{% endfor %}
+</section>
+{% endif %}
+<section class="card" aria-labelledby="failed-heading">
+<h2 id="failed-heading">{{ failed_heading }}</h2>
+{% if failed_rows %}
+<div class="table-scroll">
+<table>
+<thead><tr><th scope="col">{{ recipient_col }}</th><th scope="col">{{ status_col }}</th></tr></thead>
+<tbody>
+{% for row in failed_rows %}
+<tr><td>{{ row.email }}</td><td>{{ row.reason }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% else %}
+<p>{{ no_failed }}</p>
+{% endif %}
+</section>
+<section class="card" aria-labelledby="recent-heading">
+<h2 id="recent-heading">{{ recent_heading }}</h2>
+{% if recent_rows %}
+<div class="table-scroll">
+<table>
+<thead><tr><th scope="col">{{ time_col }}</th><th scope="col">{{ recipient_col }}</th><th scope="col">{{ status_col }}</th></tr></thead>
+<tbody>
+{% for row in recent_rows %}
+<tr><td class="count">{{ row.time }}</td><td>{{ row.email }}</td><td>{{ row.status }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% else %}
+<p>{{ no_recent }}</p>
+{% endif %}
+</section>
+{% else %}
+<div class="card">
+{% if draft_id %}
+<p>{{ draft_ready_text }}</p>
+<p><a class="button-link" href="/step2">{{ continue_review }}</a></p>
+{% else %}
+<p>{{ empty_text }}</p>
+<p><a class="button-link" href="/step1">{{ start_button }}</a></p>
+{% endif %}
+</div>
+{% endif %}

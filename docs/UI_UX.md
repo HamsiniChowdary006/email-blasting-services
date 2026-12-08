@@ -134,7 +134,7 @@ Schedule (today)   timeline bar of batches with sent portion filled; list of nex
 Recent activity   table: time, recipient (masked), status
 ```
 
-- Progress updates via periodic partial refresh (HTMX, every 15 seconds) inside an `aria-live="polite"` region.
+- Progress updates via periodic partial refresh (a small local polling script, every 15 seconds, no external assets) inside an `aria-live="polite"` region.
 - **Pause:** one click, confirms. Banner "Sending is paused. Nothing will be sent until you resume." Resume text: "Resume sending. The remaining emails will be spread over the rest of the available time."
 - **Auto-pause banner (F-13):** "Sending was paused automatically because too many emails bounced (or were reported as spam). Check your list, then press Resume if you want to continue." Resume requires a confirmation.
 - **Needs review (F-09):** each item shows the recipient and the question "We're not sure this email went out." Actions: "It was sent" or "Send it again".

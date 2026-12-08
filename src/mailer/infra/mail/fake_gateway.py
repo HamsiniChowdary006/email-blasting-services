@@ -3,7 +3,7 @@ from enum import Enum
 from typing import Sequence
 
 from mailer.domain.errors import Err, Ok, Result, SendError
-from mailer.domain.ports import OutgoingMessage
+from mailer.domain.ports import AccountCheck, IdentityCheck, OutgoingMessage
 from mailer.domain.values import EmailAddress, ProviderMessageId
 
 
@@ -50,6 +50,14 @@ class FakeMailGateway:
 
     def crash_after_delivery_next(self) -> None:
         self._outcomes.append(CrashPoint.AFTER_DELIVERY)
+
+    def identity_status(
+        self, address: EmailAddress
+    ) -> Result[IdentityCheck, SendError]:
+        return Ok(IdentityCheck(str(address), True, "SUCCESS", "SUCCESS", True))
+
+    def account_status(self) -> Result[AccountCheck, SendError]:
+        return Ok(AccountCheck(True, True, "HEALTHY", True))
 
     def send(self, message: OutgoingMessage) -> Result[ProviderMessageId, SendError]:
         self.messages.append(message)
