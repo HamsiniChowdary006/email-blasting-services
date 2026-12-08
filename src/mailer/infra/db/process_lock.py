@@ -1,8 +1,13 @@
-import os
+import sys
 from pathlib import Path
 from typing import BinaryIO
 
 from mailer.domain.errors import ProgrammerError
+
+if sys.platform == "win32":
+    import msvcrt
+else:
+    import fcntl
 
 
 class ProcessLock:
@@ -28,27 +33,19 @@ class ProcessLock:
 
 
 def lock_handle(handle: BinaryIO) -> None:
-    if os.name == "nt":
-        import msvcrt
-
+    if sys.platform == "win32":
         handle.seek(0)
         handle.write(b"0")
         handle.flush()
         handle.seek(0)
         msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
-        return
-    import fcntl
-
-    fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)  # type: ignore[attr-defined]
+    else:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
 
 
 def unlock_handle(handle: BinaryIO) -> None:
-    if os.name == "nt":
-        import msvcrt
-
+    if sys.platform == "win32":
         handle.seek(0)
         msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
-        return
-    import fcntl
-
-    fcntl.flock(handle.fileno(), fcntl.LOCK_UN)  # type: ignore[attr-defined]
+    else:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
