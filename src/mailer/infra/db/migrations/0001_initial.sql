@@ -1,0 +1,16 @@
+CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT NOT NULL UNIQUE, role TEXT NOT NULL CHECK(role IN ('client','developer')), password_hash TEXT, totp_secret TEXT, created_at TEXT NOT NULL) STRICT;
+CREATE TABLE otp_challenges (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), code_hash TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, consumed_at TEXT) STRICT;
+CREATE TABLE sessions (id_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), created_at TEXT NOT NULL, last_seen_at TEXT NOT NULL, expires_at TEXT NOT NULL) STRICT;
+CREATE TABLE template (id INTEGER PRIMARY KEY CHECK(id = 1), subject TEXT NOT NULL, body_text TEXT NOT NULL, updated_at TEXT NOT NULL) STRICT;
+CREATE TABLE campaigns (id INTEGER PRIMARY KEY, created_at TEXT NOT NULL, name TEXT NOT NULL, source_filename TEXT NOT NULL, subject_snapshot TEXT NOT NULL, body_snapshot TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('draft','scheduled','paused','completed','cancelled')), total INTEGER NOT NULL DEFAULT 0 CHECK(total >= 0)) STRICT;
+CREATE TABLE recipients (id INTEGER PRIMARY KEY, campaign_id INTEGER NOT NULL REFERENCES campaigns(id), email TEXT NOT NULL, first_name TEXT NOT NULL DEFAULT '', last_name TEXT NOT NULL DEFAULT '', company TEXT NOT NULL DEFAULT '', list_type TEXT NOT NULL CHECK(list_type IN ('cold','opt_in')), status TEXT NOT NULL CHECK(status IN ('pending','scheduled','sending','sent','suppressed','cancelled','failed','needs_review','bounced','complained')), send_at TEXT, claimed_at TEXT, attempt_count INTEGER NOT NULL DEFAULT 0 CHECK(attempt_count >= 0), last_error_code TEXT, provider_message_id TEXT, sent_at TEXT, UNIQUE(campaign_id, email)) STRICT;
+CREATE INDEX recipients_status_send_at ON recipients(status, send_at);
+CREATE INDEX recipients_campaign_status ON recipients(campaign_id, status);
+CREATE INDEX recipients_email ON recipients(email);
+CREATE TABLE send_attempts (id INTEGER PRIMARY KEY, recipient_id INTEGER NOT NULL REFERENCES recipients(id), started_at TEXT NOT NULL, finished_at TEXT, outcome TEXT CHECK(outcome IS NULL OR outcome IN ('sent','transient_error','permanent_error','configuration_error')), error_code TEXT, provider_message_id TEXT) STRICT;
+CREATE INDEX send_attempts_recipient_id ON send_attempts(recipient_id);
+CREATE TABLE suppressions (email TEXT PRIMARY KEY, reason TEXT NOT NULL CHECK(reason IN ('unsubscribed','hard_bounce','complaint','manual')), created_at TEXT NOT NULL, source_campaign_id INTEGER REFERENCES campaigns(id)) STRICT;
+CREATE TABLE provider_events (sns_message_id TEXT PRIMARY KEY, received_at TEXT NOT NULL, kind TEXT NOT NULL, processed_at TEXT) STRICT;
+CREATE TABLE audit_log (id INTEGER PRIMARY KEY, at TEXT NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL, detail_json TEXT NOT NULL) STRICT;
+CREATE TABLE app_state (id INTEGER PRIMARY KEY CHECK(id = 1), paused INTEGER NOT NULL DEFAULT 0 CHECK(paused IN (0,1)), paused_by_guard INTEGER NOT NULL DEFAULT 0 CHECK(paused_by_guard IN (0,1)), license_status TEXT NOT NULL DEFAULT 'active' CHECK(license_status IN ('active','suspended')), license_changed_at TEXT, license_reason TEXT, first_send_day TEXT) STRICT;
+INSERT INTO app_state(id) VALUES (1);

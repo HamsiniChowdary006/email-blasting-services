@@ -67,6 +67,17 @@ def test_sql_literals_rejects_computed_statement(tmp_path: Path) -> None:
     assert sql_literals.inspect_source(sample, tmp_path)
 
 
+def test_sql_literals_exempts_only_the_migrator(tmp_path: Path) -> None:
+    migrator = tmp_path / "src" / "mailer" / "infra" / "db" / "migrator.py"
+    other = tmp_path / "src" / "mailer" / "infra" / "db" / "repository.py"
+    migrator.parent.mkdir(parents=True)
+    migrator.write_text("connection.execute(statement)\n", encoding="utf-8")
+    other.write_text("connection.execute(statement)\n", encoding="utf-8")
+
+    assert sql_literals.inspect_source(migrator, tmp_path) == []
+    assert sql_literals.inspect_source(other, tmp_path)
+
+
 def test_no_safe_filter_rejects_unsafe_template(tmp_path: Path) -> None:
     sample = tmp_path / "src" / "mailer" / "web" / "templates" / "page.html"
     sample.parent.mkdir(parents=True)

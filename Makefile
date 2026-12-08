@@ -1,4 +1,6 @@
 PYTHON ?= python
+PYTHONPATH := src
+export PYTHONPATH
 
 .PHONY: check test-e2e mutate run
 

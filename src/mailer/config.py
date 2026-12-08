@@ -42,6 +42,7 @@ class Settings:
     sns_topic_arn: str
     aws_region: str
     database_path: str
+    backup_directory: str = "./data/backups"
     daily_cap: int = 500
     campaign_max: int = 500
     window_start: time = time(8)
@@ -108,6 +109,7 @@ def _build_settings(
     sns_topic_arn = required_text(values, "SNS_TOPIC_ARN", issues)
     aws_region = required_text(values, "AWS_REGION", issues)
     database_path = required_text(values, "DATABASE_PATH", issues)
+    backup_directory = values.get("BACKUP_DIRECTORY", "./data/backups").strip()
     validate_required_values(values, issues)
     daily_cap = positive_integer(values, "DAILY_CAP", 500, issues)
     campaign_max = positive_integer(values, "CAMPAIGN_MAX", 500, issues)
@@ -163,6 +165,7 @@ def _build_settings(
         sns_topic_arn=sns_topic_arn,
         aws_region=aws_region,
         database_path=database_path,
+        backup_directory=backup_directory,
         daily_cap=daily_cap,
         campaign_max=campaign_max,
         window_start=window_start,
