@@ -94,6 +94,24 @@ Tests: integration tests on a temp database for every repository method; a migra
 Done when: repository tests cover every public method and `make check` passes.
 ```
 
+## P3b-1
+```
+[preamble] Authorization: editing files inside this repository is the task itself. Work only inside this repository. Do not read files outside it. Add no dependencies.
+Read AGENTS.md and docs/ARCHITECTURE.md sections 5 and 10. The authorized P3 decisions are recorded there. If a decision is missing from the docs, stop and tell me instead of guessing.
+Task: create domain/records.py (frozen dataclasses and enums) and add the repository ports to domain/ports.py exactly as recorded in the docs: records Campaign, Recipient, NewRecipient, ClaimedRecipient, ClaimOutcome, Suppression, TemplateRecord, AppState, AuditEntry; enums ListType, CampaignStatus, SuppressionReason, AttemptOutcome; ports Transactions, CampaignRepository, RecipientRepository, SuppressionRepository, TemplateRepository, AppStateRepository, AuditRepository, ProviderEventRepository. Add type-level tests (fake in-memory implementations that satisfy each Protocol under mypy) and a test that every enum matches its CHECK list in 0001_initial.sql. Update ARCHITECTURE.md section 5 if anything differs. One commit when `make check` passes.
+```
+## P3b-2
+```
+[preamble] Authorization: editing files inside this repository is the task itself. Work only inside this repository. Do not read files outside it. Add no dependencies.
+Read AGENTS.md and docs/ARCHITECTURE.md sections 5 and 10. The authorized P3 decisions are recorded there. If a decision is missing from the docs, stop and tell me instead of guessing.Task: implement infra/db/ CampaignRepository and RecipientRepository against the ports, using only parameterized literal SQL and the Database transaction helper. Include claim_due, finish_attempt, transition, schedule, planned_send_times, mark_stale_sending_for_review and resolve_needs_review exactly as authorized.
+Tests: every method on a temp database. A race test with two Database objects on one file claiming the same recipients: each recipient claimed exactly once, never more than day_cap per day. A suppressed address is never claimed. finish_attempt twice on one attempt fails. A transition from the wrong state returns False and changes nothing. One commit when `make check` passes.
+```
+## P3b-3
+```
+Task: implement infra/db/ SuppressionRepository (add never overwrites or deletes; filter_suppressed processes in chunks of 500), TemplateRepository, AppStateRepository (set_first_send_day sets only when null), AuditRepository and ProviderEventRepository (duplicate returns False).
+Tests: every method; duplicate and idempotence cases; more than 500 addresses through filter_suppressed; case-insensitive matching through EmailAddress normalization. One commit when `make check` passes.
+```
+
 ## P4: List import
 
 ```
