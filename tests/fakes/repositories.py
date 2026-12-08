@@ -5,26 +5,40 @@ from datetime import date, datetime
 from mailer.domain.ports import LicenseStatus
 from mailer.domain.records import (
     AppState,
-    AttemptResult,
+    AttemptOutcome,
     AuditEntry,
     Campaign,
     CampaignStatus,
-    ClaimOutcome,
-    ClaimRequest,
     NewCampaign,
-    NewRecipient,
-    Recipient,
     Suppression,
     SuppressionReason,
     TemplateRecord,
-    TransitionRequest,
 )
 from mailer.domain.states import RecipientStatus
 from mailer.domain.values import (
     CampaignId,
     EmailAddress,
-    RecipientId,
     SnsMessageId,
+)
+from tests.fakes.recipient_repository import (
+    FakeRecipientRepository as FakeRecipientRepository,
+)
+
+CLAIMED_STATUSES = frozenset(
+    {
+        RecipientStatus.SENDING,
+        RecipientStatus.SENT,
+        RecipientStatus.NEEDS_REVIEW,
+        RecipientStatus.BOUNCED,
+        RecipientStatus.COMPLAINED,
+    }
+)
+COUNTED_ATTEMPT_OUTCOMES = frozenset(
+    {
+        AttemptOutcome.SENT,
+        AttemptOutcome.TRANSIENT_ERROR,
+        AttemptOutcome.PERMANENT_ERROR,
+    }
 )
 
 
@@ -73,135 +87,6 @@ class FakeCampaignRepository:
         return tuple(
             sorted(self.campaigns.values(), key=lambda row: row.created_at)[-limit:]
         )
-
-
-class FakeRecipientRepository:
-    def __init__(self) -> None:
-        self.recipients: dict[RecipientId, Recipient] = {}
-        self.next_id = 1
-
-    def add_many(self, campaign_id: CampaignId, rows: Sequence[NewRecipient]) -> None:
-        for row in rows:
-            recipient_id = RecipientId(self.next_id)
-            self.next_id += 1
-            self.recipients[recipient_id] = Recipient(
-                recipient_id,
-                campaign_id,
-                row.email,
-                row.first_name,
-                row.last_name,
-                row.company,
-                row.list_type,
-                RecipientStatus.PENDING,
-                None,
-                None,
-                0,
-                None,
-                None,
-                None,
-            )
-
-    def get(self, recipient_id: RecipientId) -> Recipient | None:
-        return self.recipients.get(recipient_id)
-
-    def list_for_campaign(self, campaign_id: CampaignId) -> tuple[Recipient, ...]:
-        return tuple(
-            row for row in self.recipients.values() if row.campaign_id == campaign_id
-        )
-
-    def count_by_status(self, campaign_id: CampaignId) -> Mapping[RecipientStatus, int]:
-        counts: dict[RecipientStatus, int] = {}
-        for row in self.list_for_campaign(campaign_id):
-            counts[row.status] = counts.get(row.status, 0) + 1
-        return counts
-
-    def planned_send_times(
-        self, start: datetime, end: datetime
-    ) -> tuple[datetime, ...]:
-        return tuple(
-            row.send_at
-            for row in self.recipients.values()
-            if row.send_at is not None and start <= row.send_at < end
-        )
-
-    def schedule(self, assignments: Sequence[tuple[RecipientId, datetime]]) -> None:
-        for recipient_id, send_at in assignments:
-            row = self.recipients[recipient_id]
-            self.recipients[recipient_id] = Recipient(
-                row.id,
-                row.campaign_id,
-                row.email,
-                row.first_name,
-                row.last_name,
-                row.company,
-                row.list_type,
-                RecipientStatus.SCHEDULED,
-                send_at,
-                row.claimed_at,
-                row.attempt_count,
-                row.last_error_code,
-                row.provider_message_id,
-                row.sent_at,
-            )
-
-    def transition(self, request: TransitionRequest) -> bool:
-        row = self.recipients.get(request.recipient_id)
-        if row is None or row.status != request.expected_from:
-            return False
-        self.recipients[row.id] = Recipient(
-            row.id,
-            row.campaign_id,
-            row.email,
-            row.first_name,
-            row.last_name,
-            row.company,
-            row.list_type,
-            request.to,
-            request.send_at,
-            row.claimed_at,
-            row.attempt_count,
-            row.last_error_code,
-            row.provider_message_id,
-            row.sent_at,
-        )
-        return True
-
-    def claim_due(self, request: ClaimRequest) -> ClaimOutcome:
-        return ClaimOutcome((), ())
-
-    def finish_attempt(self, result: AttemptResult) -> None:
-        return None
-
-    def mark_stale_sending_for_review(self, now: datetime) -> int:
-        return 0
-
-    def resolve_needs_review(
-        self,
-        recipient_id: RecipientId,
-        to_status: RecipientStatus,
-        now: datetime,
-        send_at: datetime | None = None,
-    ) -> bool:
-        row = self.recipients.get(recipient_id)
-        if row is None or row.status != RecipientStatus.NEEDS_REVIEW:
-            return False
-        self.recipients[recipient_id] = Recipient(
-            row.id,
-            row.campaign_id,
-            row.email,
-            row.first_name,
-            row.last_name,
-            row.company,
-            row.list_type,
-            to_status,
-            send_at,
-            row.claimed_at,
-            row.attempt_count,
-            row.last_error_code,
-            row.provider_message_id,
-            row.sent_at,
-        )
-        return True
 
 
 class FakeSuppressionRepository:

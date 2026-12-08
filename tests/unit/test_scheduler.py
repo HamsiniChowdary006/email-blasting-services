@@ -106,6 +106,24 @@ def test_ramp_applies_across_sending_days() -> None:
     assert list(counts.values())[:4] == [5, 10, 15]
 
 
+def test_hourly_cap_uses_a_rolling_window_not_a_daily_total() -> None:
+    now = datetime(2026, 3, 2, 13, tzinfo=UTC)
+    scheduler_config = config(daily_cap=50, max_per_hour=10, ramp_enabled=False)
+    recipient_count = 30
+    plan = plan_sends(request(recipient_count, now), scheduler_config, SeededRng(5))
+    times = sorted(send.send_at for send in plan.sends)
+
+    assert len(plan.sends) == recipient_count
+    assert {
+        send.send_at.astimezone(scheduler_config.timezone).date() for send in plan.sends
+    } == {date(2026, 3, 2)}
+    assert all(
+        sum(start <= moment < start + timedelta(hours=1) for moment in times)
+        <= scheduler_config.max_per_hour
+        for start in times
+    )
+
+
 def test_fallback_path_is_reachable_and_valid() -> None:
     now = datetime(2026, 3, 2, 13, tzinfo=UTC)
     plan = plan_sends(request(5, now), config(max_per_hour=1), LowRng())
