@@ -1,0 +1,182 @@
+# UI/UX Design Specifications: Claims Mailer
+
+Companion to `PRD.md` (what) and `ARCHITECTURE.md` (how). This document defines screens, behavior, copy and visual rules. Feature IDs (F-xx) refer to the PRD.
+
+## 1. Principles
+
+- One person, one job: upload a list, check it, schedule it. Nothing else competes for attention.
+- The three-step flow from the original sketch is preserved: Login, Template and Upload, Review and Schedule.
+- The client is not technical. Every error says what happened, what it means, and what to do next, in plain words.
+- The screen never implies something is instant when it is not. Sending is spread over the day, and the UI says so in the places where it matters.
+- No decoration that needs external assets. No external fonts, scripts or images. System font stack only.
+- Dangerous or irreversible actions need a confirmation that restates the consequence.
+
+## 2. Visual system
+
+- **Layout:** single centered column, max width 880px, generous spacing (8px base grid). Top bar with the app name, a step indicator, a Status link and a menu.
+- **Type:** system UI font stack. Body 16px, line height 1.5. Headings 24px and 18px. Monospace only for counts and times in tables.
+- **Color tokens** (light theme, with a dark variant under `prefers-color-scheme`): background, surface, border, text, muted text, primary, success, warning, danger. Contrast at least 4.5:1 for text. Status is never conveyed by color alone; every status has a label and an icon-free text badge.
+- **Buttons:** one primary button per screen. Secondary buttons are outlined. Destructive actions use the danger style and always confirm.
+- **Forms:** labels above fields, errors directly under the field plus a summary at the top for multi-error states. Focus rings always visible.
+- **Responsive:** works from 360px wide up; tables scroll horizontally inside their own container.
+- **Accessibility:** full keyboard operation, semantic headings and landmarks, labels tied to inputs, live regions for progress updates, focus moved to the error summary on failed submit.
+
+## 3. Navigation and structure
+
+```
+Top bar:  Claims Mailer   [1 Template & list] -> [2 Review & schedule] -> [Dashboard]   Status   Menu
+Menu:     Suppression list   Diagnostics   Sign out
+```
+
+The step indicator is informational and reflects state (a step is enabled only when its inputs are complete). `/admin` is not linked anywhere.
+
+## 4. Screens
+
+### 4.1 Sign in (F-01)
+
+```
++--------------------------------------------+
+|  Claims Mailer                             |
+|                                            |
+|  Sign in                                   |
+|  Email  [______________________]           |
+|  [ Send me a code ]                        |
++--------------------------------------------+
+        then, same page after submit:
+|  Enter the 6-digit code we emailed you     |
+|  Code   [______]   [ Sign in ]             |
+|  Didn't get it? Send a new code (in 30s)   |
+```
+
+- Always responds "If that address is allowed, a code is on its way" so the screen does not reveal who is allowed.
+- Code field: numeric keypad on mobile, auto-submit disabled, paste allowed.
+- Wrong code: "That code didn't work. N tries left." After the limit: "Too many tries. Try again in 15 minutes."
+- Suspended license: "This account is currently unavailable. Contact your developer." (no other detail.)
+
+### 4.2 Step 1: Template and list (F-02, F-03)
+
+```
+Step 1 of 2: Your message and your list
+
+Subject   [__________________________________]
+Message   [ multi-line plain text box           ]
+          [ Hello {{first_name}},               ]
+          [ ...                                 ]
+          Placeholders: {{first_name}} {{last_name}} {{company}}   [Reset to default]
+          Always added automatically below your message:
+          +-------------------------------------------------+
+          | Unsubscribe link and postal address (locked)    |
+          +-------------------------------------------------+
+                                                  [ Save message ]
+
+Your list
+  [ Choose a CSV or Excel file ]   Required column: email.
+  Optional: first_name, last_name, company, list_type (cold or opt_in). Up to 500 people.
+  [ Download example file ]
+```
+
+States:
+- **Empty list:** upload control only.
+- **Uploading/parsing:** progress text, controls disabled.
+- **Report (after parsing),** shown as a summary card plus expandable detail:
+  - "487 people will be emailed."
+  - "13 skipped: 6 invalid addresses, 4 duplicates, 3 previously unsubscribed."
+  - "Download the list of skipped rows" (CSV with a reason per row).
+  - Counts split by list type.
+  - Primary button: "Continue to review". Secondary: "Choose a different file".
+- **Too many rows:** "This file has 612 valid addresses. The limit is 500. Split the file and upload it again." Nothing is imported.
+- **Wrong format or missing email column:** names what was found and what is required.
+- **Template error:** unknown placeholder is highlighted: "{{firstname}} isn't a known placeholder. Did you mean {{first_name}}?"
+- The locked footer block cannot be focused for editing; it is a labelled read-only region.
+
+### 4.3 Step 2: Review and schedule (F-04, F-15)
+
+```
+Step 2 of 2: Review and schedule
+
+Preview (as the first recipient will see it)
++----------------------------------------------------+
+| From:     Claims Mailer <...>                      |
+| Reply-to: Delivery@claimsarb.org                   |
+| To:       jane@example.com                         |
+| Subject:  ...                                      |
+| ---                                                |
+| message body with placeholders filled in           |
+| ---                                                |
+| unsubscribe link and postal address                |
++----------------------------------------------------+
+
+What will happen
+  487 emails will be sent individually, spread between 8:00 AM and 6:00 PM (Eastern).
+  Today: 212 emails starting around 2:40 PM.   Tomorrow: 275 emails.
+  (Today's limit and the new-domain warm-up decide how many go each day.)
+
+  [ Back ]                             [ Schedule 487 emails ]
+```
+
+- The primary button opens a confirmation dialog: "Schedule 487 emails? They will go out over today and tomorrow. You can pause or cancel any time, but you can't edit them." Buttons: "Schedule" and "Go back".
+- If the plan spans days, the day-by-day breakdown is shown as a small table.
+- If configuration is not ready (SES identity unverified, sandbox, missing DNS), the primary button is disabled and a banner explains the exact problem and the next step.
+- After confirm: redirect to the dashboard with a success message.
+
+### 4.4 Dashboard (F-05, F-08, F-09, F-13)
+
+```
+Status banner (only when relevant: paused, auto-paused, license, configuration)
+
+Today                       Overall (current campaign)
+  Sent       132 / 212        Scheduled   275
+  Next send  2:51 PM          Failed        2   [View]
+  [ Pause sending ]           Needs review  1   [Resolve]
+
+Schedule (today)   timeline bar of batches with sent portion filled; list of next 10 times
+
+Recent activity   table: time, recipient (masked), status
+```
+
+- Progress updates via periodic partial refresh (HTMX, every 15 seconds) inside an `aria-live="polite"` region.
+- **Pause:** one click, confirms. Banner "Sending is paused. Nothing will be sent until you resume." Resume text: "Resume sending. The remaining emails will be spread over the rest of the available time."
+- **Auto-pause banner (F-13):** "Sending was paused automatically because too many emails bounced (or were reported as spam). Check your list, then press Resume if you want to continue." Resume requires a confirmation.
+- **Needs review (F-09):** each item shows the recipient and the question "We're not sure this email went out." Actions: "It was sent" or "Send it again".
+- **Failed:** list with plain reasons ("Address doesn't exist", "Mailbox full").
+- **Cancel campaign:** secondary, in the campaign card, confirms, stops all pending sends.
+- **Empty dashboard:** "Nothing scheduled. Start with step 1."
+
+### 4.5 Unsubscribe page (recipient, F-06)
+
+Public, no login, minimal, mobile-first, same system font.
+
+```
+Unsubscribe
+You are about to stop receiving emails from <Company> at <masked email>.
+[ Confirm unsubscribe ]
+```
+After confirm: "You've been unsubscribed. You won't receive more emails from us." Repeat visits show the same success message. Invalid or tampered link: "This link isn't valid." with no further detail. The GET never changes state; only the button (POST) does.
+
+### 4.6 Suppression list (F-07)
+
+Searchable table: address, reason (Unsubscribed, Bounced, Reported as spam, Manual), date. Export button. A short explanation: "These addresses will never be emailed. This list can't be edited here." No delete controls.
+
+### 4.7 Status and Diagnostics (F-11)
+
+Status page: green or red checklist items in words: Configuration valid, Sender verified, Sending approved by the email provider, Authentication records found, Background sender running, Last backup time. Each failing item has a one-line fix. Diagnostics: one button "Download diagnostics file" with a note that it contains no recipient addresses.
+
+### 4.8 Developer admin (F-10, hidden)
+
+Separate sign-in (password plus authenticator code). Content: license status, one large switch "Suspend client access" with a confirmation that restates the effect, audit log table, diagnostics download. Visually distinct (different header color) so it is never mistaken for the client app. Never linked from the client interface.
+
+## 5. Copy rules
+
+- Plain language, second person, no jargon (say "bounced" only with an explanation, prefer "couldn't be delivered").
+- Every error: what happened, why it matters, what to do.
+- Numbers are always specific ("487 people"), never vague.
+- Times shown in the configured send time zone, with the zone name.
+- Confirmations restate the consequence and name the button action ("Schedule 487 emails").
+
+## 6. Interaction states checklist (every screen)
+
+Empty, loading, success, partial success, validation error, system error (with reference id), disabled (with reason), session expired (returns to sign in, then back to where they were), license suspended.
+
+## 7. Verification
+
+Each screen and state above is captured as a screenshot by the verification driver (`tools/driver`) in light and dark themes at 360px and 1280px widths. A reviewer agent compares screenshots to this document. An automated accessibility scan (axe-core through Playwright) must report zero serious violations.
