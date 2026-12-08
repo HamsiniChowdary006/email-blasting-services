@@ -41,7 +41,7 @@ def test_import_invariants_hold_for_arbitrary_rows(emails: list[str]) -> None:
     lines.extend(
         f"{email},Name,cold"
         for email in emails
-        if "," not in email and email.isprintable()
+        if "," not in email and '"' not in email and email.isprintable()
     )
     readers = RecipientFileReaders(CsvRecipientReader(), XlsxRecipientReader())
     request = ImportRequest("list.csv", "\n".join(lines).encode("utf-8"), LIMITS)

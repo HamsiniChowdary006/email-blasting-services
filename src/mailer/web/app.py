@@ -11,15 +11,21 @@ from fastapi.responses import RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from mailer.application.admin import AdminDeps
 from mailer.application.auth import AuthDeps
+from mailer.application.campaigns_types import CampaignDeps
+from mailer.application.status import StatusDeps
 from mailer.application.unsubscribing import UnsubscribeDeps
 from mailer.web import messages
+from mailer.web.admin_routes import AdminRedirect, create_admin_router
 from mailer.web.auth_routes import (
     HTTP_FORBIDDEN,
     REDIRECT_STATUS,
     LoginRedirect,
     create_auth_router,
 )
+from mailer.web.campaign_routes import create_campaign_router
+from mailer.web.dashboard_routes import create_dashboard_router
 from mailer.web.rendering import render_page
 from mailer.web.unsubscribe_routes import create_unsubscribe_router
 
@@ -40,6 +46,9 @@ class WorkerHandle(Protocol):
 class AppDeps:
     unsubscribe: UnsubscribeDeps
     auth: AuthDeps
+    campaigns: CampaignDeps
+    admin: AdminDeps
+    status: StatusDeps
     company_name: str
     cookie_secure: bool
     database_ping: Callable[[], bool]
@@ -56,6 +65,9 @@ def create_app(deps: AppDeps) -> FastAPI:
         openapi_url=None,
     )
     app.include_router(create_auth_router(deps))
+    app.include_router(create_dashboard_router(deps))
+    app.include_router(create_campaign_router(deps))
+    app.include_router(create_admin_router(deps))
     app.include_router(create_unsubscribe_router(deps.unsubscribe, deps.company_name))
     app.mount(
         "/static",
@@ -63,6 +75,7 @@ def create_app(deps: AppDeps) -> FastAPI:
         name="static",
     )
     app.add_exception_handler(LoginRedirect, login_redirect_handler)
+    app.add_exception_handler(AdminRedirect, admin_redirect_handler)
     app.add_exception_handler(StarletteHTTPException, make_http_exception_handler(deps))
     app.add_exception_handler(Exception, make_last_resort_handler(deps))
     return app
@@ -86,6 +99,10 @@ def make_lifespan(
 
 def login_redirect_handler(_request: Request, _exc: Exception) -> Response:
     return RedirectResponse("/login", status_code=REDIRECT_STATUS)
+
+
+def admin_redirect_handler(_request: Request, _exc: Exception) -> Response:
+    return RedirectResponse("/admin/login", status_code=REDIRECT_STATUS)
 
 
 def make_http_exception_handler(

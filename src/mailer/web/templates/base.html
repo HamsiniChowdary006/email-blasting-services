@@ -7,24 +7,49 @@
 <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
-<header class="topbar">
-<a class="brand" href="/">{{ app_name }}</a>
+<header class="topbar{% if admin_area %} admin-topbar{% endif %}">
+<a class="brand" href="{% if admin_area %}/admin{% else %}/{% endif %}">{{ app_name }}</a>
+{% if admin_area %}
+<span class="admin-label">{{ admin_heading }}</span>
+<div class="menu">
+{% if admin_signed_in %}
+<form class="sign-out-form" method="post" action="/admin/logout">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<button class="button-secondary" type="submit">{{ sign_out_button }}</button>
+</form>
+{% endif %}
+</div>
+{% else %}
 <nav class="steps" aria-label="Progress">
+{% if signed_in %}
+<a class="step{% if current_step == 'step1' %} step-current{% endif %}" href="/step1">{{ step_one }}</a>
+<span aria-hidden="true">&rarr;</span>
+{% if step_two_enabled %}
+<a class="step{% if current_step == 'step2' %} step-current{% endif %}" href="/step2">{{ step_two }}</a>
+{% else %}
+<span class="step step-disabled" aria-disabled="true">{{ step_two }}</span>
+{% endif %}
+<span aria-hidden="true">&rarr;</span>
+<a class="step{% if current_step == 'dashboard' %} step-current{% endif %}" href="/">{{ step_three }}</a>
+{% else %}
 <span>{{ step_one }}</span>
 <span aria-hidden="true">&rarr;</span>
 <span>{{ step_two }}</span>
 <span aria-hidden="true">&rarr;</span>
 <span>{{ step_three }}</span>
+{% endif %}
 </nav>
 <div class="menu">
-<a href="/healthz">{{ status_link }}</a>
 {% if signed_in %}
+<a href="/suppression">{{ suppression_link }}</a>
+<a href="/status">{{ status_link }}</a>
 <form class="sign-out-form" method="post" action="/logout">
 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 <button class="button-secondary" type="submit">{{ sign_out_button }}</button>
 </form>
 {% endif %}
 </div>
+{% endif %}
 </header>
 <main class="column">
 {% block content %}{% endblock %}

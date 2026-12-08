@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<h1>{{ heading }}</h1>
+{% if notice_error %}
+<div class="banner banner-danger" role="alert">
+<p>{{ notice_error }}</p>
+</div>
+{% endif %}
+{% if config_banner %}
+<div class="banner banner-warning" role="alert">
+<p>{{ config_banner }}</p>
+</div>
+{% endif %}
+{% if unplaced_text %}
+<div class="banner banner-danger" role="alert">
+<p>{{ unplaced_text }}</p>
+</div>
+{% endif %}
+<section class="card" aria-labelledby="preview-heading">
+<h2 id="preview-heading">{{ preview_heading }}</h2>
+<div class="preview">
+<p><strong>{{ from_label }}:</strong> {{ from_value }}</p>
+<p><strong>{{ reply_to_label }}:</strong> {{ reply_to_value }}</p>
+<p><strong>{{ to_label }}:</strong> {{ to_value }}</p>
+<p><strong>{{ subject_label }}:</strong> {{ subject_value }}</p>
+<hr>
+<pre>{{ body_value }}</pre>
+</div>
+</section>
+<section class="card" aria-labelledby="what-heading">
+<h2 id="what-heading">{{ what_heading }}</h2>
+<p>{{ summary }}</p>
+<p>{{ ramp_note }}</p>
+<div class="table-scroll">
+<table>
+<thead><tr><th scope="col">{{ day_col }}</th><th scope="col">{{ count_col }}</th><th scope="col">{{ first_col }}</th><th scope="col">{{ last_col }}</th></tr></thead>
+<tbody>
+{% for row in day_rows %}
+<tr><td>{{ row.day }}</td><td class="count">{{ row.count }}</td><td class="count">{{ row.first }}</td><td class="count">{{ row.last }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+<div class="actions">
+<a class="button-link" href="/step1">{{ back_button }}</a>
+<form method="post" action="/schedule/confirm">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<input type="hidden" name="campaign_id" value="{{ campaign_id }}">
+<button class="button-primary" type="submit"{% if not config_ready %} disabled aria-disabled="true"{% endif %}>{{ schedule_button }}</button>
+</form>
+</div>
+</section>
+{% endblock %}

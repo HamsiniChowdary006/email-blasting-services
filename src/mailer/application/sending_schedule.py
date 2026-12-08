@@ -16,15 +16,17 @@ from mailer.domain.states import RecipientStatus
 from mailer.domain.values import RecipientId
 
 
-def replan_overdue(deps: SendingDeps) -> int:
+def replan_overdue(deps: SendingDeps, force: bool = False) -> int:
     now = deps.runtime.clock.now()
     config = deps.pacing.scheduler_config
     today = now.astimezone(config.timezone).date()
     day_start, day_end = local_day_bounds(config, today)
     scheduled = scheduled_recipients(deps)
     candidates = tuple(row for row in scheduled if required_send_at(row) < day_end)
+    if not candidates:
+        return 0
     threshold = now - timedelta(minutes=deps.pacing.lateness_grace_minutes)
-    if not any(required_send_at(row) < threshold for row in candidates):
+    if not force and not any(required_send_at(row) < threshold for row in candidates):
         return 0
     load = existing_load(deps, scheduled, today, day_start, day_end)
     state = deps.runtime.app_state.get()

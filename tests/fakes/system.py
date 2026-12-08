@@ -20,6 +20,14 @@ class FakeSecretSource:
         return "0" * digits
 
 
+class FakePasswordHasher:
+    def hash(self, password: str) -> str:
+        return f"fake-hash:{password}"
+
+    def verify(self, password: str, stored_hash: str) -> bool:
+        return stored_hash == f"fake-hash:{password}"
+
+
 class FakeLicenseProvider:
     def __init__(self, value: LicenseStatus) -> None:
         self.value = value

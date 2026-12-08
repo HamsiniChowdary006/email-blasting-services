@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<h1>{{ heading }}</h1>
+<p>{{ explain }}</p>
+<form method="get" action="/suppression" class="search-form">
+<label for="q">{{ search_label }}</label>
+<input id="q" name="q" type="search" value="{{ query }}">
+<button class="button-secondary" type="submit">{{ search_button }}</button>
+</form>
+<p><a href="/suppression.csv">{{ export_button }}</a></p>
+<p>{{ showing }}</p>
+{% if rows %}
+<div class="table-scroll">
+<table>
+<thead><tr><th scope="col">{{ address_col }}</th><th scope="col">{{ reason_col }}</th><th scope="col">{{ date_col }}</th></tr></thead>
+<tbody>
+{% for row in rows %}
+<tr><td>{{ row.email }}</td><td>{{ row.reason }}</td><td class="count">{{ row.date }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% else %}
+<p>{{ empty_text }}</p>
+{% endif %}
+<nav class="pagination" aria-label="Suppression pages">
+{% if has_previous %}
+<a href="{{ previous_url }}">{{ previous_page }}</a>
+{% endif %}
+{% if has_next %}
+<a href="{{ next_url }}">{{ next_page }}</a>
+{% endif %}
+</nav>
+{% endblock %}

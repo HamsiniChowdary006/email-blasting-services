@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<h1>{{ heading }}</h1>
+{% if error %}
+<div class="error-summary" tabindex="-1" autofocus role="alert">
+<h2>{{ error_summary_heading }}</h2>
+<p>{{ error }}</p>
+</div>
+{% endif %}
+{% if notice %}
+<p class="notice" role="status">{{ notice }}</p>
+{% endif %}
+{% if notice_error %}
+<div class="banner banner-danger" role="alert">
+<p>{{ notice_error }}</p>
+</div>
+{% endif %}
+<section class="card" aria-labelledby="message-heading">
+<h2 id="message-heading">{{ message_heading }}</h2>
+<form method="post" action="/template">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<label for="subject">{{ subject_label }}</label>
+<input id="subject" name="subject" type="text" required value="{{ subject }}">
+<label for="body">{{ body_label }}</label>
+<textarea id="body" name="body" rows="10" required>{{ body }}</textarea>
+<p class="field-help">{{ placeholder_help }}</p>
+<div class="locked-footer" role="region" aria-label="{{ footer_heading }}">
+<p>{{ footer_heading }}</p>
+{% for line in footer_lines %}
+<p>{{ line }}</p>
+{% endfor %}
+</div>
+<button class="button-primary" type="submit">{{ save_button }}</button>
+</form>
+<form method="post" action="/template/reset">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<button class="button-secondary" type="submit">{{ reset_button }}</button>
+</form>
+</section>
+<section class="card" id="upload" aria-labelledby="list-heading">
+<h2 id="list-heading">{{ list_heading }}</h2>
+{% if report %}
+<div class="report-card" role="status">
+<h3>{{ report_heading }}</h3>
+<p>{{ report.kept_text }}</p>
+<p>{{ report.skipped_text }}</p>
+<p>{{ report.split_text }}</p>
+{% if report.has_skipped %}
+<p><a href="/campaigns/{{ report.campaign_id }}/skipped.csv">{{ skipped_download }}</a></p>
+{% endif %}
+{% if report.can_continue %}
+<p><a class="button-link" href="/step2">{{ continue_button }}</a></p>
+{% endif %}
+<p><a href="#upload">{{ different_file }}</a></p>
+</div>
+{% endif %}
+<form method="post" action="/upload" enctype="multipart/form-data">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<label for="file">{{ upload_label }}</label>
+<input id="file" name="file" type="file" accept=".csv,.xlsx" required>
+<p class="field-help">{{ upload_help }}</p>
+<p><a href="/example.csv">{{ example_link }}</a></p>
+<button class="button-primary" type="submit">{{ upload_button }}</button>
+</form>
+</section>
+{% endblock %}

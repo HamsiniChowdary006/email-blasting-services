@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<h1>{{ heading }}</h1>
+<p>{{ signed_in_text }}</p>
+{% if notice %}
+<p class="notice" role="status">{{ notice }}</p>
+{% endif %}
+<section class="card" aria-labelledby="license-heading">
+<h2 id="license-heading">{{ license_label }}</h2>
+<p><span class="badge {% if license_suspended %}badge-danger{% else %}badge-success{% endif %}">{{ license_text }}</span></p>
+{% if license_reason %}
+<p>{{ license_reason }}</p>
+{% endif %}
+{% if license_changed %}
+<p>{{ license_changed }}</p>
+{% endif %}
+{% if license_suspended %}
+<form method="post" action="/admin/restore/confirm">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<button class="button-primary" type="submit">{{ restore_button }}</button>
+</form>
+{% else %}
+<form method="post" action="/admin/suspend/confirm">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<label for="reason">{{ reason_label }}</label>
+<input id="reason" name="reason" type="text">
+<button class="button-danger" type="submit">{{ suspend_button }}</button>
+</form>
+{% endif %}
+<p>{{ suppression_count_label }}: <span class="count">{{ suppression_count }}</span></p>
+</section>
+<section class="card" aria-labelledby="campaigns-heading">
+<h2 id="campaigns-heading">{{ campaigns_heading }}</h2>
+<div class="table-scroll">
+<table>
+<thead><tr><th scope="col">{{ name_col }}</th><th scope="col">{{ status_col }}</th><th scope="col">{{ recipients_col }}</th><th scope="col">{{ created_col }}</th></tr></thead>
+<tbody>
+{% for row in campaign_rows %}
+<tr><td>{{ row.name }}</td><td>{{ row.status }}</td><td class="count">{{ row.total }}</td><td class="count">{{ row.created }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+</section>
+<section class="card" aria-labelledby="audit-heading">
+<h2 id="audit-heading">{{ audit_heading }}</h2>
+<div class="table-scroll">
+<table>
+<thead><tr><th scope="col">{{ when_col }}</th><th scope="col">{{ actor_col }}</th><th scope="col">{{ action_col }}</th><th scope="col">{{ detail_col }}</th></tr></thead>
+<tbody>
+{% for row in audit_rows %}
+<tr><td class="count">{{ row.at }}</td><td>{{ row.actor }}</td><td>{{ row.action }}</td><td>{{ row.detail }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+</section>
+{% endblock %}

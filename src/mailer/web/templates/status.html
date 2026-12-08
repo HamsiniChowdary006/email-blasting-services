@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<h1>{{ heading }}</h1>
+<p>{{ intro }}</p>
+<ul class="status-list">
+{% for row in rows %}
+<li class="status-item">
+<p><strong>{{ row.label }}</strong> <span class="badge {% if row.ok %}badge-success{% else %}badge-danger{% endif %}">{{ row.badge }}</span></p>
+<p>{{ row.detail }}</p>
+{% if row.fix %}
+<p class="status-fix">{{ row.fix }}</p>
+{% endif %}
+</li>
+{% endfor %}
+</ul>
+{% endblock %}

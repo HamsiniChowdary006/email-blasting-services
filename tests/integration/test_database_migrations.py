@@ -43,7 +43,7 @@ def test_migrator_applies_initial_schema_to_empty_database(tmp_path: Path) -> No
         "suppressions",
         "users",
     }
-    assert [str(row["version"]) for row in versions] == ["0001", "0002"]
+    assert [str(row["version"]) for row in versions] == ["0001", "0002", "0003"]
 
 
 def test_auth_migration_adds_lockout_columns_and_indexes(tmp_path: Path) -> None:
@@ -69,6 +69,32 @@ def test_auth_migration_adds_lockout_columns_and_indexes(tmp_path: Path) -> None
     assert {"sessions_user_id", "otp_challenges_user_created"} <= {
         str(row["name"]) for row in indexes
     }
+
+
+def test_import_skip_migration_adds_table_and_index(tmp_path: Path) -> None:
+    database = Database(tmp_path / "mailer.db")
+    try:
+        apply_migrations(
+            database, migration_directory(), tmp_path / "backups", migration_time()
+        )
+        columns = database.connection.execute(
+            "SELECT name FROM pragma_table_info('import_skips')"
+        ).fetchall()
+        indexes = database.connection.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'index'"
+        ).fetchall()
+    finally:
+        database.close()
+
+    assert {str(row["name"]) for row in columns} == {
+        "id",
+        "campaign_id",
+        "row_number",
+        "email_text",
+        "reason",
+        "detail",
+    }
+    assert "import_skips_campaign_row" in {str(row["name"]) for row in indexes}
 
 
 def test_auth_migration_preserves_existing_users(tmp_path: Path) -> None:
@@ -152,7 +178,7 @@ def test_migrator_aborts_when_database_has_newer_version(tmp_path: Path) -> None
         database.connection.execute(
             "INSERT INTO schema_migrations(version, name, checksum, applied_at) "
             "VALUES (?, ?, ?, ?)",
-            ("0003", "future", "checksum", "2026-12-08T12:00:00Z"),
+            ("0004", "future", "checksum", "2026-12-08T12:00:00Z"),
         )
 
         with pytest.raises(ProgrammerError, match="newer"):

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<h1>{{ heading }}</h1>
+<p>{{ signed_in_text }}</p>
+{% if notice %}
+<p class="notice" role="status">{{ notice }}</p>
+{% endif %}
+{% if notice_error %}
+<div class="banner banner-danger" role="alert">
+<p>{{ notice_error }}</p>
+</div>
+{% endif %}
+<div id="dashboard-live" aria-live="polite">
+{% include "dashboard_fragment.html" %}
+</div>
+<script src="/static/app.js" defer></script>
+{% endblock %}

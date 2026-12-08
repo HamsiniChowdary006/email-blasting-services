@@ -19,6 +19,7 @@ class RecipientStatus(Enum):
 TRANSITIONS = frozenset(
     {
         (RecipientStatus.PENDING, RecipientStatus.SCHEDULED),
+        (RecipientStatus.PENDING, RecipientStatus.CANCELLED),
         (RecipientStatus.SCHEDULED, RecipientStatus.SENDING),
         (RecipientStatus.SCHEDULED, RecipientStatus.SUPPRESSED),
         (RecipientStatus.SCHEDULED, RecipientStatus.CANCELLED),

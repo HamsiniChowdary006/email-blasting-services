@@ -1,0 +1,2 @@
+CREATE TABLE import_skips (id INTEGER PRIMARY KEY, campaign_id INTEGER NOT NULL REFERENCES campaigns(id), row_number INTEGER NOT NULL CHECK(row_number >= 0), email_text TEXT NOT NULL, reason TEXT NOT NULL CHECK(reason IN ('invalid_email','duplicate','suppressed','invalid_list_type','field_too_long','malformed_row')), detail TEXT NOT NULL) STRICT;
+CREATE INDEX import_skips_campaign_row ON import_skips(campaign_id, row_number);

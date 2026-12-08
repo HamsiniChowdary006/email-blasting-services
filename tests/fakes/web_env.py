@@ -4,12 +4,19 @@ from pathlib import Path
 
 from fastapi import FastAPI
 
+from mailer.application.admin import AdminDeps
 from mailer.application.auth import AuthDeps
+from mailer.application.campaigns_types import CampaignDeps
+from mailer.application.sending_types import SendingDeps
+from mailer.application.status import StatusDeps
 from mailer.bootstrap import (
     AuthRuntime,
+    admin_deps,
     auth_deps,
+    campaigns_deps,
     open_database,
     sending_deps,
+    status_deps,
     unsubscribe_deps,
 )
 from mailer.config import Settings, settings_from_mapping
@@ -23,6 +30,11 @@ from tests.fakes.rng import SeededRng
 from tests.fakes.system import FakeClock
 
 CLIENT_EMAIL = "client@example.com"
+ADMIN_PASSWORD = "correct-horse-battery"
+ADMIN_PASSWORD_HASH = (
+    "$argon2id$v=19$m=65536,t=3,p=4$1CaexXY5SiAlLxWND+j2eA"
+    "$KWoDHLJKOwqGxPTbq48olH+uB3ALVzD3XVoG1cWBDkU"
+)
 
 
 @dataclass
@@ -30,6 +42,10 @@ class WebEnv:
     app: FastAPI
     app_deps: AppDeps
     auth: AuthDeps
+    sending: SendingDeps
+    campaigns: CampaignDeps
+    admin: AdminDeps
+    status: StatusDeps
     gateway: FakeMailGateway
     clock: FakeClock
     database: Database
@@ -49,6 +65,7 @@ def web_settings(tmp_path: Path, cookie_secure: bool = True) -> Settings:
             "PUBLIC_BASE_URL": "https://mailer.example.com",
             "UNSUBSCRIBE_SECRET": "x" * 32,
             "CLIENT_EMAIL": CLIENT_EMAIL,
+            "ADMIN_PASSWORD_HASH": ADMIN_PASSWORD_HASH,
             "SNS_TOPIC_ARN": "arn:aws:sns:us-east-1:123456789012:events",
             "AWS_REGION": "us-east-1",
             "DATABASE_PATH": str(tmp_path / "mailer.db"),
@@ -72,12 +89,19 @@ def make_web_env(tmp_path: Path, options: WebEnvOptions | None = None) -> WebEnv
     database = open_database(settings, clock)
     gateway = FakeMailGateway()
     secrets = SequencedSecretSource()
-    sending = sending_deps(settings, database, gateway, clock, SeededRng(7))
+    rng = SeededRng(7)
+    sending = sending_deps(settings, database, gateway, clock, rng)
     auth = auth_deps(settings, database, AuthRuntime(sending, clock, secrets))
+    campaigns = campaigns_deps(settings, database, sending, clock, rng)
+    admin = admin_deps(settings, database, clock, secrets)
+    status = status_deps(settings, gateway, clock, None)
     app_state = SqliteAppStateRepository(database)
     app_deps = AppDeps(
         unsubscribe=unsubscribe_deps(settings, database, clock),
         auth=auth,
+        campaigns=campaigns,
+        admin=admin,
+        status=status,
         company_name=settings.company_name,
         cookie_secure=settings.cookie_secure,
         database_ping=lambda: chosen.database_ok,
@@ -88,6 +112,10 @@ def make_web_env(tmp_path: Path, options: WebEnvOptions | None = None) -> WebEnv
         app=create_app(app_deps),
         app_deps=app_deps,
         auth=auth,
+        sending=sending,
+        campaigns=campaigns,
+        admin=admin,
+        status=status,
         gateway=gateway,
         clock=clock,
         database=database,
