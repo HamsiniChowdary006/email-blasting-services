@@ -1,7 +1,7 @@
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from datetime import date, datetime
-from typing import Mapping, Protocol, Sequence, TypeVar
+from typing import Mapping, Protocol, Sequence, TypeAlias, TypeVar
 
 from mailer.domain import records
 from mailer.domain.errors import Result, SendError
@@ -24,6 +24,7 @@ from mailer.domain.records import (
 )
 from mailer.domain.rendering import RenderedMessage as RenderedMessage
 from mailer.domain.states import RecipientStatus
+from mailer.domain.transactional import TransactionalMessage as TransactionalMessage
 from mailer.domain.values import (
     CampaignId,
     EmailAddress,
@@ -34,6 +35,7 @@ from mailer.domain.values import (
 
 Item = TypeVar("Item")
 LicenseStatus = records.LicenseStatus
+OutgoingMessage: TypeAlias = RenderedMessage | TransactionalMessage
 
 
 class Clock(Protocol):
@@ -56,7 +58,7 @@ class SecretSource(Protocol):
 
 class MailGateway(Protocol):
     def send(
-        self, message: RenderedMessage
+        self, message: OutgoingMessage
     ) -> Result[ProviderMessageId, SendError]: ...
 
 

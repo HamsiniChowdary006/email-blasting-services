@@ -1,8 +1,7 @@
 from datetime import datetime
 
-from mailer.domain.errors import Result, SendError
-from mailer.domain.ports import LicenseStatus, RenderedMessage
-from mailer.domain.values import ProviderMessageId
+from mailer.domain.ports import LicenseStatus
+from mailer.infra.mail.fake_gateway import FakeMailGateway as FakeMailGateway
 
 
 class FakeClock:
@@ -19,16 +18,6 @@ class FakeSecretSource:
 
     def numeric_code(self, digits: int) -> str:
         return "0" * digits
-
-
-class FakeMailGateway:
-    def __init__(self, result: Result[ProviderMessageId, SendError]) -> None:
-        self.result = result
-        self.messages: list[RenderedMessage] = []
-
-    def send(self, message: RenderedMessage) -> Result[ProviderMessageId, SendError]:
-        self.messages.append(message)
-        return self.result
 
 
 class FakeLicenseProvider:

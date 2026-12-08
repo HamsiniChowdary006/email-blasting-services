@@ -14,7 +14,7 @@ Repeated mistake: `Defect class: <x>. Make it unwritable by type or structure; e
 
 ## Done
 
-P0 guardrails, P1 domain values and states, P2 scheduler, P3 SQLite foundation, P3b-1 records and ports, P3b-2 campaign and recipient repositories, P3b-3 suppression, template, app-state and audit repositories, P4 importing (CSV/XLSX readers, skip report, caps), P5 rendering (closed placeholders, mandatory footer and headers), P6 unsubscribe (HMAC tokens, public GET/POST routes).
+P0 guardrails, P1 domain values and states, P2 scheduler, P3 SQLite foundation, P3b-1 records and ports, P3b-2 campaign and recipient repositories, P3b-3 suppression, template, app-state and audit repositories, P4 importing (CSV/XLSX readers, skip report, caps), P5 rendering (closed placeholders, mandatory footer and headers), P6 unsubscribe (HMAC tokens, public GET/POST routes), P7a gateways (transactional message path, fake gateway, SES gateway with classified errors).
 
 ## Slice 1: persistence, import, template, unsubscribe (P3b-3, P4, P5, P6)
 

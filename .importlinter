@@ -38,8 +38,12 @@ forbidden_modules =
 name = boto3 is isolated to the SES gateway
 type = forbidden
 source_modules = mailer
-forbidden_modules = boto3
-ignore_imports = mailer.infra.mail.ses_gateway -> boto3
+forbidden_modules =
+    boto3
+    botocore
+ignore_imports =
+    mailer.infra.mail.ses_gateway -> boto3
+    mailer.infra.mail.ses_gateway -> botocore
 unmatched_ignore_imports_alerting = none
 
 [importlinter:contract:sqlite3]
