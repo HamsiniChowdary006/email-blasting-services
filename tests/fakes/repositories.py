@@ -231,8 +231,9 @@ class FakeSuppressionRepository:
         return frozenset(email for email in emails if email in self.suppressions)
 
     def search(self, query: str, limit: int, offset: int) -> tuple[Suppression, ...]:
-        matches = (
-            row for row in self.suppressions.values() if query in row.email.value
+        matches = sorted(
+            (row for row in self.suppressions.values() if query in row.email.value),
+            key=lambda row: row.email.value,
         )
         return tuple(matches)[offset : offset + limit]
 
@@ -306,19 +307,19 @@ class FakeAppStateRepository:
 
 class FakeAuditRepository:
     def __init__(self) -> None:
-        self.entries: list[tuple[datetime, str, str, Mapping[str, str]]] = []
+        self.entries: list[AuditEntry] = []
+        self.next_id = 1
 
     def append(
         self, at: datetime, actor: str, action: str, detail: Mapping[str, str]
     ) -> None:
-        self.entries.append((at, actor, action, detail))
+        self.entries.append(AuditEntry(self.next_id, at, actor, action, dict(detail)))
+        self.next_id += 1
 
     def recent(self, limit: int) -> tuple[AuditEntry, ...]:
-        recent_entries = self.entries[-limit:]
-        return tuple(
-            AuditEntry(index, at, actor, action, detail)
-            for index, (at, actor, action, detail) in enumerate(recent_entries, 1)
-        )
+        if limit <= 0:
+            return ()
+        return tuple(reversed(self.entries[-limit:]))
 
 
 class FakeProviderEventRepository:
