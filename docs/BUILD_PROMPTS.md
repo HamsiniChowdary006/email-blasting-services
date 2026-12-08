@@ -121,7 +121,9 @@ Done when: feature IDs F-06 and F-07 are driven through the app, screenshots sav
 ## P7: Mail gateway and sending worker
 
 ```
-[preamble] Read ARCHITECTURE.md sections 5, 8, 9 and AGENTS.md invariants. Implement: the fake gateway (controllable outcomes), the SES v2 adapter in infra/mail/ses_gateway.py (error classification into transient, permanent and configuration; custom headers included), application/sending.py with the claim-then-send worker exactly as in section 8 (atomic claim, suppression and cap re-check at claim time, retry with backoff, needs_review at startup, lateness re-planning, pause and license checks), and the worker thread with heartbeat.
+[preamble] Read ARCHITECTURE.md sections 5, 8, 9 and AGENTS.md invariants. Implement: 
+Before claiming a recipient, if the number sent in the last 3600 seconds is at least max_per_hour, defer that recipient by a few minutes instead of sending
+the fake gateway (controllable outcomes), the SES v2 adapter in infra/mail/ses_gateway.py (error classification into transient, permanent and configuration; custom headers included), application/sending.py with the claim-then-send worker exactly as in section 8 (atomic claim, suppression and cap re-check at claim time, retry with backoff, needs_review at startup, lateness re-planning, pause and license checks), and the worker thread with heartbeat.
 Tests:
 - Unit and integration tests for each outcome class and each pause condition.
 - A hypothesis stateful machine that performs random sequences of schedule, tick, advance clock, crash, restart, duplicate provider event, unsubscribe and pause, asserting after every step: no recipient sent twice, no suppressed recipient sent, daily cap never exceeded, no burst after downtime.

@@ -81,6 +81,10 @@ Rules:
 
 Invariants checked by property tests for any input: every recipient appears exactly once; times are inside the window; times are strictly increasing within a day with the minimum gap; batch sizes obey the bounds and sum to n; per-day counts never exceed capacity; hourly cap holds; same seed gives the same plan.
 
+P2 defines `SchedulerConfig`, `PlanRequest`, `ScheduledSend`, and `Plan` in `domain/schedule_types.py`; `plan_sends` is the pure public function. It uses a 120-second start buffer, skips today below 600 usable seconds, considers 60 calendar days, and retries randomized day layouts at most 20 times. Capacity includes the daily cap and existing load, real elapsed duration, the minimum gap, and the hourly limit. If randomized layouts fail, a deterministic centred fallback reduces the day allocation until its gap and hourly constraints hold; overflow rolls forward and exhaustion is returned as `unplaced`.
+
+Windows receives IANA time-zone data from `tzdata`. Local window boundaries round-trip through UTC: nonexistent wall times use the first valid instant after the gap and ambiguous wall times use fold zero. The ramp index counts sending days from the first sending day. The hourly and gap constraints cover sends from one planning call; P7 enforces the rolling-hour cap against earlier same-day sends.
+
 ## 7. Recipient state machine (`domain/states.py`)
 
 | From | To | Trigger |

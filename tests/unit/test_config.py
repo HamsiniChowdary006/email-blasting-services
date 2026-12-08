@@ -1,16 +1,11 @@
 from dataclasses import fields
 from datetime import time
-from io import BytesIO
 from pathlib import Path
-from struct import pack
-from zoneinfo import ZoneInfo as SystemZoneInfo
-from zoneinfo import ZoneInfoNotFoundError
 
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from mailer import config
 from mailer.config import (
     ConfigurationError,
     Settings,
@@ -20,28 +15,10 @@ from mailer.config import (
 )
 from mailer.domain.values import EmailAddress
 
-TZIF_UTC = (
-    b"TZif\0"
-    + b"\0" * 15
-    + pack(">6l", 0, 0, 0, 0, 1, 4)
-    + pack(">lbb", 0, 0, 0)
-    + b"UTC\0"
-)
-
-
-@pytest.fixture(autouse=True)
-def provide_test_utc_zoneinfo(monkeypatch: pytest.MonkeyPatch) -> None:
-    def test_zoneinfo(key: str) -> SystemZoneInfo:
-        if key != "UTC":
-            raise ZoneInfoNotFoundError(key)
-        return SystemZoneInfo.from_file(BytesIO(TZIF_UTC), key=key)
-
-    monkeypatch.setattr(config, "ZoneInfo", test_zoneinfo)
-
 
 def valid_mapping() -> dict[str, str]:
     return {
-        "SEND_TIMEZONE": "UTC",
+        "SEND_TIMEZONE": "America/New_York",
         "POSTAL_ADDRESS": "123 Main Street, Boston, MA 02108",
         "COMPANY_NAME": "Example Company",
         "SENDER_ADDRESS": "sender@example.com",
@@ -96,7 +73,7 @@ def test_complete_mapping_builds_settings_with_architecture_defaults() -> None:
         "backup_retention_days": 14,
     }
 
-    assert settings.send_timezone.key == "UTC"
+    assert settings.send_timezone.key == "America/New_York"
     assert settings.unsubscribe_secret == "x" * 32
     for name, value in expected.items():
         assert getattr(settings, name) == value
@@ -246,7 +223,7 @@ def test_real_environment_overrides_dotenv_file(
     settings = load_settings()
 
     assert settings.company_name == "Environment Company"
-    assert settings.send_timezone.key == "UTC"
+    assert settings.send_timezone.key == "America/New_York"
 
 
 def test_dotenv_file_is_ignored_when_opt_in_is_unset(
