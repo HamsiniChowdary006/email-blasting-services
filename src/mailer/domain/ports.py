@@ -22,6 +22,7 @@ from mailer.domain.records import (
     TemplateRecord,
     TransitionRequest,
 )
+from mailer.domain.rendering import RenderedMessage as RenderedMessage
 from mailer.domain.states import RecipientStatus
 from mailer.domain.values import (
     CampaignId,
@@ -51,17 +52,6 @@ class SecretSource(Protocol):
     def token_bytes(self, length: int) -> bytes: ...
 
     def numeric_code(self, digits: int) -> str: ...
-
-
-@dataclass(frozen=True)
-class RenderedMessage:
-    to: EmailAddress
-    from_address: EmailAddress
-    reply_to: EmailAddress
-    subject: str
-    text_body: str
-    html_body: str
-    headers: tuple[tuple[str, str], ...]
 
 
 class MailGateway(Protocol):
