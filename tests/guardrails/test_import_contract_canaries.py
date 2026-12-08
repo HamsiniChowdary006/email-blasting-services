@@ -19,13 +19,16 @@ EXPECTED_CONTRACTS = {
     "application": ("mailer.application", {"mailer.infra", "mailer.web"}),
     "web": ("mailer.web", {"mailer.infra"}),
     "infra": ("mailer.infra", {"mailer.application", "mailer.web"}),
-    "boto3": ("mailer", {"boto3"}),
+    "boto3": ("mailer", {"boto3", "botocore"}),
     "sqlite3": ("mailer", {"sqlite3"}),
     "openpyxl": ("mailer", {"openpyxl"}),
     "csv": ("mailer", {"csv"}),
 }
 EXPECTED_IMPORT_ALLOWANCES = {
-    "boto3": {"mailer.infra.mail.ses_gateway -> boto3"},
+    "boto3": {
+        "mailer.infra.mail.ses_gateway -> boto3",
+        "mailer.infra.mail.ses_gateway -> botocore",
+    },
     "sqlite3": {
         "mailer.infra.db -> sqlite3",
         "mailer.infra.db.* -> sqlite3",
@@ -71,6 +74,7 @@ def test_import_contract_configuration_has_every_canary_target() -> None:
         ("mailer.web.routes", "mailer.infra.db.repository", "web"),
         ("mailer.infra.db.repository", "mailer.application.sending", "infra"),
         ("mailer.web.routes", "boto3.session", "boto3"),
+        ("mailer.web.routes", "botocore.exceptions", "boto3"),
         ("mailer.domain.values", "sqlite3", "sqlite3"),
         ("mailer.web.uploads", "openpyxl", "openpyxl"),
         ("mailer.domain.importing", "csv", "csv"),

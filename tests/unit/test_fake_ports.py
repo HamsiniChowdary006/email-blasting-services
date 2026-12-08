@@ -1,5 +1,6 @@
 from datetime import UTC, datetime
 
+from tests.fakes.messages import rendered_message
 from tests.fakes.repositories import (
     FakeAppStateRepository,
     FakeAuditRepository,
@@ -43,7 +44,7 @@ def test_fakes_implement_every_domain_protocol() -> None:
     clock: Clock = FakeClock(now)
     rng: Rng = SeededRng(1)
     secrets: SecretSource = FakeSecretSource()
-    fake_gateway = FakeMailGateway(Ok(ProviderMessageId("message")))
+    fake_gateway = FakeMailGateway()
     gateway: MailGateway = fake_gateway
     license_provider: LicenseProvider = FakeLicenseProvider(LicenseStatus.ACTIVE)
     transactions: Transactions = FakeTransactions()
@@ -58,8 +59,9 @@ def test_fakes_implement_every_domain_protocol() -> None:
     assert clock.now() == now
     assert rng.randint(1, 1) == 1
     assert secrets.numeric_code(2) == "00"
-    assert gateway.send is not None
-    assert fake_gateway.messages == []
+    message = rendered_message()
+    assert gateway.send(message) == Ok(ProviderMessageId("fake-000001"))
+    assert fake_gateway.messages == [message]
     assert license_provider.status() is LicenseStatus.ACTIVE
     assert campaigns.list_recent(1) == ()
     assert recipients.list_for_campaign(CampaignId(1)) == ()

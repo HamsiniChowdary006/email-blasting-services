@@ -86,6 +86,9 @@ files = ["src", "tests", "tools"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra"
+addopts = "-ra --strict-markers -m 'not manual'"
 pythonpath = ["src"]
+markers = [
+    "manual: SES simulator contract tests run manually with real credentials",
+]
 

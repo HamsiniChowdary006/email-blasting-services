@@ -1,0 +1,66 @@
+from dataclasses import dataclass
+
+from botocore.exceptions import ClientError  # type: ignore[import-untyped]
+
+from mailer.infra.mail.ses_gateway import (
+    SesContent,
+    SesDestination,
+    SesIdentityResponse,
+    SesSendResponse,
+)
+
+
+@dataclass(frozen=True)
+class RecordedSend:
+    from_address: str
+    destination: SesDestination
+    raw: bytes
+    configuration_set: str | None
+
+
+class StubSesClient:
+    def __init__(self) -> None:
+        self.sent: list[RecordedSend] = []
+        self.identity_requests: list[str] = []
+        self.send_result: SesSendResponse = {"MessageId": "ses-message-1"}
+        self.identity_result: SesIdentityResponse = {
+            "VerificationStatus": "SUCCESS",
+            "VerifiedForSendingStatus": True,
+        }
+        self.error: Exception | None = None
+
+    def send_email(
+        self,
+        *,
+        FromEmailAddress: str,
+        Destination: SesDestination,
+        Content: SesContent,
+        ConfigurationSetName: str | None = None,
+    ) -> SesSendResponse:
+        self.sent.append(
+            RecordedSend(
+                FromEmailAddress,
+                Destination,
+                Content["Raw"]["Data"],
+                ConfigurationSetName,
+            )
+        )
+        if self.error is not None:
+            raise self.error
+        return self.send_result
+
+    def get_email_identity(self, *, EmailIdentity: str) -> SesIdentityResponse:
+        self.identity_requests.append(EmailIdentity)
+        if self.error is not None:
+            raise self.error
+        return self.identity_result
+
+
+def client_error(code: str, status: int, message: str) -> ClientError:
+    return ClientError(
+        {
+            "Error": {"Code": code, "Message": message},
+            "ResponseMetadata": {"HTTPStatusCode": status},
+        },
+        "SendEmail",
+    )

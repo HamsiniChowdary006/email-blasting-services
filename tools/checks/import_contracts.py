@@ -15,6 +15,12 @@ THIRD_PARTY_ALLOWED_PREFIXES = {
     "openpyxl": ("mailer.infra.files",),
     "csv": ("mailer.infra.files",),
 }
+THIRD_PARTY_MODULES = {
+    "boto3": {"boto3", "botocore"},
+    "sqlite3": {"sqlite3"},
+    "openpyxl": {"openpyxl"},
+    "csv": {"csv"},
+}
 CONTRACT_NAMES = (
     "domain",
     "application",
@@ -57,7 +63,8 @@ def layer_violation(importer: str, imported: str, layer: str) -> bool:
 
 def third_party_violation(importer: str, imported: str, contract: str) -> bool:
     allowed_prefixes = THIRD_PARTY_ALLOWED_PREFIXES[contract]
-    is_forbidden_import = imported == contract or imported.startswith(contract + ".")
+    root_module = imported.split(".", maxsplit=1)[0]
+    is_forbidden_import = root_module in THIRD_PARTY_MODULES[contract]
     return is_forbidden_import and not any(
         importer == prefix or importer.startswith(prefix + ".")
         for prefix in allowed_prefixes
