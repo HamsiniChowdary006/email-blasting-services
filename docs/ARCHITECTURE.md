@@ -58,7 +58,9 @@ Enforced with import-linter contracts (build fails on violation):
 
 ## 5. Ports (interfaces defined in domain)
 
-`Clock` (now in UTC), `Rng` (seedable randomness for scheduling), `SecretSource` (cryptographic randomness for codes), `MailGateway` (send one message, returns provider id or a classified error), `LicenseProvider` (status: active or suspended), repositories for recipients, campaigns, suppressions, sessions, events, audit.
+`Clock.now()` returns a timezone-aware UTC `datetime`. `Rng` is seedable randomness for scheduling with inclusive `randint(low, high)`, `uniform(low, high)`, and `shuffled(items)`. `SecretSource` provides `token_bytes(length)` and `numeric_code(digits)`. `MailGateway.send(message)` sends one `RenderedMessage` and returns a provider message id or a classified send error. `LicenseProvider.status()` returns `active` or `suspended`.
+
+`RenderedMessage` is a frozen value with recipient, sender, reply-to, subject, text body, HTML body, and immutable header name/value pairs. P5 will make it constructible only through the render function. Repository ports are not part of P1; P3 defines each one beside the first code that needs it.
 
 Real adapters live in `infra`; tests use fakes. Nothing in `domain` or `application` may read the system clock, call `random`, or sleep. A check enforces it. This is what makes the scheduler and the worker testable with a controllable clock.
 
@@ -170,7 +172,11 @@ These are product choices, not provider-documented limits; they can be tuned wit
 
 ## 12. Error handling
 
-Errors are values in `domain` (typed results), exceptions only for programmer errors. Bare `except` and `except Exception` are banned except in two allow-listed places: the worker's top-level loop (log, back off, continue) and the web layer's last-resort handler (log, show a generic page with a reference id). Every user-facing error maps to a plain-language message defined in one module.
+Expected failures are typed domain values: frozen `Ok[T]` and `Err[E]` form `Result[T, E]`. `SendError` has an `ErrorClass` of transient, permanent, or configuration, plus a code and message. The typed identifiers in `domain/values.py` are `UserId`, `CampaignId`, `RecipientId`, and `SendAttemptId` over `int`, and `ProviderMessageId`, `SnsMessageId`, and `SessionIdHash` over `str`.
+
+`EmailAddress` construction returns `Result[EmailAddress, EmailRejection]`. It strips outer whitespace, rejects header-injection characters, internal whitespace and other control characters, and non-ASCII input. Valid addresses are lowercase ASCII, at most 254 characters with a local part of at most 64 characters. The local part permits only letters, digits, dots, and the specified unquoted mailbox punctuation; dots cannot lead, trail, or repeat. The domain has at least two labels, labels are 1 to 63 letters, digits, or hyphens without leading or trailing hyphens, and the final label is not all digits. IP literals and trailing dots are invalid. Normalization is idempotent.
+
+Exceptions are only for programmer errors: `ProgrammerError` is the base and `IllegalTransition` is raised by the recipient state machine. Bare `except` and `except Exception` are banned except in two allow-listed places: the worker's top-level loop (log, back off, continue) and the web layer's last-resort handler (log, show a generic page with a reference id). Every user-facing error maps to a plain-language message defined in one module.
 
 ## 13. Observability
 

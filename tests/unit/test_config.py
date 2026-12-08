@@ -18,6 +18,7 @@ from mailer.config import (
     settings_environment_fields,
     settings_from_mapping,
 )
+from mailer.domain.values import EmailAddress
 
 TZIF_UTC = (
     b"TZif\0"
@@ -60,10 +61,10 @@ def test_complete_mapping_builds_settings_with_architecture_defaults() -> None:
     expected = {
         "postal_address": "123 Main Street, Boston, MA 02108",
         "company_name": "Example Company",
-        "sender_address": "sender@example.com",
-        "reply_to_address": "reply@example.com",
+        "sender_address": EmailAddress("sender@example.com"),
+        "reply_to_address": EmailAddress("reply@example.com"),
         "public_base_url": "https://mailer.example.com",
-        "client_email": "client@example.com",
+        "client_email": EmailAddress("client@example.com"),
         "sns_topic_arn": "arn:aws:sns:us-east-1:123456789012:events",
         "aws_region": "us-east-1",
         "database_path": "./data/claims-mailer.db",

@@ -19,6 +19,8 @@ from mailer.config_validation import (
     validate_window,
     weekday_values,
 )
+from mailer.domain.errors import Err
+from mailer.domain.values import EmailAddress, email_address
 
 
 class ConfigurationError(ValueError):
@@ -32,11 +34,11 @@ class Settings:
     send_timezone: ZoneInfo
     postal_address: str
     company_name: str
-    sender_address: str
-    reply_to_address: str
+    sender_address: EmailAddress
+    reply_to_address: EmailAddress
     public_base_url: str
     unsubscribe_secret: str = field(repr=False, metadata={"secret": True})
-    client_email: str
+    client_email: EmailAddress
     sns_topic_arn: str
     aws_region: str
     database_path: str
@@ -96,13 +98,13 @@ def _build_settings(
     send_timezone = parse_timezone(values, issues)
     postal_address = required_text(values, "POSTAL_ADDRESS", issues)
     company_name = required_text(values, "COMPANY_NAME", issues)
-    sender_address = required_text(values, "SENDER_ADDRESS", issues)
-    reply_to_address = required_text(values, "REPLY_TO_ADDRESS", issues)
+    sender_address = configured_email_address(values, "SENDER_ADDRESS", issues)
+    reply_to_address = configured_email_address(values, "REPLY_TO_ADDRESS", issues)
     public_base_url = required_text(values, "PUBLIC_BASE_URL", issues)
     unsubscribe_secret = required_text(
         values, "UNSUBSCRIBE_SECRET", issues, strip_value=False
     )
-    client_email = required_text(values, "CLIENT_EMAIL", issues)
+    client_email = configured_email_address(values, "CLIENT_EMAIL", issues)
     sns_topic_arn = required_text(values, "SNS_TOPIC_ARN", issues)
     aws_region = required_text(values, "AWS_REGION", issues)
     database_path = required_text(values, "DATABASE_PATH", issues)
@@ -146,6 +148,9 @@ def _build_settings(
         raise ConfigurationError(issues)
     if send_timezone is None:
         raise ConfigurationError(["SEND_TIMEZONE: Use a valid IANA time zone name."])
+    assert sender_address is not None
+    assert reply_to_address is not None
+    assert client_email is not None
     return Settings(
         send_timezone=send_timezone,
         postal_address=postal_address,
@@ -199,3 +204,14 @@ def parse_timezone(
     except (OSError, UnicodeEncodeError, ValueError, ZoneInfoNotFoundError):
         issues.append("SEND_TIMEZONE: Use a valid IANA time zone name.")
         return None
+
+
+def configured_email_address(
+    values: Mapping[str, str], variable: str, issues: list[str]
+) -> EmailAddress | None:
+    value = values.get(variable, "")
+    result = email_address(value)
+    if isinstance(result, Err):
+        issues.append(f"{variable}: Use a valid email address.")
+        return None
+    return result.value

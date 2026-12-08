@@ -1,14 +1,8 @@
 import math
-import re
 from datetime import time
 from typing import Mapping
 from urllib.parse import urlsplit
 
-EMAIL_PATTERN = re.compile(
-    r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@"
-    r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
-    r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+\Z"
-)
 MIN_UNSUBSCRIBE_SECRET_LENGTH = 32
 MAX_EMAIL_LENGTH = 254
 MAX_EMAIL_LOCAL_LENGTH = 64
@@ -42,28 +36,12 @@ def validate_required_values(
     values: Mapping[str, str],
     issues: list[str],
 ) -> None:
-    for variable in ("SENDER_ADDRESS", "REPLY_TO_ADDRESS", "CLIENT_EMAIL"):
-        address = values.get(variable, "").strip()
-        if address and not valid_email_address(address):
-            issues.append(f"{variable}: Use a valid email address.")
     public_base_url = values.get("PUBLIC_BASE_URL", "").strip()
     if public_base_url and not secure_base_url(public_base_url):
         issues.append("PUBLIC_BASE_URL: Use an absolute https URL.")
     unsubscribe_secret = values.get("UNSUBSCRIBE_SECRET", "")
     if unsubscribe_secret and len(unsubscribe_secret) < MIN_UNSUBSCRIBE_SECRET_LENGTH:
         issues.append("UNSUBSCRIBE_SECRET: Use at least 32 characters.")
-
-
-def valid_email_address(value: str) -> bool:
-    local_part = value.split("@", maxsplit=1)[0]
-    return (
-        len(value) <= MAX_EMAIL_LENGTH
-        and len(local_part) <= MAX_EMAIL_LOCAL_LENGTH
-        and EMAIL_PATTERN.fullmatch(value) is not None
-        and not local_part.startswith(".")
-        and not local_part.endswith(".")
-        and ".." not in local_part
-    )
 
 
 def secure_base_url(value: str) -> bool:
