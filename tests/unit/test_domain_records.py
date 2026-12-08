@@ -19,11 +19,15 @@ from mailer.domain.records import (
     ListType,
     NewCampaign,
     NewRecipient,
+    OtpChallenge,
     Recipient,
+    SessionRecord,
     Suppression,
     SuppressionReason,
     TemplateRecord,
     TransitionRequest,
+    User,
+    UserRole,
 )
 
 
@@ -40,6 +44,7 @@ def test_record_enums_match_schema_check_lists() -> None:
     assert check_values(schema, "send_attempts", "outcome") == enum_values(
         AttemptOutcome
     )
+    assert check_values(schema, "users", "role") == enum_values(UserRole)
 
 
 def test_records_are_frozen() -> None:
@@ -66,6 +71,9 @@ def test_all_records_are_frozen_dataclasses() -> None:
         TemplateRecord,
         AppState,
         AuditEntry,
+        User,
+        OtpChallenge,
+        SessionRecord,
     )
 
     assert all(record_type.__dataclass_params__.frozen for record_type in record_types)  # type: ignore[union-attr]

@@ -8,7 +8,7 @@ import pytest
 from tests.fakes.repositories import FakeAppStateRepository
 from tests.fakes.system import FakeClock
 
-from mailer.bootstrap import build_worker, sending_deps, web_app
+from mailer.bootstrap import RuntimeAdapters, build_worker, sending_deps, web_app
 from mailer.config import settings_from_mapping
 from mailer.domain.errors import ProgrammerError
 from mailer.domain.records import LicenseStatus
@@ -163,7 +163,7 @@ def test_bootstrap_builds_sending_deps_and_worker(tmp_path: Path) -> None:
         deps = sending_deps(settings, database, FakeMailGateway())
         worker = build_worker(settings, database, FakeMailGateway())
         worker.run_once()
-        app = web_app(settings, database)
+        app = web_app(settings, database, RuntimeAdapters(gateway=FakeMailGateway()))
         license_status = deps.runtime.license_provider.status()
         paths = {getattr(route, "path", "") for route in app.routes}
     finally:
@@ -175,6 +175,8 @@ def test_bootstrap_builds_sending_deps_and_worker(tmp_path: Path) -> None:
     assert license_status is LicenseStatus.ACTIVE
     assert worker.heartbeat is not None
     assert any(path.startswith("/unsubscribe/") for path in paths)
+    assert "/login" in paths
+    assert "/healthz" in paths
 
 
 def test_worker_heartbeat_uses_the_clock_port() -> None:

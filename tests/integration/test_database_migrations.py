@@ -43,7 +43,62 @@ def test_migrator_applies_initial_schema_to_empty_database(tmp_path: Path) -> No
         "suppressions",
         "users",
     }
-    assert [str(row["version"]) for row in versions] == ["0001"]
+    assert [str(row["version"]) for row in versions] == ["0001", "0002"]
+
+
+def test_auth_migration_adds_lockout_columns_and_indexes(tmp_path: Path) -> None:
+    database = Database(tmp_path / "mailer.db")
+    try:
+        apply_migrations(
+            database, migration_directory(), tmp_path / "backups", migration_time()
+        )
+        user_columns = database.connection.execute(
+            "SELECT name FROM pragma_table_info('users')"
+        ).fetchall()
+        otp_columns = database.connection.execute(
+            "SELECT name FROM pragma_table_info('otp_challenges')"
+        ).fetchall()
+        indexes = database.connection.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'index'"
+        ).fetchall()
+    finally:
+        database.close()
+
+    assert "locked_until" in {str(row["name"]) for row in user_columns}
+    assert "last_attempt_at" in {str(row["name"]) for row in otp_columns}
+    assert {"sessions_user_id", "otp_challenges_user_created"} <= {
+        str(row["name"]) for row in indexes
+    }
+
+
+def test_auth_migration_preserves_existing_users(tmp_path: Path) -> None:
+    first_directory = tmp_path / "first"
+    first_directory.mkdir()
+    (first_directory / "0001_initial.sql").write_text(
+        (migration_directory() / "0001_initial.sql").read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+    database = Database(tmp_path / "mailer.db")
+    try:
+        apply_migrations(
+            database, first_directory, tmp_path / "backups", migration_time()
+        )
+        database.connection.execute(
+            "INSERT INTO users(email, role, created_at) VALUES (?, ?, ?)",
+            ("client@example.com", "client", "2026-12-08T12:00:00Z"),
+        )
+        apply_migrations(
+            database, migration_directory(), tmp_path / "backups", migration_time()
+        )
+        rows = database.connection.execute(
+            "SELECT email, locked_until FROM users"
+        ).fetchall()
+    finally:
+        database.close()
+
+    assert [(str(row["email"]), row["locked_until"]) for row in rows] == [
+        ("client@example.com", None)
+    ]
 
 
 def test_migrator_rerun_is_a_no_op(tmp_path: Path) -> None:
@@ -97,7 +152,7 @@ def test_migrator_aborts_when_database_has_newer_version(tmp_path: Path) -> None
         database.connection.execute(
             "INSERT INTO schema_migrations(version, name, checksum, applied_at) "
             "VALUES (?, ?, ?, ?)",
-            ("0002", "future", "checksum", "2026-12-08T12:00:00Z"),
+            ("0003", "future", "checksum", "2026-12-08T12:00:00Z"),
         )
 
         with pytest.raises(ProgrammerError, match="newer"):

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{{ app_name }}{% endblock %}</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="topbar">
+<a class="brand" href="/">{{ app_name }}</a>
+<nav class="steps" aria-label="Progress">
+<span>{{ step_one }}</span>
+<span aria-hidden="true">&rarr;</span>
+<span>{{ step_two }}</span>
+<span aria-hidden="true">&rarr;</span>
+<span>{{ step_three }}</span>
+</nav>
+<div class="menu">
+<a href="/healthz">{{ status_link }}</a>
+{% if signed_in %}
+<form class="sign-out-form" method="post" action="/logout">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<button class="button-secondary" type="submit">{{ sign_out_button }}</button>
+</form>
+{% endif %}
+</div>
+</header>
+<main class="column">
+{% block content %}{% endblock %}
+</main>
+<footer class="column footer">
+<p>{{ company_name }}</p>
+</footer>
+</body>
+</html>

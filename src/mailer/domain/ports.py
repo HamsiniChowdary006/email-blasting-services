@@ -16,11 +16,15 @@ from mailer.domain.records import (
     ClaimRequest,
     NewCampaign,
     NewRecipient,
+    OtpChallenge,
     Recipient,
+    SessionRecord,
     Suppression,
     SuppressionReason,
     TemplateRecord,
     TransitionRequest,
+    User,
+    UserRole,
 )
 from mailer.domain.rendering import RenderedMessage as RenderedMessage
 from mailer.domain.states import RecipientStatus
@@ -28,9 +32,12 @@ from mailer.domain.transactional import TransactionalMessage as TransactionalMes
 from mailer.domain.values import (
     CampaignId,
     EmailAddress,
+    OtpChallengeId,
     ProviderMessageId,
     RecipientId,
+    SessionIdHash,
     SnsMessageId,
+    UserId,
 )
 
 Item = TypeVar("Item")
@@ -64,6 +71,10 @@ class MailGateway(Protocol):
 
 class LicenseProvider(Protocol):
     def status(self) -> LicenseStatus: ...
+
+
+class RateLimiter(Protocol):
+    def allow(self, key: str, limit: int, window_seconds: int) -> bool: ...
 
 
 class RecipientFileReader(Protocol):
@@ -182,6 +193,59 @@ class AuditRepository(Protocol):
     ) -> None: ...
 
     def recent(self, limit: int) -> tuple[AuditEntry, ...]: ...
+
+
+class UserRepository(Protocol):
+    def create(
+        self,
+        email: EmailAddress,
+        role: UserRole,
+        password_hash: str | None,
+        now: datetime,
+    ) -> UserId: ...
+
+    def get_by_email(self, email: EmailAddress) -> User | None: ...
+
+    def get_by_id(self, user_id: UserId) -> User | None: ...
+
+    def set_locked_until(
+        self, user_id: UserId, locked_until: datetime | None
+    ) -> None: ...
+
+    def set_password_hash(self, user_id: UserId, password_hash: str | None) -> None: ...
+
+
+class OtpChallengeRepository(Protocol):
+    def create(
+        self,
+        user_id: UserId,
+        code_hash: str,
+        created_at: datetime,
+        expires_at: datetime,
+    ) -> OtpChallengeId: ...
+
+    def latest_for_user(self, user_id: UserId) -> OtpChallenge | None: ...
+
+    def record_attempt(
+        self,
+        challenge_id: OtpChallengeId,
+        attempts: int,
+        last_attempt_at: datetime,
+    ) -> None: ...
+
+    def consume(self, challenge_id: OtpChallengeId, consumed_at: datetime) -> None: ...
+
+
+class SessionRepository(Protocol):
+    def create(self, record: SessionRecord) -> None: ...
+
+    def get(self, id_hash: SessionIdHash) -> SessionRecord | None: ...
+
+    def touch(self, id_hash: SessionIdHash, last_seen_at: datetime) -> None: ...
+
+    def delete(self, id_hash: SessionIdHash) -> None: ...
+
+    def delete_for_user(self, user_id: UserId) -> None: ...
 
 
 class ProviderEventRepository(Protocol):

@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{{ error_title }}{% endblock %}
+{% block content %}
+<h1>{{ error_title }}</h1>
+<p>{{ error_message }}</p>
+{% if reference_text %}
+<p class="reference">{{ reference_text }}</p>
+{% endif %}
+<p><a href="/">{{ home_link }}</a></p>
+{% endblock %}

@@ -1,9 +1,18 @@
 import inspect
 
+from tests.fakes.auth import (
+    FakeOtpChallengeRepository,
+    FakeRateLimiter,
+    FakeSessionRepository,
+    FakeUserRepository,
+)
 from tests.fakes.repositories import FakeRecipientRepository
 
 from mailer.domain import ports
+from mailer.infra.db.otp_repository import SqliteOtpChallengeRepository
 from mailer.infra.db.recipient_repository import SqliteRecipientRepository
+from mailer.infra.db.session_repository import SqliteSessionRepository
+from mailer.infra.db.user_repository import SqliteUserRepository
 
 MAX_PORT_PARAMETERS = 5
 
@@ -16,6 +25,10 @@ PORT_TYPES = (
     ports.AppStateRepository,
     ports.AuditRepository,
     ports.ProviderEventRepository,
+    ports.UserRepository,
+    ports.OtpChallengeRepository,
+    ports.SessionRepository,
+    ports.RateLimiter,
 )
 
 
@@ -47,3 +60,25 @@ def test_recipient_implementations_cover_every_port_method() -> None:
     for name in names:
         assert callable(getattr(SqliteRecipientRepository, name))
         assert callable(getattr(FakeRecipientRepository, name))
+
+
+def test_auth_implementations_cover_every_port_method() -> None:
+    pairs = (
+        (ports.UserRepository, SqliteUserRepository, FakeUserRepository),
+        (
+            ports.OtpChallengeRepository,
+            SqliteOtpChallengeRepository,
+            FakeOtpChallengeRepository,
+        ),
+        (ports.SessionRepository, SqliteSessionRepository, FakeSessionRepository),
+    )
+
+    for port_type, sqlite_type, fake_type in pairs:
+        for name in port_method_names(port_type):
+            assert callable(getattr(sqlite_type, name))
+            assert callable(getattr(fake_type, name))
+
+
+def test_rate_limiter_fake_covers_the_port() -> None:
+    for name in port_method_names(ports.RateLimiter):
+        assert callable(getattr(FakeRateLimiter, name))

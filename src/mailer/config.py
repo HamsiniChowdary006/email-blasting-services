@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from mailer.config_dotenv import read_dotenv
 from mailer.config_validation import (
     boolean_value,
+    choice_value,
     clock_time,
     fraction_value,
     positive_integer,
@@ -69,6 +70,9 @@ class Settings:
     recipient_retention_days: int = 90
     backup_interval_days: int = 1
     backup_retention_days: int = 14
+    cookie_secure: bool = True
+    admin_password_hash: str = field(default="", repr=False, metadata={"secret": True})
+    mailer_gateway: str = "ses"
 
 
 def settings_environment_fields() -> tuple[tuple[str, bool], ...]:
@@ -135,14 +139,13 @@ def _build_settings(
     otp_lockout = positive_integer(values, "OTP_LOCKOUT_MINUTES", 15, issues)
     session_idle = positive_integer(values, "SESSION_IDLE_MINUTES", 60, issues)
     session_absolute = positive_integer(values, "SESSION_ABSOLUTE_HOURS", 8, issues)
-    guard_min_sample = positive_integer(values, "GUARD_MIN_SAMPLE", 50, issues)
-    guard_bounce_rate = fraction_value(values, "GUARD_BOUNCE_RATE", 0.05, issues)
-    guard_complaint_rate = fraction_value(values, "GUARD_COMPLAINT_RATE", 0.001, issues)
+    guard = parse_guard_settings(values, issues)
     recipient_retention = positive_integer(
         values, "RECIPIENT_RETENTION_DAYS", 90, issues
     )
     backup_interval = positive_integer(values, "BACKUP_INTERVAL_DAYS", 1, issues)
     backup_retention = positive_integer(values, "BACKUP_RETENTION_DAYS", 14, issues)
+    auth = parse_auth_settings(values, issues)
     validate_window(window_start, window_end, issues)
     validate_batches(min_batch, max_batch, issues)
     validate_ramp(ramp_caps, daily_cap, issues)
@@ -186,12 +189,45 @@ def _build_settings(
         otp_lockout_minutes=otp_lockout,
         session_idle_minutes=session_idle,
         session_absolute_hours=session_absolute,
-        guard_min_sample=guard_min_sample,
-        guard_bounce_rate=guard_bounce_rate,
-        guard_complaint_rate=guard_complaint_rate,
+        guard_min_sample=guard.min_sample,
+        guard_bounce_rate=guard.bounce_rate,
+        guard_complaint_rate=guard.complaint_rate,
         recipient_retention_days=recipient_retention,
         backup_interval_days=backup_interval,
         backup_retention_days=backup_retention,
+        cookie_secure=auth.cookie_secure,
+        admin_password_hash=auth.admin_password_hash,
+        mailer_gateway=auth.mailer_gateway,
+    )
+
+
+@dataclass(frozen=True)
+class GuardSettings:
+    min_sample: int
+    bounce_rate: float
+    complaint_rate: float
+
+
+@dataclass(frozen=True)
+class AuthSettings:
+    cookie_secure: bool
+    admin_password_hash: str
+    mailer_gateway: str
+
+
+def parse_guard_settings(values: Mapping[str, str], issues: list[str]) -> GuardSettings:
+    return GuardSettings(
+        positive_integer(values, "GUARD_MIN_SAMPLE", 50, issues),
+        fraction_value(values, "GUARD_BOUNCE_RATE", 0.05, issues),
+        fraction_value(values, "GUARD_COMPLAINT_RATE", 0.001, issues),
+    )
+
+
+def parse_auth_settings(values: Mapping[str, str], issues: list[str]) -> AuthSettings:
+    return AuthSettings(
+        boolean_value(values, "COOKIE_SECURE", True, issues),
+        values.get("ADMIN_PASSWORD_HASH", "").strip(),
+        choice_value(values, "MAILER_GATEWAY", "ses", ("ses", "fake"), issues),
     )
 
 

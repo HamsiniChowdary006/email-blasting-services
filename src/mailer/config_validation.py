@@ -160,6 +160,23 @@ def boolean_value(
     return default
 
 
+def choice_value(
+    values: Mapping[str, str],
+    variable: str,
+    default: str,
+    choices: tuple[str, ...],
+    issues: list[str],
+) -> str:
+    raw_value = values.get(variable)
+    if raw_value is None:
+        return default
+    normalized = raw_value.strip().lower()
+    if normalized not in choices:
+        issues.append(f"{variable}: Use one of {', '.join(choices)}.")
+        return default
+    return normalized
+
+
 def fraction_value(
     values: Mapping[str, str],
     variable: str,
