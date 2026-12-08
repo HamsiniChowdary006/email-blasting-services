@@ -1,0 +1,20 @@
+PYTHON ?= python
+
+.PHONY: check test-e2e mutate run
+
+check:
+	$(PYTHON) -m ruff format --check src tests tools
+	$(PYTHON) -m ruff check src tests tools
+	$(PYTHON) -m mypy
+	$(PYTHON) -c "from importlinter.cli import lint_imports; raise SystemExit(lint_imports())"
+	$(PYTHON) -m tools.checks
+	$(PYTHON) -m pytest
+
+test-e2e:
+	@echo "End-to-end driver is not implemented yet."
+
+mutate:
+	@echo "Mutation testing is not implemented yet."
+
+run:
+	@echo "Application runtime is not implemented yet."

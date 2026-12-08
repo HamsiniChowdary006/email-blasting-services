@@ -1,0 +1,87 @@
+[build-system]
+requires = ["setuptools==75.8.2"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "claims-mailer"
+version = "0.1.0"
+description = "Private claims mailer"
+requires-python = "==3.12.*"
+dependencies = [
+    "fastapi==0.115.12",
+    "uvicorn==0.34.0",
+    "jinja2==3.1.6",
+    "python-multipart==0.0.20",
+    "boto3==1.37.18",
+    "openpyxl==3.1.5",
+    "argon2-cffi==23.1.0",
+    "pyotp==2.9.0",
+    "cryptography==46.0.3",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==8.3.5",
+    "hypothesis==6.130.2",
+    "ruff==0.11.2",
+    "mypy==1.15.0",
+    "import-linter==2.3",
+    "playwright==1.65.3",
+    "mutmut==3.2.3",
+    "coverage==7.6.12",
+    "pip-audit==2.8.0",
+]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 88
+src = ["src"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "C90", "PLR", "TID", "ANN"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 9
+
+[tool.ruff.lint.pylint]
+max-args = 5
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"datetime.datetime.now" = {msg = "Use the Clock port instead."}
+"datetime.datetime.utcnow" = {msg = "Use the Clock port instead."}
+"time.time" = {msg = "Use the Clock port instead."}
+"time.sleep" = {msg = "Use an infrastructure worker instead."}
+"random" = {msg = "Use the Rng port instead."}
+"builtins.print" = {msg = "Use structured logging instead."}
+"builtins.eval" = {msg = "Do not evaluate dynamic input."}
+"builtins.exec" = {msg = "Do not execute dynamic input."}
+"pickle" = {msg = "Use a validated data format instead."}
+"subprocess" = {msg = "Use a typed port instead."}
+"os.system" = {msg = "Use a typed port instead."}
+"os.getenv" = {msg = "Read environment settings in config.py only."}
+"os.environ" = {msg = "Read environment settings in config.py only."}
+
+[tool.ruff.lint.per-file-ignores]
+"src/mailer/config.py" = ["TID251"]
+
+[tool.mypy]
+python_version = "3.12"
+mypy_path = "src"
+strict = true
+warn_unreachable = true
+show_error_codes = true
+files = ["src", "tests", "tools"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+pythonpath = ["src"]

@@ -1,0 +1,106 @@
+import configparser
+from pathlib import Path, PurePosixPath
+
+import pytest
+from tools.checks.import_contracts import (
+    CONTRACT_NAMES,
+    import_violation,
+    module_name,
+)
+from tools.checks.import_contracts import (
+    check as check_import_contracts,
+)
+
+EXPECTED_CONTRACTS = {
+    "domain": (
+        "mailer.domain",
+        {"mailer.application", "mailer.infra", "mailer.web"},
+    ),
+    "application": ("mailer.application", {"mailer.infra", "mailer.web"}),
+    "web": ("mailer.web", {"mailer.infra"}),
+    "infra": ("mailer.infra", {"mailer.application", "mailer.web"}),
+    "boto3": ("mailer", {"boto3"}),
+    "sqlite3": ("mailer", {"sqlite3"}),
+    "openpyxl": ("mailer", {"openpyxl"}),
+    "csv": ("mailer", {"csv"}),
+}
+EXPECTED_IMPORT_ALLOWANCES = {
+    "boto3": {"mailer.infra.mail.ses_gateway -> boto3"},
+    "sqlite3": {
+        "mailer.infra.db -> sqlite3",
+        "mailer.infra.db.* -> sqlite3",
+    },
+    "openpyxl": {
+        "mailer.infra.files -> openpyxl",
+        "mailer.infra.files.* -> openpyxl",
+    },
+    "csv": {
+        "mailer.infra.files -> csv",
+        "mailer.infra.files.* -> csv",
+    },
+}
+
+
+def test_import_contract_configuration_has_every_canary_target() -> None:
+    config = configparser.ConfigParser()
+    config.read(Path(__file__).resolve().parents[2] / ".importlinter")
+    import_linter_contracts = set(EXPECTED_CONTRACTS)
+    assert set(config.sections()) - {"importlinter"} == {
+        f"importlinter:contract:{contract}" for contract in import_linter_contracts
+    }
+    for contract, (source, forbidden) in EXPECTED_CONTRACTS.items():
+        section = config[f"importlinter:contract:{contract}"]
+        assert section["type"] == "forbidden"
+        assert section["source_modules"].split() == [source]
+        assert set(section["forbidden_modules"].split()) == forbidden
+        if contract in EXPECTED_IMPORT_ALLOWANCES:
+            allowances = {
+                line.strip()
+                for line in section["ignore_imports"].splitlines()
+                if line.strip()
+            }
+            assert allowances == EXPECTED_IMPORT_ALLOWANCES[contract]
+            assert section["unmatched_ignore_imports_alerting"] == "none"
+
+
+@pytest.mark.parametrize(
+    ("importer", "imported", "contract"),
+    [
+        ("mailer.domain.scheduler", "mailer.infra.db.repository", "domain"),
+        ("mailer.application.sending", "mailer.web.routes", "application"),
+        ("mailer.web.routes", "mailer.infra.db.repository", "web"),
+        ("mailer.infra.db.repository", "mailer.application.sending", "infra"),
+        ("mailer.web.routes", "boto3.session", "boto3"),
+        ("mailer.domain.values", "sqlite3", "sqlite3"),
+        ("mailer.web.uploads", "openpyxl", "openpyxl"),
+        ("mailer.domain.importing", "csv", "csv"),
+        ("mailer.application.sending", "mailer.infra.db.repository", "composition"),
+    ],
+)
+def test_import_contract_canary_rejects_forbidden_dependency(
+    tmp_path: Path,
+    importer: str,
+    imported: str,
+    contract: str,
+) -> None:
+    assert contract in CONTRACT_NAMES
+    parts = importer.split(".")[1:]
+    sample = tmp_path.joinpath("src", "mailer", *parts[:-1], f"{parts[-1]}.py")
+    sample.parent.mkdir(parents=True)
+    sample.write_text(f"import {imported}\n", encoding="utf-8")
+    assert check_import_contracts(tmp_path)
+
+    assert import_violation(importer, imported, contract)
+
+
+def test_import_contract_checker_uses_package_relative_module_names(
+    tmp_path: Path,
+) -> None:
+    package = tmp_path / "src" / "mailer" / "domain"
+    package.mkdir(parents=True)
+    sample = package / "sample.py"
+    sample.write_text("import mailer.infra.db\n", encoding="utf-8")
+
+    assert module_name(PurePosixPath(sample.relative_to(tmp_path).as_posix())) == (
+        "mailer.domain.sample"
+    )

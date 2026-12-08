@@ -1,0 +1,131 @@
+from pathlib import Path
+
+from tools.checks import (
+    banned_calls,
+    deps_allowlist,
+    limits,
+    no_comments,
+    no_safe_filter,
+    single_send_site,
+    sql_literals,
+)
+
+
+def test_no_comments_rejects_unapproved_comment(tmp_path: Path) -> None:
+    sample = tmp_path / "sample.py"
+    sample.write_text("value = 1  # reason\n", encoding="utf-8")
+
+    assert no_comments.inspect_source(sample, tmp_path)
+
+
+def test_single_send_site_rejects_gateway_call_outside_use_case(
+    tmp_path: Path,
+) -> None:
+    sample = tmp_path / "src" / "mailer" / "web" / "routes.py"
+    sample.parent.mkdir(parents=True)
+    sample.write_text("gateway.send(message)\n", encoding="utf-8")
+
+    assert single_send_site.inspect_source(sample, tmp_path)
+
+
+def test_single_send_site_rejects_ses_call_outside_adapter(
+    tmp_path: Path,
+) -> None:
+    sample = tmp_path / "src" / "mailer" / "web" / "routes.py"
+    sample.parent.mkdir(parents=True)
+    sample.write_text("client.send_email(Message=message)\n", encoding="utf-8")
+
+    assert single_send_site.inspect_source(sample, tmp_path)
+
+
+def test_banned_calls_rejects_clock_read_in_domain(tmp_path: Path) -> None:
+    sample = tmp_path / "src" / "mailer" / "domain" / "clock.py"
+    sample.parent.mkdir(parents=True)
+    sample.write_text(
+        "from datetime import datetime\nvalue = datetime.now()\n",
+        encoding="utf-8",
+    )
+
+    assert banned_calls.inspect_source(sample, tmp_path)
+
+
+def test_banned_calls_rejects_direct_environment_read(tmp_path: Path) -> None:
+    sample = tmp_path / "src" / "mailer" / "web" / "settings.py"
+    sample.parent.mkdir(parents=True)
+    sample.write_text("import os\nvalue = os.getenv('KEY')\n", encoding="utf-8")
+
+    assert banned_calls.inspect_source(sample, tmp_path)
+
+
+def test_sql_literals_rejects_computed_statement(tmp_path: Path) -> None:
+    sample = tmp_path / "repository.py"
+    sample.write_text(
+        "connection.execute('SELECT ' + column)\n",
+        encoding="utf-8",
+    )
+
+    assert sql_literals.inspect_source(sample, tmp_path)
+
+
+def test_no_safe_filter_rejects_unsafe_template(tmp_path: Path) -> None:
+    sample = tmp_path / "src" / "mailer" / "web" / "templates" / "page.html"
+    sample.parent.mkdir(parents=True)
+    sample.write_text("{{ content | safe }}\n", encoding="utf-8")
+
+    assert no_safe_filter.inspect_template(sample, tmp_path)
+
+
+def test_no_safe_filter_rejects_disabled_environment_autoescape(
+    tmp_path: Path,
+) -> None:
+    sample = tmp_path / "src" / "mailer" / "web" / "templates.py"
+    sample.parent.mkdir(parents=True)
+    sample.write_text("Environment(autoescape=False)\n", encoding="utf-8")
+
+    assert no_safe_filter.inspect_python(sample, tmp_path)
+
+
+def test_deps_allowlist_rejects_unlisted_dependency(tmp_path: Path) -> None:
+    (tmp_path / "pyproject.toml").write_text(
+        '[project]\ndependencies = ["example==1.0"]\n'
+        "[project.optional-dependencies]\ndev = []\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "ALLOWED_DEPS.txt").write_text(
+        "runtime:\nexample==1.0\ndevelopment:\n",
+        encoding="utf-8",
+    )
+    assert deps_allowlist.check(tmp_path) == []
+    (tmp_path / "pyproject.toml").write_text(
+        '[project]\ndependencies = ["example==1.0", "unlisted==2.0"]\n'
+        "[project.optional-dependencies]\ndev = []\n",
+        encoding="utf-8",
+    )
+
+    assert deps_allowlist.check(tmp_path)
+    (tmp_path / "pyproject.toml").write_text(
+        '[project]\ndependencies = ["example==2.0"]\n'
+        "[project.optional-dependencies]\ndev = []\n",
+        encoding="utf-8",
+    )
+
+    assert deps_allowlist.check(tmp_path)
+
+
+def test_limits_rejects_any_todo_complexity_and_parameter_overflow(
+    tmp_path: Path,
+) -> None:
+    sample = tmp_path / "sample.py"
+    complexity = "\n".join("    if True: pass" for _ in range(10))
+    marker = "TO" + "DO"
+    sample.write_text(
+        "from typing import Any\n"
+        f"def target(a, b, c, d, e, f) -> Any:\n{complexity}\n{marker}\n",
+        encoding="utf-8",
+    )
+
+    failures = limits.inspect_source(sample, tmp_path)
+    assert any("parameters" in failure for failure in failures)
+    assert any("complexity" in failure for failure in failures)
+    assert any("unfinished work markers" in failure for failure in failures)
+    assert any("Any" in failure for failure in failures)

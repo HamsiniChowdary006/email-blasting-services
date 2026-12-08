@@ -1,0 +1,73 @@
+[importlinter]
+root_package = mailer
+include_external_packages = True
+exclude_type_checking_imports = True
+
+[importlinter:contract:domain]
+name = Domain has no outer layer dependencies
+type = forbidden
+source_modules = mailer.domain
+forbidden_modules =
+    mailer.application
+    mailer.infra
+    mailer.web
+
+[importlinter:contract:application]
+name = Application depends only on domain
+type = forbidden
+source_modules = mailer.application
+forbidden_modules =
+    mailer.infra
+    mailer.web
+
+[importlinter:contract:web]
+name = Web does not depend on infrastructure
+type = forbidden
+source_modules = mailer.web
+forbidden_modules = mailer.infra
+
+[importlinter:contract:infra]
+name = Infrastructure depends only on domain
+type = forbidden
+source_modules = mailer.infra
+forbidden_modules =
+    mailer.application
+    mailer.web
+
+[importlinter:contract:boto3]
+name = boto3 is isolated to the SES gateway
+type = forbidden
+source_modules = mailer
+forbidden_modules = boto3
+ignore_imports = mailer.infra.mail.ses_gateway -> boto3
+unmatched_ignore_imports_alerting = none
+
+[importlinter:contract:sqlite3]
+name = sqlite3 is isolated to database infrastructure
+type = forbidden
+source_modules = mailer
+forbidden_modules = sqlite3
+ignore_imports =
+    mailer.infra.db -> sqlite3
+    mailer.infra.db.* -> sqlite3
+unmatched_ignore_imports_alerting = none
+
+[importlinter:contract:openpyxl]
+name = openpyxl is isolated to file infrastructure
+type = forbidden
+source_modules = mailer
+forbidden_modules = openpyxl
+ignore_imports =
+    mailer.infra.files -> openpyxl
+    mailer.infra.files.* -> openpyxl
+unmatched_ignore_imports_alerting = none
+
+[importlinter:contract:csv]
+name = csv is isolated to file infrastructure
+type = forbidden
+source_modules = mailer
+forbidden_modules = csv
+ignore_imports =
+    mailer.infra.files -> csv
+    mailer.infra.files.* -> csv
+unmatched_ignore_imports_alerting = none

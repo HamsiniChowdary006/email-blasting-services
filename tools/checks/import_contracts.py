@@ -1,0 +1,124 @@
+import ast
+from pathlib import Path, PurePosixPath
+
+from tools.checks.common import relative_name
+
+LAYER_FORBIDDEN = {
+    "mailer.domain": {"mailer.application", "mailer.infra", "mailer.web"},
+    "mailer.application": {"mailer.infra", "mailer.web"},
+    "mailer.web": {"mailer.infra"},
+    "mailer.infra": {"mailer.application", "mailer.web"},
+}
+THIRD_PARTY_ALLOWED_PREFIXES = {
+    "boto3": ("mailer.infra.mail.ses_gateway",),
+    "sqlite3": ("mailer.infra.db",),
+    "openpyxl": ("mailer.infra.files",),
+    "csv": ("mailer.infra.files",),
+}
+CONTRACT_NAMES = (
+    "domain",
+    "application",
+    "web",
+    "infra",
+    "boto3",
+    "sqlite3",
+    "openpyxl",
+    "csv",
+    "composition",
+)
+
+
+def module_name(path: PurePosixPath) -> str:
+    parts = list(path.with_suffix("").parts)
+    if parts and parts[0] == "src":
+        parts.pop(0)
+    if parts and parts[-1] == "__init__":
+        parts.pop()
+    return ".".join(parts)
+
+
+def import_violation(importer: str, imported: str, contract: str) -> bool:
+    if contract == "composition":
+        return composition_violation(importer, imported)
+    layer = f"mailer.{contract}"
+    if layer in LAYER_FORBIDDEN:
+        return layer_violation(importer, imported, layer)
+    return third_party_violation(importer, imported, contract)
+
+
+def layer_violation(importer: str, imported: str, layer: str) -> bool:
+    if not importer.startswith(layer + "."):
+        return False
+    return any(
+        imported == forbidden or imported.startswith(forbidden + ".")
+        for forbidden in LAYER_FORBIDDEN[layer]
+    )
+
+
+def third_party_violation(importer: str, imported: str, contract: str) -> bool:
+    allowed_prefixes = THIRD_PARTY_ALLOWED_PREFIXES[contract]
+    is_forbidden_import = imported == contract or imported.startswith(contract + ".")
+    return is_forbidden_import and not any(
+        importer == prefix or importer.startswith(prefix + ".")
+        for prefix in allowed_prefixes
+    )
+
+
+def composition_violation(importer: str, imported: str) -> bool:
+    if importer == "mailer.bootstrap":
+        return False
+    imports_infrastructure = package_import(imported, "mailer.infra")
+    imports_web = package_import(imported, "mailer.web")
+    internal_infrastructure = (
+        importer.startswith("mailer.infra.") and imports_infrastructure
+    )
+    internal_web = importer.startswith("mailer.web.") and imports_web
+    return (imports_infrastructure and not internal_infrastructure) or (
+        imports_web and not internal_web
+    )
+
+
+def package_import(imported: str, package: str) -> bool:
+    return imported == package or imported.startswith(package + ".")
+
+
+def check(root: Path) -> list[str]:
+    source_root = root / "src" / "mailer"
+    if not source_root.exists():
+        return []
+    return [
+        failure
+        for path in source_root.rglob("*.py")
+        for line_number, imported in imports_in(path)
+        for failure in import_failures(path, root, line_number, imported)
+    ]
+
+
+def imports_in(path: Path) -> list[tuple[int, str]]:
+    module = ast.parse(path.read_text(encoding="utf-8"))
+    imports: list[tuple[int, str]] = []
+    for node in ast.walk(module):
+        if isinstance(node, ast.Import):
+            imports.extend((node.lineno, item.name) for item in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            imports.append((node.lineno, node.module))
+    return imports
+
+
+def import_failures(
+    path: Path,
+    root: Path,
+    line_number: int,
+    imported: str,
+) -> list[str]:
+    importer = module_name(PurePosixPath(relative_name(path, root)))
+    violations = [
+        contract
+        for contract in CONTRACT_NAMES
+        if import_violation(importer, imported, contract)
+    ]
+    return [
+        f"{relative_name(path, root)}:{line_number}: Keep {imported} out of "
+        f"{importer} and follow the {contract} dependency contract instead."
+        for contract in violations
+    ]
