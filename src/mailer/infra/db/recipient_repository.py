@@ -106,6 +106,26 @@ class SqliteRecipientRepository:
                 ),
             )
 
+    def reschedule(self, assignments: Sequence[tuple[RecipientId, datetime]]) -> None:
+        with self.database.transaction():
+            self.database.connection.executemany(
+                ("UPDATE recipients SET send_at = ? WHERE id = ? AND status = ?"),
+                tuple(
+                    (utc_timestamp(at), ident, "scheduled") for ident, at in assignments
+                ),
+            )
+
+    def count_claimed_between(self, start: datetime, end: datetime) -> int:
+        row = self.database.connection.execute(
+            (
+                "SELECT COUNT(*) AS count FROM recipients WHERE status IN "
+                "('sending','sent','needs_review','bounced','complained') AND "
+                "claimed_at >= ? AND claimed_at < ?"
+            ),
+            (utc_timestamp(start), utc_timestamp(end)),
+        ).fetchone()
+        return int(row["count"])
+
     def transition(self, request: TransitionRequest) -> bool:
         valid_transition(request.expected_from, request.to)
         with self.database.transaction():
@@ -255,15 +275,7 @@ class SqliteRecipientRepository:
         return cursor.rowcount == 1
 
     def claimed_count(self, request: ClaimRequest) -> int:
-        row = self.database.connection.execute(
-            (
-                "SELECT COUNT(*) AS count FROM recipients WHERE status IN "
-                "('sending','sent','needs_review','bounced','complained') AND "
-                "claimed_at >= ? AND claimed_at < ?"
-            ),
-            (utc_timestamp(request.day_start), utc_timestamp(request.day_end)),
-        ).fetchone()
-        return int(row["count"])
+        return self.count_claimed_between(request.day_start, request.day_end)
 
 
 def row_to_recipient(row: sqlite3.Row) -> Recipient:

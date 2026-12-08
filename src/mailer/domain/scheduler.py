@@ -239,7 +239,7 @@ def sorted_offsets(length: int, size: int, gap: int, rng: Rng) -> list[int]:
 def hourly_cap_holds(sends: list[ScheduledSend], maximum: int) -> bool:
     times = sorted(send.send_at for send in sends)
     return all(
-        sum(time < start + timedelta(hours=1) for time in times) <= maximum
+        sum(start <= time < start + timedelta(hours=1) for time in times) <= maximum
         for start in times
     )
 
