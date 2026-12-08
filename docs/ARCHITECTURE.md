@@ -60,7 +60,9 @@ Enforced with import-linter contracts (build fails on violation):
 
 `Clock.now()` returns a timezone-aware UTC `datetime`. `Rng` is seedable randomness for scheduling with inclusive `randint(low, high)`, `uniform(low, high)`, and `shuffled(items)`. `SecretSource` provides `token_bytes(length)` and `numeric_code(digits)`. `MailGateway.send(message)` sends one `RenderedMessage` and returns a provider message id or a classified send error. `LicenseProvider.status()` returns `active` or `suspended`.
 
-`RenderedMessage` is a frozen value with recipient, sender, reply-to, subject, text body, HTML body, and immutable header name/value pairs. P5 will make it constructible only through the render function. Repository ports are not part of P1; P3 defines each one beside the first code that needs it.
+`RenderedMessage` is a frozen value with recipient, sender, reply-to, subject, text body, HTML body, and immutable header name/value pairs. P5 will make it constructible only through the render function.
+
+Repository ports are `Transactions`, `CampaignRepository`, `RecipientRepository`, `SuppressionRepository`, `TemplateRepository`, `AppStateRepository`, `AuditRepository`, and `ProviderEventRepository`. They are typing protocols in `domain/ports.py`; their records and exact method signatures are defined in section 10. `Transactions.transaction()` begins an immediate transaction, nested use joins the outer transaction, and any exception rolls it back. `RecipientRepository.add_many` is all-or-nothing and sets `campaigns.total`. `transition` and `resolve_needs_review` return false and change nothing when the row is not in the expected state; illegal transitions raise `IllegalTransition` before SQL runs. `claim_due` selects due scheduled recipients from scheduled campaigns ordered by send time then id, rechecks suppression and the daily cap in one transaction, marks suppressed rows without consuming cap, conditionally claims eligible rows, and creates send attempts. `finish_attempt` accepts only an unfinished attempt, otherwise raises `ProgrammerError`; it increments attempts for sent, transient-error, and permanent-error outcomes, but not configuration errors. Suppressions are never overwritten or deleted, and suppression filtering uses chunks of 500. Repository ports for users, sessions, and OTP are deferred until P9.
 
 Real adapters live in `infra`; tests use fakes. Nothing in `domain` or `application` may read the system clock, call `random`, or sleep. A check enforces it. This is what makes the scheduler and the worker testable with a controllable clock.
 
@@ -132,6 +134,39 @@ Error classes (domain type): transient (throttling, network, 5xx), permanent (in
 - **Auto-pause guard:** after at least MIN_SAMPLE sends in the rolling window, if bounce rate or complaint rate crosses its threshold, set the paused-by-guard flag. Only an explicit client resume clears it.
 
 ## 10. Data model (SQLite, WAL mode, UTC ISO-8601 timestamps)
+
+Domain records are frozen dataclasses. Every datetime is timezone-aware UTC.
+
+| Record | Fields |
+|--------|--------|
+| `Campaign` | `id: CampaignId`, `created_at: datetime`, `name: str`, `source_filename: str`, `subject_snapshot: str`, `body_snapshot: str`, `status: CampaignStatus`, `total: int` |
+| `NewCampaign` | `name: str`, `source_filename: str`, `subject: str`, `body: str`, `created_at: datetime` |
+| `NewRecipient` | `email: EmailAddress`, `list_type: ListType`, `first_name: str = ''`, `last_name: str = ''`, `company: str = ''` |
+| `Recipient` | `id: RecipientId`, `campaign_id: CampaignId`, `email: EmailAddress`, `first_name: str`, `last_name: str`, `company: str`, `list_type: ListType`, `status: RecipientStatus`, `send_at: datetime | None`, `claimed_at: datetime | None`, `attempt_count: int`, `last_error_code: str | None`, `provider_message_id: ProviderMessageId | None`, `sent_at: datetime | None` |
+| `ClaimRequest` | `now: datetime`, `limit: int`, `day_start: datetime`, `day_end: datetime`, `day_cap: int` |
+| `ClaimedRecipient` | `recipient: Recipient`, `attempt_id: SendAttemptId` |
+| `ClaimOutcome` | `claimed: tuple[ClaimedRecipient, ...]`, `suppressed: tuple[RecipientId, ...]` |
+| `TransitionRequest` | `recipient_id: RecipientId`, `expected_from: RecipientStatus`, `to: RecipientStatus`, `now: datetime`, `send_at: datetime | None = None` |
+| `AttemptResult` | `attempt_id: SendAttemptId`, `outcome: AttemptOutcome`, `finished_at: datetime`, `next_status: RecipientStatus`, `error_code: str | None = None`, `provider_message_id: ProviderMessageId | None = None`, `next_send_at: datetime | None = None` |
+| `Suppression` | `email: EmailAddress`, `reason: SuppressionReason`, `created_at: datetime`, `source_campaign_id: CampaignId | None` |
+| `TemplateRecord` | `subject: str`, `body_text: str`, `updated_at: datetime` |
+| `AppState` | `paused: bool`, `paused_by_guard: bool`, `license_status: LicenseStatus`, `license_changed_at: datetime | None`, `license_reason: str | None`, `first_send_day: date | None` |
+| `AuditEntry` | `id: int`, `at: datetime`, `actor: str`, `action: str`, `detail: Mapping[str, str]` |
+
+The string-valued enum values are `ListType` (`cold`, `opt_in`), `CampaignStatus` (`draft`, `scheduled`, `paused`, `completed`, `cancelled`), `SuppressionReason` (`unsubscribed`, `hard_bounce`, `complaint`, `manual`), and `AttemptOutcome` (`sent`, `transient_error`, `permanent_error`, `configuration_error`).
+
+Repository method signatures:
+
+| Port | Methods |
+|------|---------|
+| `Transactions` | `transaction() -> AbstractContextManager[None]` |
+| `CampaignRepository` | `create(campaign: NewCampaign) -> CampaignId`; `get(campaign_id: CampaignId) -> Campaign | None`; `set_status(campaign_id: CampaignId, status: CampaignStatus) -> None`; `list_recent(limit: int) -> tuple[Campaign, ...]` |
+| `RecipientRepository` | `add_many(campaign_id: CampaignId, rows: Sequence[NewRecipient]) -> None`; `get(recipient_id: RecipientId) -> Recipient | None`; `list_for_campaign(campaign_id: CampaignId) -> tuple[Recipient, ...]`; `count_by_status(campaign_id: CampaignId) -> Mapping[RecipientStatus, int]`; `planned_send_times(start: datetime, end: datetime) -> tuple[datetime, ...]`; `schedule(assignments: Sequence[tuple[RecipientId, datetime]]) -> None`; `transition(request: TransitionRequest) -> bool`; `claim_due(request: ClaimRequest) -> ClaimOutcome`; `finish_attempt(result: AttemptResult) -> None`; `mark_stale_sending_for_review(now: datetime) -> int`; `resolve_needs_review(recipient_id: RecipientId, to_status: RecipientStatus, now: datetime, send_at: datetime | None = None) -> bool` |
+| `SuppressionRepository` | `add(email: EmailAddress, reason: SuppressionReason, created_at: datetime, source_campaign_id: CampaignId | None) -> bool`; `contains(email: EmailAddress) -> bool`; `filter_suppressed(emails: Sequence[EmailAddress]) -> frozenset[EmailAddress]`; `search(query: str, limit: int, offset: int) -> tuple[Suppression, ...]`; `count() -> int` |
+| `TemplateRepository` | `get() -> TemplateRecord | None`; `save(subject: str, body_text: str, now: datetime) -> None` |
+| `AppStateRepository` | `get() -> AppState`; `set_paused(paused: bool) -> None`; `set_paused_by_guard(paused: bool) -> None`; `set_license(status: LicenseStatus, reason: str | None, now: datetime) -> None`; `set_first_send_day(day: date) -> bool` |
+| `AuditRepository` | `append(at: datetime, actor: str, action: str, detail: Mapping[str, str]) -> None`; `recent(limit: int) -> tuple[AuditEntry, ...]` |
+| `ProviderEventRepository` | `record(sns_message_id: SnsMessageId, received_at: datetime, kind: str) -> bool`; `mark_processed(sns_message_id: SnsMessageId, now: datetime) -> None` |
 
 Migrations are numbered `.sql` files applied in order at startup, each in a transaction, recorded in `schema_migrations`. There are no down-migrations; a pre-migration backup is taken automatically.
 
