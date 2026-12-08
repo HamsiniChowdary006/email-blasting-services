@@ -5,6 +5,7 @@ from typing import Mapping, Protocol, Sequence, TypeVar
 
 from mailer.domain import records
 from mailer.domain.errors import Result, SendError
+from mailer.domain.import_types import ImportFailure, ImportLimits, RawTable
 from mailer.domain.records import (
     AppState,
     AttemptResult,
@@ -71,6 +72,18 @@ class MailGateway(Protocol):
 
 class LicenseProvider(Protocol):
     def status(self) -> LicenseStatus: ...
+
+
+class RecipientFileReader(Protocol):
+    def read(
+        self, data: bytes, limits: ImportLimits
+    ) -> Result[RawTable, ImportFailure]: ...
+
+
+@dataclass(frozen=True)
+class RecipientFileReaders:
+    csv: RecipientFileReader
+    xlsx: RecipientFileReader
 
 
 class Transactions(Protocol):

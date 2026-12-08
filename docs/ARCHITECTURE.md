@@ -66,6 +66,8 @@ Repository ports are `Transactions`, `CampaignRepository`, `RecipientRepository`
 
 Real adapters live in `infra`; tests use fakes. Nothing in `domain` or `application` may read the system clock, call `random`, or sleep. A check enforces it. This is what makes the scheduler and the worker testable with a controllable clock.
 
+Importing (P4) adds the `RecipientFileReader` port: `read(data, limits)` returns a `RawTable` of header strings and numbered raw rows, or a typed `ImportFailure`. The CSV reader (encodings UTF-8 with BOM, CP1252, then Latin-1; delimiter sniffed among comma, semicolon, tab, pipe) and the XLSX reader (first sheet, read-only, formula cells read as text) live in `infra/files`. `application/importing.py` owns the decisions: header normalization, the required `email` column, field cleaning with formula neutralisation, per-row skip reasons (invalid email, duplicate, suppressed, invalid list type, field too long, malformed row), suppression filtering, and the caps (file bytes, row count, field length, and rejection when valid rows exceed 500). Its `ImportReport` carries kept `NewRecipient` rows, skipped rows with reasons, and the non-blank row total for the F-03 report screen.
+
 `LicenseProvider` is deliberately the single seam for the undecided hosting and license design (PRD D4): v1 reads a database flag toggled from `/admin`; a remote check can replace it later without touching other code.
 
 ## 6. Scheduler (pure function, `domain/scheduler.py`)
