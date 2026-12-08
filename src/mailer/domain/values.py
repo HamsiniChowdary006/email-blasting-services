@@ -5,6 +5,7 @@ from typing import NewType
 from mailer.domain.errors import Err, Ok, Result
 
 UserId = NewType("UserId", int)
+OtpChallengeId = NewType("OtpChallengeId", int)
 CampaignId = NewType("CampaignId", int)
 RecipientId = NewType("RecipientId", int)
 SendAttemptId = NewType("SendAttemptId", int)

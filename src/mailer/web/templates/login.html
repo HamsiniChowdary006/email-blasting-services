@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}{{ login_title }}{% endblock %}
+{% block content %}
+<h1>{{ heading }}</h1>
+{% if suspended %}
+<div class="banner banner-danger" role="alert">
+<p>{{ suspended_message }}</p>
+</div>
+{% else %}
+{% if error %}
+<div class="error-summary" tabindex="-1" autofocus role="alert">
+<h2>{{ error_summary_heading }}</h2>
+<p>{{ error }}</p>
+</div>
+{% endif %}
+{% if notice %}
+<p class="notice" role="status">{{ notice }}</p>
+{% endif %}
+{% if state == "code" %}
+<h2>{{ code_heading }}</h2>
+<form method="post" action="/login/verify">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<label for="email">{{ email_label }}</label>
+<input id="email" name="email" type="email" autocomplete="email" required value="{{ email }}">
+<label for="code">{{ code_label }}</label>
+<input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" required>
+{% if error %}
+<p class="field-error">{{ error }}</p>
+{% endif %}
+<button class="button-primary" type="submit">{{ sign_in_button }}</button>
+</form>
+<p>{{ resend_text }}</p>
+<form method="post" action="/login">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<input type="hidden" name="email" value="{{ email }}">
+<button class="button-secondary" type="submit">{{ resend_button }}</button>
+</form>
+{% else %}
+<form method="post" action="/login">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<label for="email">{{ email_label }}</label>
+<input id="email" name="email" type="email" autocomplete="email" required value="{{ email }}">
+<button class="button-primary" type="submit">{{ send_code_button }}</button>
+</form>
+{% endif %}
+{% endif %}
+{% endblock %}

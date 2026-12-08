@@ -71,6 +71,9 @@ def test_complete_mapping_builds_settings_with_architecture_defaults() -> None:
         "recipient_retention_days": 90,
         "backup_interval_days": 1,
         "backup_retention_days": 14,
+        "cookie_secure": True,
+        "admin_password_hash": "",
+        "mailer_gateway": "ses",
     }
 
     assert settings.send_timezone.key == "America/New_York"
@@ -274,6 +277,32 @@ def test_random_garbage_values_never_raise_unexpected_errors(
         settings_from_mapping(values)
     except ConfigurationError:
         return
+
+
+def test_auth_and_gateway_settings_parse() -> None:
+    values = valid_mapping()
+    values.update(
+        COOKIE_SECURE="false",
+        ADMIN_PASSWORD_HASH="$argon2id$example-hash",
+        MAILER_GATEWAY="FAKE",
+    )
+
+    settings = settings_from_mapping(values)
+
+    assert settings.cookie_secure is False
+    assert settings.admin_password_hash == "$argon2id$example-hash"
+    assert settings.mailer_gateway == "fake"
+    assert "$argon2id$example-hash" not in repr(settings)
+
+
+def test_unknown_mailer_gateway_names_the_setting() -> None:
+    values = valid_mapping()
+    values["MAILER_GATEWAY"] = "smtp"
+
+    with pytest.raises(ConfigurationError) as raised:
+        settings_from_mapping(values)
+
+    assert "MAILER_GATEWAY" in str(raised.value)
 
 
 def test_settings_environment_names_are_defined_on_settings_fields() -> None:

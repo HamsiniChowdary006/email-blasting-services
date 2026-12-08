@@ -1,10 +1,141 @@
-from fastapi import FastAPI
+import logging
+from collections.abc import AsyncIterator, Callable
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from typing import Protocol
 
+from fastapi import FastAPI, Request
+from fastapi.responses import RedirectResponse, Response
+from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from mailer.application.auth import AuthDeps
 from mailer.application.unsubscribing import UnsubscribeDeps
+from mailer.web import messages
+from mailer.web.auth_routes import (
+    HTTP_FORBIDDEN,
+    REDIRECT_STATUS,
+    LoginRedirect,
+    create_auth_router,
+)
+from mailer.web.rendering import render_page
 from mailer.web.unsubscribe_routes import create_unsubscribe_router
 
+HTTP_NOT_FOUND = 404
+HTTP_SERVER_ERROR = 500
+REFERENCE_BYTES = 8
 
-def create_app(deps: UnsubscribeDeps, company_name: str) -> FastAPI:
-    app = FastAPI(title="Claims Mailer")
-    app.include_router(create_unsubscribe_router(deps, company_name))
+logger = logging.getLogger(__name__)
+
+
+class WorkerHandle(Protocol):
+    def start(self) -> None: ...
+
+    def stop(self) -> None: ...
+
+
+@dataclass(frozen=True)
+class AppDeps:
+    unsubscribe: UnsubscribeDeps
+    auth: AuthDeps
+    company_name: str
+    cookie_secure: bool
+    database_ping: Callable[[], bool]
+    worker_heartbeat: Callable[[], datetime | None] | None = None
+    worker: WorkerHandle | None = None
+
+
+def create_app(deps: AppDeps) -> FastAPI:
+    app = FastAPI(
+        title=messages.APP_NAME,
+        lifespan=make_lifespan(deps),
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+    )
+    app.include_router(create_auth_router(deps))
+    app.include_router(create_unsubscribe_router(deps.unsubscribe, deps.company_name))
+    app.mount(
+        "/static",
+        StaticFiles(directory=Path(__file__).parent / "static"),
+        name="static",
+    )
+    app.add_exception_handler(LoginRedirect, login_redirect_handler)
+    app.add_exception_handler(StarletteHTTPException, make_http_exception_handler(deps))
+    app.add_exception_handler(Exception, make_last_resort_handler(deps))
     return app
+
+
+def make_lifespan(
+    deps: AppDeps,
+) -> Callable[[FastAPI], AbstractAsyncContextManager[None]]:
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        if deps.worker is not None:
+            deps.worker.start()
+        try:
+            yield
+        finally:
+            if deps.worker is not None:
+                deps.worker.stop()
+
+    return lifespan
+
+
+def login_redirect_handler(_request: Request, _exc: Exception) -> Response:
+    return RedirectResponse("/login", status_code=REDIRECT_STATUS)
+
+
+def make_http_exception_handler(
+    deps: AppDeps,
+) -> Callable[[Request, Exception], Response]:
+    def http_exception_handler(_request: Request, exc: Exception) -> Response:
+        status = (
+            exc.status_code
+            if isinstance(exc, StarletteHTTPException)
+            else HTTP_SERVER_ERROR
+        )
+        return render_error(deps, status, http_error_message(status), "")
+
+    return http_exception_handler
+
+
+def make_last_resort_handler(
+    deps: AppDeps,
+) -> Callable[[Request, Exception], Response]:
+    def last_resort_handler(_request: Request, exc: Exception) -> Response:
+        reference_id = deps.auth.secrets.token_bytes(REFERENCE_BYTES).hex()
+        logger.error(
+            "Unhandled error (%s) reference %s", type(exc).__name__, reference_id
+        )
+        return render_error(
+            deps,
+            HTTP_SERVER_ERROR,
+            messages.ERROR_BODY,
+            messages.reference_text(reference_id),
+        )
+
+    return last_resort_handler
+
+
+def http_error_message(status: int) -> str:
+    if status == HTTP_FORBIDDEN:
+        return messages.CSRF_ERROR
+    if status == HTTP_NOT_FOUND:
+        return messages.NOT_FOUND_BODY
+    return messages.ERROR_BODY
+
+
+def render_error(
+    deps: AppDeps, status: int, message: str, reference_text: str
+) -> Response:
+    context: dict[str, object] = {
+        "company_name": deps.company_name,
+        "error_title": messages.ERROR_TITLE,
+        "error_message": message,
+        "reference_text": reference_text,
+        "home_link": messages.HOME_LINK,
+    }
+    return render_page("error.html", status, context)

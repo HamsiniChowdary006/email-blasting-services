@@ -51,6 +51,13 @@ class Database:
                 if outer:
                     self.connection.execute("COMMIT")
 
+    def ping(self) -> bool:
+        try:
+            row = self.connection.execute("SELECT 1").fetchone()
+        except sqlite3.Error:
+            return False
+        return row is not None
+
     def close(self) -> None:
         with self.lock:
             self.connection.close()

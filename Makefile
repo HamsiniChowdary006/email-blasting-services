@@ -20,4 +20,4 @@ mutate:
 	@exit 1
 
 run:
-	@echo "Application runtime is not implemented yet."
+	MAILER_LOAD_DOTENV=1 MAILER_GATEWAY=fake $(PYTHON) -m mailer

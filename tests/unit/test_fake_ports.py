@@ -1,5 +1,11 @@
 from datetime import UTC, datetime
 
+from tests.fakes.auth import (
+    FakeOtpChallengeRepository,
+    FakeRateLimiter,
+    FakeSessionRepository,
+    FakeUserRepository,
+)
 from tests.fakes.messages import rendered_message
 from tests.fakes.repositories import (
     FakeAppStateRepository,
@@ -28,15 +34,26 @@ from mailer.domain.ports import (
     LicenseProvider,
     LicenseStatus,
     MailGateway,
+    OtpChallengeRepository,
     ProviderEventRepository,
+    RateLimiter,
     RecipientRepository,
     Rng,
     SecretSource,
+    SessionRepository,
     SuppressionRepository,
     TemplateRepository,
     Transactions,
+    UserRepository,
 )
-from mailer.domain.values import CampaignId, ProviderMessageId, SnsMessageId
+from mailer.domain.records import UserRole
+from mailer.domain.values import (
+    CampaignId,
+    EmailAddress,
+    ProviderMessageId,
+    SessionIdHash,
+    SnsMessageId,
+)
 
 
 def test_fakes_implement_every_domain_protocol() -> None:
@@ -55,6 +72,10 @@ def test_fakes_implement_every_domain_protocol() -> None:
     app_state: AppStateRepository = FakeAppStateRepository()
     audit: AuditRepository = FakeAuditRepository()
     events: ProviderEventRepository = FakeProviderEventRepository()
+    users: UserRepository = FakeUserRepository()
+    otps: OtpChallengeRepository = FakeOtpChallengeRepository()
+    sessions: SessionRepository = FakeSessionRepository()
+    limiter: RateLimiter = FakeRateLimiter(now)
 
     assert clock.now() == now
     assert rng.randint(1, 1) == 1
@@ -70,5 +91,12 @@ def test_fakes_implement_every_domain_protocol() -> None:
     assert app_state.get().paused is False
     assert audit.recent(1) == ()
     assert events.record(SnsMessageId("event"), now, "bounce") is True
+    user_id = users.create(
+        EmailAddress("client@example.com"), UserRole.CLIENT, None, now
+    )
+    assert users.get_by_id(user_id) is not None
+    assert otps.latest_for_user(user_id) is None
+    assert sessions.get(SessionIdHash("missing")) is None
+    assert limiter.allow("ip", 1, 60) is True
     with transactions.transaction():
         pass

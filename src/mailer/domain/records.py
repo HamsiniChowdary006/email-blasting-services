@@ -7,9 +7,12 @@ from mailer.domain.states import RecipientStatus
 from mailer.domain.values import (
     CampaignId,
     EmailAddress,
+    OtpChallengeId,
     ProviderMessageId,
     RecipientId,
     SendAttemptId,
+    SessionIdHash,
+    UserId,
 )
 
 
@@ -43,6 +46,11 @@ class AttemptOutcome(str, Enum):
 class LicenseStatus(str, Enum):
     ACTIVE = "active"
     SUSPENDED = "suspended"
+
+
+class UserRole(str, Enum):
+    CLIENT = "client"
+    DEVELOPER = "developer"
 
 
 @dataclass(frozen=True)
@@ -157,6 +165,38 @@ class AppState:
     license_changed_at: datetime | None
     license_reason: str | None
     first_send_day: date | None
+
+
+@dataclass(frozen=True)
+class User:
+    id: UserId
+    email: EmailAddress
+    role: UserRole
+    password_hash: str | None
+    totp_secret: str | None
+    created_at: datetime
+    locked_until: datetime | None
+
+
+@dataclass(frozen=True)
+class OtpChallenge:
+    id: OtpChallengeId
+    user_id: UserId
+    code_hash: str
+    created_at: datetime
+    expires_at: datetime
+    attempts: int
+    consumed_at: datetime | None
+    last_attempt_at: datetime | None
+
+
+@dataclass(frozen=True)
+class SessionRecord:
+    id_hash: SessionIdHash
+    user_id: UserId
+    created_at: datetime
+    last_seen_at: datetime
+    expires_at: datetime
 
 
 @dataclass(frozen=True)
