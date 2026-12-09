@@ -274,10 +274,13 @@ def crash_next_send(session: DriverSession) -> Recipient:
     deliveries_before = len(harness.deliveries_to(target.email.value))
     harness.gateway.crash_after_delivery_next()
     crashed = False
-    try:
-        harness.tick()
-    except FakeGatewayCrash:
-        crashed = True
+    for _ in range(36):
+        try:
+            harness.tick()
+        except FakeGatewayCrash:
+            crashed = True
+            break
+        harness.clock.set_to(harness.clock.now() + timedelta(minutes=5))
     recorder.check(crashed, "tick surfaces the simulated crash")
     recorder.check(
         len(harness.deliveries_to(target.email.value)) == deliveries_before + 1,

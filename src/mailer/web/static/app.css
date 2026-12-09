@@ -221,6 +221,15 @@ input:focus-visible,
   overflow-x: auto;
 }
 
+.table-scroll table:has(th:nth-child(3)) {
+  min-width: 520px;
+}
+
+.table-scroll td:first-child,
+.table-scroll th:first-child {
+  white-space: nowrap;
+}
+
 textarea {
   display: block;
   width: 100%;

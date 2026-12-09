@@ -146,7 +146,7 @@ def exercise_template_and_upload(client: HttpClient) -> CampaignId:
     report = upload(client, "claims.csv", CSV_TEXT)
     assert "5 people will be emailed." in report
     assert "3 skipped:" in report
-    assert "1 duplicates" in report
+    assert "1 duplicate" in report
     assert "4 cold, 1 opted in." in report
     campaign_id = campaign_id_from(report)
 

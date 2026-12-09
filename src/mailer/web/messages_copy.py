@@ -148,12 +148,18 @@ def license_changed_text(at_text: str) -> str:
 
 
 SKIP_REASON_LABELS = {
-    SkipReason.INVALID_EMAIL: "invalid addresses",
-    SkipReason.DUPLICATE: "duplicates",
-    SkipReason.SUPPRESSED: "previously unsubscribed or suppressed",
-    SkipReason.INVALID_LIST_TYPE: "unknown list types",
-    SkipReason.FIELD_TOO_LONG: "fields that were too long",
-    SkipReason.MALFORMED_ROW: "rows that could not be read",
+    SkipReason.INVALID_EMAIL: ("invalid address", "invalid addresses"),
+    SkipReason.DUPLICATE: ("duplicate", "duplicates"),
+    SkipReason.SUPPRESSED: (
+        "previously unsubscribed or suppressed",
+        "previously unsubscribed or suppressed",
+    ),
+    SkipReason.INVALID_LIST_TYPE: ("unknown list type", "unknown list types"),
+    SkipReason.FIELD_TOO_LONG: ("field that was too long", "fields that were too long"),
+    SkipReason.MALFORMED_ROW: (
+        "row that could not be read",
+        "rows that could not be read",
+    ),
 }
 
 RECIPIENT_STATUS_LABELS = {

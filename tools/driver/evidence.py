@@ -136,7 +136,8 @@ class EvidenceRecorder:
         filename = f"{shot.slug}-{shot.width}-{shot.theme}.png"
         page.screenshot(path=str(directory / filename), full_page=True)
         relative = f"{feature_id}/{filename}"
-        self.features[feature_id].screenshots.append(relative)
+        evidence = self.features.setdefault(feature_id, FeatureEvidence(feature_id))
+        evidence.screenshots.append(relative)
         return relative
 
     def capture_variants(self, page: Page, slug: str) -> None:

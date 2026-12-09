@@ -16,7 +16,7 @@
 <section class="card" aria-labelledby="overall-heading">
 <h2 id="overall-heading">{{ overall_heading }}</h2>
 <p><strong>{{ campaign_name }}</strong> <span class="badge">{{ campaign_status }}</span></p>
-<div class="table-scroll">
+<div class="table-scroll" tabindex="0">
 <table>
 <tbody>
 {% for row in count_rows %}
@@ -82,7 +82,7 @@
 <section class="card" aria-labelledby="failed-heading">
 <h2 id="failed-heading">{{ failed_heading }}</h2>
 {% if failed_rows %}
-<div class="table-scroll">
+<div class="table-scroll" tabindex="0">
 <table>
 <thead><tr><th scope="col">{{ recipient_col }}</th><th scope="col">{{ status_col }}</th></tr></thead>
 <tbody>
@@ -99,7 +99,7 @@
 <section class="card" aria-labelledby="recent-heading">
 <h2 id="recent-heading">{{ recent_heading }}</h2>
 {% if recent_rows %}
-<div class="table-scroll">
+<div class="table-scroll" tabindex="0">
 <table>
 <thead><tr><th scope="col">{{ time_col }}</th><th scope="col">{{ recipient_col }}</th><th scope="col">{{ status_col }}</th></tr></thead>
 <tbody>
