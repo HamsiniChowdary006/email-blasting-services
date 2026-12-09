@@ -145,6 +145,10 @@ CSRF_ERROR = "This form has expired. Reload the page and try again."
 ERROR_TITLE = "Something went wrong"
 ERROR_BODY = "We could not finish that. Try again in a moment."
 NOT_FOUND_BODY = "That page could not be found."
+TOO_LARGE_BODY = (
+    "That file or form was too large to accept. "
+    "Split the file or shorten the text, then try again."
+)
 ERROR_SUMMARY_HEADING = "There is a problem"
 STATUS_LINK = "Status"
 SUPPRESSION_LINK = "Suppression list"

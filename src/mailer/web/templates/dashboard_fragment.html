@@ -10,7 +10,7 @@
 <p class="big-count">{{ today_claimed }} / {{ today_planned }}</p>
 <p>{{ next_send_label }}: {{ next_send }}</p>
 <div class="timeline" role="img" aria-label="{{ timeline_label }}: {{ progress_percent }}%">
-<div class="timeline-fill" style="width: {{ progress_percent }}%"></div>
+<svg class="timeline-bar" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><rect class="timeline-fill" width="{{ progress_percent }}" height="10"></rect></svg>
 </div>
 </section>
 <section class="card" aria-labelledby="overall-heading">

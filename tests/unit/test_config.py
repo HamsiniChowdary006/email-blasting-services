@@ -266,6 +266,30 @@ def test_dotenv_parser_keeps_quoted_values_and_does_not_interpolate(
     assert settings.company_name == "${UNEXPANDED} = literal"
 
 
+def test_dotenv_parser_skips_comment_lines(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    (tmp_path / ".env").write_text(
+        "# Required settings\n"
+        "COMPANY_NAME=File Company\n"
+        "# DAILY_CAP=250\n"
+        "   # a note with leading spaces\n",
+        encoding="utf-8",
+    )
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("MAILER_LOAD_DOTENV", "1")
+    for key, value in valid_mapping().items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.delenv("COMPANY_NAME", raising=False)
+    monkeypatch.delenv("DAILY_CAP", raising=False)
+
+    settings = load_settings()
+
+    assert settings.company_name == "File Company"
+    assert settings.daily_cap == settings_from_mapping(valid_mapping()).daily_cap
+
+
 @given(st.dictionaries(st.text(max_size=40), st.text(max_size=100), max_size=30))
 def test_random_garbage_values_never_raise_unexpected_errors(
     garbage: dict[str, str],

@@ -27,6 +27,11 @@ from mailer.web.auth_routes import (
 from mailer.web.campaign_routes import create_campaign_router
 from mailer.web.dashboard_routes import create_dashboard_router
 from mailer.web.rendering import render_page
+from mailer.web.security import (
+    BodyLimitMiddleware,
+    SecurityHeadersMiddleware,
+    apply_security_headers,
+)
 from mailer.web.unsubscribe_routes import create_unsubscribe_router
 
 HTTP_NOT_FOUND = 404
@@ -78,6 +83,8 @@ def create_app(deps: AppDeps) -> FastAPI:
     app.add_exception_handler(AdminRedirect, admin_redirect_handler)
     app.add_exception_handler(StarletteHTTPException, make_http_exception_handler(deps))
     app.add_exception_handler(Exception, make_last_resort_handler(deps))
+    app.add_middleware(BodyLimitMiddleware, company_name=deps.company_name)
+    app.add_middleware(SecurityHeadersMiddleware, cookie_secure=deps.cookie_secure)
     return app
 
 
@@ -127,12 +134,14 @@ def make_last_resort_handler(
         logger.error(
             "Unhandled error (%s) reference %s", type(exc).__name__, reference_id
         )
-        return render_error(
+        response = render_error(
             deps,
             HTTP_SERVER_ERROR,
             messages.ERROR_BODY,
             messages.reference_text(reference_id),
         )
+        apply_security_headers(response, deps.cookie_secure)
+        return response
 
     return last_resort_handler
 

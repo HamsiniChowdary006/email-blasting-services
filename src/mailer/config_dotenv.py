@@ -14,7 +14,7 @@ def read_dotenv(path: Path) -> tuple[dict[str, str], list[str]]:
     issues: list[str] = []
     for line_number, raw_line in enumerate(lines, start=1):
         line = raw_line.strip()
-        if not line:
+        if not line or line.startswith("#"):
             continue
         if not valid_dotenv_assignment(line):
             issues.append(
