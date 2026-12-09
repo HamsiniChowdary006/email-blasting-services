@@ -76,6 +76,7 @@ ban-relative-imports = "all"
 "src/mailer/infra/system/clock.py" = ["TID251"]
 "src/mailer/infra/system/rng.py" = ["TID251"]
 "tools/checks/env_files.py" = ["TID251"]
+"tools/driver/rng.py" = ["TID251"]
 
 [tool.mypy]
 python_version = "3.12"
@@ -87,9 +88,10 @@ files = ["src", "tests", "tools"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra --strict-markers -m 'not manual'"
+addopts = "-ra --strict-markers -m 'not manual and not e2e'"
 pythonpath = ["src"]
 markers = [
     "manual: SES simulator contract tests run manually with real credentials",
+    "e2e: Playwright verification driver tests run through make test-e2e",
 ]
 
