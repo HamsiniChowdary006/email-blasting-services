@@ -1,4 +1,4 @@
-import hashlib
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import partial
@@ -8,9 +8,8 @@ from typing import cast
 import uvicorn
 from fastapi import FastAPI
 
-from mailer.application.admin import AdminConfig, AdminDeps
+from mailer.application.admin import AdminDeps
 from mailer.application.auth import (
-    AuthConfig,
     AuthDeps,
     seed_client_user,
     seed_developer_user,
@@ -44,8 +43,6 @@ from mailer.domain.ports import (
     Rng,
     SecretSource,
 )
-from mailer.domain.rendering import SenderIdentity
-from mailer.domain.schedule_types import SchedulerConfig
 from mailer.infra.db.app_state_repository import SqliteAppStateRepository
 from mailer.infra.db.audit_repository import SqliteAuditRepository
 from mailer.infra.db.campaign_repository import SqliteCampaignRepository
@@ -71,6 +68,12 @@ from mailer.infra.system.rate_limiter import SingleProcessRateLimiter
 from mailer.infra.system.rng import SystemRng
 from mailer.infra.system.secrets import SystemSecretSource
 from mailer.infra.system.worker import Worker
+from mailer.runtime_config import (
+    admin_config,
+    auth_config,
+    scheduler_config,
+    sender_identity,
+)
 from mailer.web.app import AppDeps, create_app
 
 MIGRATIONS_DIRECTORY = Path(__file__).parent / "infra" / "db" / "migrations"
@@ -97,22 +100,6 @@ def seed_database(settings: Settings, database: Database, clock: Clock) -> None:
     templates = SqliteTemplateRepository(database)
     if templates.get() is None:
         templates.save(DEFAULT_TEMPLATE_SUBJECT, DEFAULT_TEMPLATE_BODY, now)
-
-
-def scheduler_config(settings: Settings) -> SchedulerConfig:
-    return SchedulerConfig(
-        timezone=settings.send_timezone,
-        window_start=settings.window_start,
-        window_end=settings.window_end,
-        sending_days=settings.sending_days,
-        daily_cap=settings.daily_cap,
-        min_batch=settings.min_batch,
-        max_batch=settings.max_batch,
-        min_gap_seconds=settings.min_gap_seconds,
-        max_per_hour=settings.max_per_hour,
-        ramp_caps=settings.ramp_caps,
-        ramp_enabled=settings.ramp_enabled,
-    )
 
 
 def unsubscribe_deps(
@@ -165,15 +152,6 @@ def sending_deps(
     )
 
 
-def sender_identity(settings: Settings) -> SenderIdentity:
-    return SenderIdentity(
-        settings.sender_address,
-        settings.reply_to_address,
-        settings.company_name,
-        settings.postal_address,
-    )
-
-
 def campaigns_deps(
     settings: Settings,
     database: Database,
@@ -215,44 +193,11 @@ def build_worker(
     return Worker(partial(_tick_once, deps), partial(_recover_once, deps), chosen_clock)
 
 
-def auth_config(settings: Settings) -> AuthConfig:
-    app_secret = hashlib.sha256(
-        b"claims-mailer-app-secret:" + settings.unsubscribe_secret.encode()
-    ).digest()
-    return AuthConfig(
-        client_email=settings.client_email,
-        sender_address=settings.sender_address,
-        reply_to_address=settings.reply_to_address,
-        company_name=settings.company_name,
-        app_secret=app_secret,
-        otp_digits=settings.otp_digits,
-        otp_expiry_minutes=settings.otp_expiry_minutes,
-        otp_max_attempts=settings.otp_max_attempts,
-        otp_lockout_minutes=settings.otp_lockout_minutes,
-        session_idle_minutes=settings.session_idle_minutes,
-        session_absolute_hours=settings.session_absolute_hours,
-    )
-
-
 @dataclass(frozen=True)
 class AuthRuntime:
     sending: SendingDeps
     clock: Clock
     secrets: SecretSource
-
-
-def admin_config(settings: Settings) -> AdminConfig:
-    app_secret = hashlib.sha256(
-        b"claims-mailer-app-secret:" + settings.unsubscribe_secret.encode()
-    ).digest()
-    return AdminConfig(
-        client_email=settings.client_email,
-        app_secret=app_secret,
-        session_idle_minutes=settings.session_idle_minutes,
-        session_absolute_hours=settings.session_absolute_hours,
-        max_failures=settings.otp_max_attempts,
-        lockout_minutes=settings.otp_lockout_minutes,
-    )
 
 
 def admin_deps(
@@ -279,15 +224,24 @@ def status_deps(
     gateway: MailGateway,
     clock: Clock,
     worker: Worker | None,
+    heartbeat_age: Callable[[], float | None] | None = None,
 ) -> StatusDeps:
     return StatusDeps(
         identity=cast(IdentityChecker, gateway),
         sender_address=settings.sender_address,
         configuration_ok=True,
-        worker_heartbeat_age=partial(_worker_heartbeat_age, worker, clock),
+        worker_heartbeat_age=(
+            heartbeat_age
+            if heartbeat_age is not None
+            else partial(_worker_heartbeat_age, worker, clock)
+        ),
         last_backup_at=partial(last_backup_at, settings),
         clock=clock,
     )
+
+
+def _zero_heartbeat_age() -> float | None:
+    return 0.0
 
 
 def _worker_heartbeat_age(worker: Worker | None, clock: Clock) -> float | None:
@@ -344,32 +298,69 @@ def _recover_once(deps: SendingDeps) -> None:
     startup_recovery(deps)
 
 
-def web_app(
-    settings: Settings, database: Database, adapters: RuntimeAdapters | None = None
-) -> FastAPI:
+@dataclass(frozen=True)
+class AppRuntime:
+    app: FastAPI
+    sending_deps: SendingDeps
+    worker: Worker
+    database: Database
+
+
+def build_app_runtime(
+    settings: Settings,
+    database: Database,
+    adapters: RuntimeAdapters | None = None,
+    worker_enabled: bool = True,
+) -> AppRuntime:
     chosen = adapters if adapters is not None else RuntimeAdapters()
     clock = chosen.clock if chosen.clock is not None else SystemClock()
     gateway = chosen.gateway if chosen.gateway is not None else build_gateway(settings)
     secrets = chosen.secrets if chosen.secrets is not None else SystemSecretSource()
     sending = sending_deps(settings, database, gateway, clock, chosen.rng)
-    worker = build_worker(settings, database, gateway, clock, chosen.rng)
+    worker = Worker(
+        partial(_tick_once, sending), partial(_recover_once, sending), clock
+    )
     app_deps = AppDeps(
         unsubscribe=unsubscribe_deps(settings, database, clock),
         auth=auth_deps(settings, database, AuthRuntime(sending, clock, secrets)),
         campaigns=campaigns_deps(settings, database, sending, clock, chosen.rng),
         admin=admin_deps(settings, database, clock, secrets),
-        status=status_deps(settings, gateway, clock, worker),
+        status=status_deps(
+            settings,
+            gateway,
+            clock,
+            worker,
+            None if worker_enabled else _zero_heartbeat_age,
+        ),
         company_name=settings.company_name,
         cookie_secure=settings.cookie_secure,
         database_ping=database.ping,
-        worker_heartbeat=partial(_worker_heartbeat, worker),
-        worker=worker,
+        worker_heartbeat=heartbeat_for(worker, clock, worker_enabled),
+        worker=worker if worker_enabled else None,
     )
-    return create_app(app_deps)
+    return AppRuntime(create_app(app_deps), sending, worker, database)
+
+
+def heartbeat_for(
+    worker: Worker, clock: Clock, worker_enabled: bool
+) -> partial[datetime | None]:
+    if worker_enabled:
+        return partial(_worker_heartbeat, worker)
+    return partial(_current_heartbeat, clock)
+
+
+def web_app(
+    settings: Settings, database: Database, adapters: RuntimeAdapters | None = None
+) -> FastAPI:
+    return build_app_runtime(settings, database, adapters).app
 
 
 def _worker_heartbeat(worker: Worker) -> datetime | None:
     return worker.heartbeat
+
+
+def _current_heartbeat(clock: Clock) -> datetime | None:
+    return clock.now()
 
 
 HOST = "127.0.0.1"

@@ -13,7 +13,7 @@ check:
 	$(PYTHON) -m pytest
 
 test-e2e:
-	@echo "End-to-end driver is not implemented yet."
+	$(PYTHON) -m tools.driver
 
 mutate:
 	@echo "Mutation testing is not configured for mutmut 3 yet."
