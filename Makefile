@@ -2,7 +2,7 @@ PYTHON ?= python
 PYTHONPATH := src
 export PYTHONPATH
 
-.PHONY: check test-e2e mutate run
+.PHONY: check test-e2e test-manual mutate run
 
 check:
 	$(PYTHON) -m ruff format --check src tests tools
@@ -14,6 +14,9 @@ check:
 
 test-e2e:
 	$(PYTHON) -m tools.driver
+
+test-manual:
+	MAILER_LOAD_DOTENV=1 $(PYTHON) -m pytest -m manual tests/integration/test_ses_simulator_contract.py
 
 mutate:
 	@echo "Mutation testing is not configured for mutmut 3 yet."

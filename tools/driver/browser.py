@@ -84,7 +84,9 @@ def launch_browser(playwright: Playwright, explicit: str | None) -> Browser:
 def new_session(
     harness: DriverHarness, recorder: EvidenceRecorder, browser: Browser
 ) -> DriverSession:
-    context = browser.new_context(viewport=DESKTOP_VIEWPORT, color_scheme="light")
+    context = browser.new_context(
+        viewport=DESKTOP_VIEWPORT, color_scheme="light", bypass_csp=True
+    )
     return DriverSession(
         harness=harness,
         recorder=recorder,
@@ -97,7 +99,7 @@ def new_session(
 def admin_page(session: DriverSession) -> Page:
     if session.admin_page is None:
         context = session.browser.new_context(
-            viewport=DESKTOP_VIEWPORT, color_scheme="light"
+            viewport=DESKTOP_VIEWPORT, color_scheme="light", bypass_csp=True
         )
         session.admin_context = context
         session.admin_page = context.new_page()
@@ -106,7 +108,7 @@ def admin_page(session: DriverSession) -> Page:
 
 def recipient_page(session: DriverSession) -> Page:
     context = session.browser.new_context(
-        viewport={"width": 360, "height": 740}, color_scheme="light"
+        viewport={"width": 360, "height": 740}, color_scheme="light", bypass_csp=True
     )
     return context.new_page()
 

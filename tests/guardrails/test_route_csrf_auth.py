@@ -1,3 +1,4 @@
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -19,11 +20,18 @@ def dependency_names(route: APIRoute) -> set[str]:
     return names
 
 
+def api_routes(routes: Iterable[object]) -> Iterator[APIRoute]:
+    for route in routes:
+        if isinstance(route, APIRoute):
+            yield route
+        included = getattr(route, "original_router", None)
+        if included is not None:
+            yield from api_routes(getattr(included, "routes", ()))
+
+
 def route_violations(app: FastAPI) -> list[str]:
     violations: list[str] = []
-    for route in app.routes:
-        if not isinstance(route, APIRoute):
-            continue
+    for route in api_routes(app.routes):
         violations.extend(route_violation(route))
     return violations
 
@@ -44,10 +52,9 @@ def route_violation(route: APIRoute) -> list[str]:
 
 
 def api_route(app: FastAPI, path: str, method: str) -> APIRoute:
-    for route in app.routes:
-        if isinstance(route, APIRoute) and route.path == path:
-            if method in (route.methods or set()):
-                return route
+    for route in api_routes(app.routes):
+        if route.path == path and method in (route.methods or set()):
+            return route
     raise AssertionError(f"No {method} route for {path}")
 
 

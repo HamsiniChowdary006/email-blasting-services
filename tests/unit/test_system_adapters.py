@@ -1,5 +1,6 @@
 import logging
 import time
+from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from threading import Event
@@ -23,6 +24,18 @@ from mailer.infra.system.worker import Worker
 NOW = datetime(2026, 3, 2, 8, tzinfo=UTC)
 TOKEN_LENGTH = 16
 CODE_DIGITS = 6
+
+
+def route_paths(routes: Iterable[object]) -> set[str]:
+    paths: set[str] = set()
+    for route in routes:
+        path = getattr(route, "path", "")
+        if isinstance(path, str) and path:
+            paths.add(path)
+        included = getattr(route, "original_router", None)
+        if included is not None:
+            paths.update(route_paths(getattr(included, "routes", ())))
+    return paths
 
 
 def test_system_rng_is_deterministic_for_a_seed() -> None:
@@ -165,7 +178,7 @@ def test_bootstrap_builds_sending_deps_and_worker(tmp_path: Path) -> None:
         worker.run_once()
         app = web_app(settings, database, RuntimeAdapters(gateway=FakeMailGateway()))
         license_status = deps.runtime.license_provider.status()
-        paths = {getattr(route, "path", "") for route in app.routes}
+        paths = route_paths(app.routes)
     finally:
         database.close()
 
