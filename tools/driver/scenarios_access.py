@@ -62,7 +62,7 @@ def f01_login(session: DriverSession) -> None:
     code = session.harness.latest_otp_code()
     submit_code(session, wrong_code_for(code))
     recorder.expect_visible(
-        page.get_by_text("That code didn't work. 4 tries left."),
+        page.get_by_role("alert").get_by_text("That code didn't work. 4 tries left."),
         "wrong code shows tries left",
     )
     recorder.screenshot(page, light("login-wrong-code"))

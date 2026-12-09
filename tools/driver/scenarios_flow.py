@@ -128,11 +128,9 @@ def f03_upload(session: DriverSession) -> None:
     )
     recorder.expect_visible(page.get_by_text("3 skipped:"), "report skips 3 rows")
     recorder.expect_visible(
-        page.get_by_text("1 invalid addresses"), "report counts invalid addresses"
+        page.get_by_text("1 invalid address"), "report counts invalid addresses"
     )
-    recorder.expect_visible(
-        page.get_by_text("1 duplicates"), "report counts duplicates"
-    )
+    recorder.expect_visible(page.get_by_text("1 duplicate"), "report counts duplicates")
     recorder.expect_visible(
         page.get_by_text("1 previously unsubscribed or suppressed"),
         "report counts suppressed addresses",

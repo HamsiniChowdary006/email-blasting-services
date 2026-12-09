@@ -158,7 +158,7 @@ NOTICES = {
     "scheduled": (
         "Your emails are scheduled. They will be sent spread over the sending window."
     ),
-    "paused": "Sending is paused. Nothing will be sent until you resume.",
+    "paused": "Sending paused.",
     "resumed": (
         "Sending has resumed. The remaining emails will be spread over "
         "the rest of the available time."
@@ -323,10 +323,10 @@ def skipped_summary(skipped: tuple[SkippedRow, ...]) -> str:
     if not skipped:
         return "No rows were skipped."
     parts = []
-    for reason, label in SKIP_REASON_LABELS.items():
+    for reason, labels in SKIP_REASON_LABELS.items():
         count = sum(1 for row in skipped if row.reason is reason)
         if count:
-            parts.append(f"{count} {label}")
+            parts.append(f"{count} {labels[0] if count == 1 else labels[1]}")
     return f"{len(skipped)} skipped: {', '.join(parts)}."
 
 

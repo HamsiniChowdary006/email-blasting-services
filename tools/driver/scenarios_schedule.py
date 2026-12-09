@@ -204,7 +204,9 @@ def f05_monitor(session: DriverSession) -> None:
         page.get_by_text(f"{sent} / 50"), "dashboard shows today's progress"
     )
     timeline_label = page.locator(".timeline").get_attribute("aria-label") or ""
-    recorder.check("0%" not in timeline_label, "timeline progress moves past zero")
+    percent_match = re.search(r"(\d+)%", timeline_label)
+    percent = int(percent_match.group(1)) if percent_match is not None else 0
+    recorder.check(percent > 0, "timeline progress moves past zero")
     recorder.expect_visible(
         page.get_by_role("heading", name="Recent activity"),
         "recent activity is listed",
