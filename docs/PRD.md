@@ -1,10 +1,12 @@
 # Product Requirements Document: Claims Mailer
 
-Status: draft v2 (scope cut for first delivery). Companion docs: `ARCHITECTURE.md` (how), `UI_UX.md` (look and behavior), `AGENTS.md` (rules for coding agents).
+Status: v3, desktop pivot (accepted 2026-12-16, ADR-13). Companion docs: `ARCHITECTURE.md` (how), `UI_UX.md` (look and behavior), `AGENTS.md` (rules for coding agents). Sections describing the single-client hosted delivery are marked superseded and kept for history; the compliance invariants and F-01 to F-15 behavior remain in force.
 
 ## 1. Summary
 
-A private application that lets one person send up to 500 individual, personalized emails per day from his company's domain, spread across the working day so the mail looks like normal human sending. It is delivered once and must run without developer intervention afterwards.
+A standard product anyone can use: a Windows desktop application, downloadable only from our domain, that lets a verified business send up to 500 individual, personalized emails per day from its own domain through its own AWS SES account, spread across the working day so the mail looks like normal human sending. Accounts are verified automatically (with manual document review for grey-zone cases) so scammers cannot use it, and users are restricted from impersonating any government or private organization. Users never see the codebase; the repository is private before any download goes live. Deliverable before 24 December 2026.
+
+Superseded (v2): a private application for one client, delivered once as a hosted service. That model, its one-time-sale delivery constraint and its client-specific context below are history, not current requirements, except where a section is explicitly carried forward.
 
 ## 1a. Scope for first delivery
 
@@ -69,6 +71,17 @@ IDs are used by tests and the feature map. Defaults and numbers live in `ARCHITE
 ### Resilience
 - **F-14 Backups [v1.1].** The database is backed up automatically each day with a fixed retention; a restore procedure is documented in `RUNBOOK.md`. In v1 the automatic pre-migration backup and a documented manual copy of the database file are the only protection.
 
+### Desktop product, accounts and verification (pivot, ADR-13)
+- **F-16 Desktop app and download.** Windows `.exe` installer downloadable only from our domain, with published SHA-256 checksums. The app runs locally (UI on 127.0.0.1 in an embedded window, data in the user's app-data folder) and works through a first-run wizard: create account, verification, SES setup, first template, simulator test send. Unsigned for v1 with SmartScreen guidance; code signing is the first post-launch upgrade.
+- **F-17 Account signup and automated verification.** Signup collects name, business name, business email, sending domain and intended use. Automated risk scoring uses email OTP, domain-ownership proof via DNS TXT, business-email/domain match, disposable-email rejection, domain age and live website, and impersonation screening; phone OTP is optional. Low risk auto-approves, high risk auto-rejects. Nobody is pre-approved, including the original client.
+- **F-18 Grey-zone document review.** Grey-zone accounts are never approved by automated checks alone. Government ID, business registration, authorisation proof and a sample email are checked manually before any licence is issued. Every decision is audit-logged.
+- **F-19 Licence gate and suspension.** Only approved accounts receive short-lived signed licence tokens, refreshed online with a maximum 48-hour offline grace. Suspending an account stops its sending within 24 to 48 hours. This supersedes F-10's local suspend switch as the enforcement mechanism (the admin surface moves to the account service).
+- **F-20 Bring-your-own SES setup wizard.** Guided checklist: AWS account, region, sending-subdomain verification (DKIM/SPF/DMARC), test inboxes including the sign-in email, production-access request with paste-ready use-case text, least-privilege IAM credentials stored encrypted on the user's machine (DPAPI). The wizard verifies identity, DKIM, sandbox/production status and quota via the SES API where possible, and runs a simulator test send before the first real campaign.
+- **F-21 Anti-impersonation guardrails.** Sender address must belong to the account's verified SES domain. From display name and template content are screened against a government, bank and major-brand blocklist unless the verified domain matches that organisation; matches block the campaign and flag the account.
+- **F-22 Per-user configuration.** Sender identity, postal address, company name, daily cap and SES credentials are per-account settings entered in the wizard, replacing single-client environment assumptions. The compliance footer remains system-owned and uneditable.
+
+Out of scope by 24 December 2026: payments and subscriptions, silent auto-update (v1 prompts a manual re-download), non-Windows platforms, paid identity-verification providers, and automated document KYC. F-12 to F-14 remain post-launch unless a slice explicitly pulls one forward.
+
 ## 6. Non-functional requirements
 
 - **Correctness over features.** No email is sent twice. No suppressed address is emailed. No more than the daily cap is sent. These three are enforced in code and proven by property tests.
@@ -107,6 +120,17 @@ IDs are used by tests and the feature map. Defaults and numbers live in `ARCHITE
 - Acceptance applies to v1 features only; v1.1 features have their own criteria when they are scheduled.
 - `make check` passes with zero warnings, and all guardrail canary tests pass.
 - A fresh developer can deploy from `RUNBOOK.md` alone.
+
+### Pivot acceptance criteria (slices D2 to D9)
+- D2: a fresh install configures sender identity, postal address, cap and SES credentials per user with no single-client values anywhere; `make check` green.
+- D3: the `.exe` builds on a GitHub Actions `windows-latest` runner, starts on a clean Windows machine, and bundles templates, static assets and migrations correctly.
+- D4: signup with email OTP and domain proof auto-approves a low-risk account, auto-rejects a high-risk one, and routes a grey-zone account to document review; no licence token exists before approval.
+- D5: the desktop app refuses to send without a valid licence, works offline up to 48 hours, and a suspended account stops sending within 24 to 48 hours.
+- D6: the SES wizard walks a new user to a verified identity and a successful simulator send, with plain-language fixes for each failed check.
+- D7: a campaign impersonating a government body, bank or major brand from a non-matching domain is blocked and the account flagged; a matching-domain sender is not blocked.
+- D8: the download page serves the installer and checksums from our domain only, and the repository is private before the page goes live.
+- D9: end to end on a clean Windows machine: download, install, signup, verification, SES sandbox setup, simulator campaign, with driver evidence updated for the new flows.
+- The original client passes through the same verification as any other account; there is no pre-approval path in code or operations.
 
 ## 10. Risks
 

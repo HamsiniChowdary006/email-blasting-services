@@ -4,7 +4,7 @@ Rules for any AI coding agent working in this repository. You have no memory of 
 
 ## What this is
 
-Claims Mailer: a private app that sends up to 500 individual emails a day for one client, paced across the day, with compliance built in. It is delivered once and never maintained, so correctness and verification matter more than speed or features.
+Claims Mailer: a standard desktop product (Windows .exe, downloadable only from our domain) that lets verified businesses send up to 500 individual emails a day through their own AWS SES, paced across the day, with compliance built in (ADR-13). Correctness and verification matter more than speed or features. The earlier single-client hosted model is superseded; see PRD v3.
 
 Read before coding: `docs/PRD.md`, `docs/ARCHITECTURE.md`, `docs/UI_UX.md`. They are authoritative. If code and docs disagree, stop and report it; do not pick silently.
 
@@ -42,6 +42,28 @@ Read before coding: `docs/PRD.md`, `docs/ARCHITECTURE.md`, `docs/UI_UX.md`. They
 - After downtime, remaining sends are re-planned, never sent in a burst.
 
 Changing code near an invariant requires a test that would fail if the invariant broke.
+
+## Coding principles (Lauren Tan, @poteto — adopted 2026-12-16)
+
+- **Inverse trust pyramid.** Put the strongest constraints in the codebase and API
+  design itself, so wrong actions cannot be written. Next layer: deterministic
+  checks, lint, types and tests. Next: runtime and formal verification. Prose rules
+  are the last and weakest layer; this file is prose, so anything that matters must
+  also exist in a stronger layer.
+- **Every correction becomes a deterministic check, or is eliminated by
+  architecture.** When a defect or review finding appears, first restructure so it
+  cannot recur; else add a check in `tools/checks/` plus a guardrail canary; then
+  remove other occurrences; then a regression test. Never fix with a comment or a
+  promise to be careful (comments are banned above for the same reason).
+- **Verification over generation.** Every slice ships with runnable proof, not just
+  code: tests, driver scenarios, screenshots or a smoke build, named in the PR.
+  Passing unit tests alone is not evidence a user-visible flow works.
+- **Codebase as garden.** Agents and humans copy what they see. No copied
+  anti-patterns, no shortcut justified in prose, one pattern per problem, delete
+  code you replace. Leave each area cleaner than you found it.
+- **Small reviewable PRs.** One slice per PR, opened continuously in dependency
+  order, each with its verification artifact attached. The owner reviews and
+  merges; agents never merge their own PRs.
 
 ## How to work
 
