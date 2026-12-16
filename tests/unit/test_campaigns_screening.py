@@ -1,0 +1,95 @@
+from tests.fakes.campaigns import CampaignEnvOptions, make_campaign_env
+
+from mailer.application.campaigns import (
+    save_template,
+    schedule_campaign,
+    upload_list,
+)
+from mailer.application.campaigns_types import CampaignFailureKind
+from mailer.domain.errors import Err, Ok
+from mailer.domain.records import CampaignStatus
+from mailer.domain.screening import ScreeningIdentity
+from mailer.domain.values import EmailAddress
+
+
+def impersonating_identity() -> ScreeningIdentity:
+    return ScreeningIdentity(
+        "SBI Official",
+        EmailAddress("sender@send.example.com"),
+        "example.com",
+    )
+
+
+def test_save_template_blocks_impersonation_and_flags_account() -> None:
+    env = make_campaign_env()
+
+    result = save_template(env.deps, "Your SBI account is blocked", "Verify now")
+
+    assert isinstance(result, Err)
+    assert result.error.screening
+    assert result.error.screening[0].organization == "State Bank of India"
+    assert env.template.get() is None
+    blocked = [
+        entry for entry in env.audit.entries if entry.action == "impersonation_blocked"
+    ]
+    assert len(blocked) == 1
+    assert blocked[0].detail["stage"] == "template_save"
+    assert blocked[0].detail["organization"] == "State Bank of India"
+
+
+def test_save_template_allows_generic_brand_mention() -> None:
+    env = make_campaign_env()
+
+    result = save_template(
+        env.deps,
+        "Amazon rainforest tour photos",
+        "We trekked the Amazon basin last week.",
+    )
+
+    assert isinstance(result, Ok)
+    assert env.template.get() is not None
+
+
+def test_save_template_blocks_impersonating_display_name() -> None:
+    env = make_campaign_env(
+        CampaignEnvOptions(screening_identity=impersonating_identity())
+    )
+
+    result = save_template(env.deps, "Following up", "A short note.")
+
+    assert isinstance(result, Err)
+    assert result.error.screening[0].field.value == "display_name"
+
+
+def test_schedule_blocks_impersonation_snapshot_and_does_not_queue() -> None:
+    env = make_campaign_env()
+    env.template.save(
+        "Income Tax refund notice", "Verify your bank details.", env.clock.now()
+    )
+    uploaded = upload_list(env.deps, "list.csv", b"ignored")
+    assert isinstance(uploaded, Ok)
+
+    result = schedule_campaign(env.deps, uploaded.value.campaign.id)
+
+    assert isinstance(result, Err)
+    assert result.error.kind is CampaignFailureKind.IMPERSONATION_BLOCKED
+    assert result.error.screening[0].organization == "Income Tax Department"
+    campaign = env.campaigns.get(uploaded.value.campaign.id)
+    assert campaign is not None
+    assert campaign.status is CampaignStatus.DRAFT
+    blocked = [
+        entry for entry in env.audit.entries if entry.action == "impersonation_blocked"
+    ]
+    assert len(blocked) == 1
+    assert blocked[0].detail["stage"] == "campaign_queue"
+
+
+def test_schedule_allows_legitimate_campaign() -> None:
+    env = make_campaign_env()
+    uploaded = upload_list(env.deps, "list.csv", b"ignored")
+    assert isinstance(uploaded, Ok)
+
+    result = schedule_campaign(env.deps, uploaded.value.campaign.id)
+
+    assert isinstance(result, Ok)
+    assert result.value.status is CampaignStatus.SCHEDULED
