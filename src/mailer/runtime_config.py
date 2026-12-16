@@ -5,6 +5,7 @@ from mailer.application.auth import AuthConfig
 from mailer.config import Settings
 from mailer.domain.rendering import SenderIdentity
 from mailer.domain.schedule_types import SchedulerConfig
+from mailer.domain.screening import ScreeningIdentity
 
 
 def scheduler_config(settings: Settings) -> SchedulerConfig:
@@ -62,4 +63,12 @@ def admin_config(settings: Settings) -> AdminConfig:
         session_absolute_hours=settings.session_absolute_hours,
         max_failures=settings.otp_max_attempts,
         lockout_minutes=settings.otp_lockout_minutes,
+    )
+
+
+def screening_identity(settings: Settings) -> ScreeningIdentity:
+    return ScreeningIdentity(
+        settings.company_name,
+        settings.sender_address,
+        settings.sender_address.value.partition("@")[2],
     )

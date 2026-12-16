@@ -78,15 +78,30 @@ def make_schedule_confirm(
 
 def make_schedule_submit(
     deps: "AppDeps", require_client: Callable[[Request], SessionUser]
-) -> Callable[..., RedirectResponse]:
+) -> Callable[..., Response]:
     def schedule_submit(
         request: Request,
         user: Annotated[SessionUser, Depends(require_client)],
         campaign_id: int = Form(...),
-    ) -> RedirectResponse:
+    ) -> Response:
         result = schedule_campaign(deps.campaigns, CampaignId(campaign_id))
         if isinstance(result, Ok):
             return redirect("/?notice=scheduled")
+        if result.error.kind is CampaignFailureKind.IMPERSONATION_BLOCKED:
+            context = confirm_context(
+                deps,
+                request,
+                user,
+                {
+                    "error_title": messages.IMPERSONATION_HEADING,
+                    "error_message": messages.campaign_screening_error(
+                        result.error.screening
+                    ),
+                    "reference_text": "",
+                    "home_link": messages.HOME_LINK,
+                },
+            )
+            return render_page("error.html", HTTP_OK, context)
         if result.error.kind is CampaignFailureKind.UNPLACED:
             return redirect("/step2?notice=schedule_unplaced")
         return redirect(step2_failure_path(result.error.kind))

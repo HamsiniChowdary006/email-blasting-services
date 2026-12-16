@@ -22,6 +22,7 @@ from mailer.domain.ports import (
 from mailer.domain.records import Campaign, Recipient
 from mailer.domain.rendering import RenderedMessage, RenderErrorKind, SenderIdentity
 from mailer.domain.schedule_types import SchedulerConfig
+from mailer.domain.screening import ScreeningIdentity, ScreeningViolation
 from mailer.domain.states import RecipientStatus
 
 CAMPAIGN_SCAN_LIMIT = 1000
@@ -43,6 +44,7 @@ class CampaignDeps:
     rng: Rng
     scheduler_config: SchedulerConfig
     sender: SenderIdentity
+    screening_identity: ScreeningIdentity
     unsubscribe_secret: bytes = field(repr=False)
     public_base_url: str
     sending_deps: SendingDeps
@@ -53,9 +55,10 @@ class CampaignDeps:
 
 @dataclass(frozen=True)
 class TemplateFailure:
-    kind: RenderErrorKind
+    kind: RenderErrorKind | None = None
     placeholder: str = ""
     suggestion: str | None = None
+    screening: tuple[ScreeningViolation, ...] = ()
 
 
 class CampaignFailureKind(Enum):
@@ -67,6 +70,7 @@ class CampaignFailureKind(Enum):
     NOT_NEEDS_REVIEW = "not_needs_review"
     CAMPAIGN_CANCELLED = "campaign_cancelled"
     RENDER_FAILED = "render_failed"
+    IMPERSONATION_BLOCKED = "impersonation_blocked"
 
 
 @dataclass(frozen=True)
@@ -74,6 +78,7 @@ class CampaignFailure:
     kind: CampaignFailureKind
     count: int = 0
     detail: str = ""
+    screening: tuple[ScreeningViolation, ...] = ()
 
 
 @dataclass(frozen=True)

@@ -3,6 +3,7 @@ from mailer.domain.import_types import ImportFailure, ImportFileErrorKind, SkipR
 from mailer.domain.records import CampaignStatus, SuppressionReason
 from mailer.domain.rendering import RenderErrorKind
 from mailer.domain.states import RecipientStatus
+from mailer.web.messages_screening import template_screening_error
 
 STATUS_HEADING = "Status"
 STATUS_OK = "OK"
@@ -226,21 +227,25 @@ def provider_reason(code: str | None) -> str:
     return PROVIDER_REASONS.get(code, "Couldn't be delivered.")
 
 
+TEMPLATE_ERROR_TEXTS = {
+    RenderErrorKind.MALFORMED_PLACEHOLDER: (
+        "A placeholder is written incorrectly. Use {{first_name}}, "
+        "{{last_name}} or {{company}}."
+    ),
+    RenderErrorKind.EMPTY_SUBJECT: "Add a subject.",
+    RenderErrorKind.EMPTY_BODY: "Add a message.",
+    RenderErrorKind.SUBJECT_HEADER_INJECTION: ("The subject must be a single line."),
+}
+
+
 def template_error(failure: TemplateFailure) -> str:
+    if failure.screening:
+        return template_screening_error(failure.screening)
     if failure.kind is RenderErrorKind.UNKNOWN_PLACEHOLDER:
         return unknown_placeholder_text(failure)
-    if failure.kind is RenderErrorKind.MALFORMED_PLACEHOLDER:
-        return (
-            "A placeholder is written incorrectly. Use {{first_name}}, "
-            "{{last_name}} or {{company}}."
-        )
-    if failure.kind is RenderErrorKind.EMPTY_SUBJECT:
-        return "Add a subject."
-    if failure.kind is RenderErrorKind.EMPTY_BODY:
-        return "Add a message."
-    if failure.kind is RenderErrorKind.SUBJECT_HEADER_INJECTION:
-        return "The subject must be a single line."
-    return "The message could not be saved."
+    if failure.kind is None:
+        return "The message could not be saved."
+    return TEMPLATE_ERROR_TEXTS.get(failure.kind, "The message could not be saved.")
 
 
 def unknown_placeholder_text(failure: TemplateFailure) -> str:

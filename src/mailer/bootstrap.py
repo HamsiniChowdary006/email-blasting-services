@@ -72,6 +72,7 @@ from mailer.runtime_config import (
     admin_config,
     auth_config,
     scheduler_config,
+    screening_identity,
     sender_identity,
 )
 from mailer.web.app import AppDeps, create_app
@@ -172,6 +173,7 @@ def campaigns_deps(
         rng=rng if rng is not None else SystemRng(),
         scheduler_config=scheduler_config(settings),
         sender=sender_identity(settings),
+        screening_identity=screening_identity(settings),
         unsubscribe_secret=settings.unsubscribe_secret.encode(),
         public_base_url=settings.public_base_url,
         sending_deps=sending,

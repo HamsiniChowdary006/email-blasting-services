@@ -1,6 +1,10 @@
 import difflib
 from datetime import datetime
 
+from mailer.application.campaign_screening import (
+    flag_impersonation,
+    screening_violations,
+)
 from mailer.application.campaigns_dashboard import (
     campaign_counts as campaign_counts,
 )
@@ -107,6 +111,10 @@ def save_template(
     failure = template_failure(subject, body)
     if failure is not None:
         return Err(failure)
+    violations = screening_violations(deps, subject, body)
+    if violations:
+        flag_impersonation(deps, violations, "template_save")
+        return Err(TemplateFailure(screening=violations))
     return Ok(store_template(deps, subject.strip(), body, "template_saved"))
 
 
@@ -298,6 +306,16 @@ def schedule_campaign(
     pending = pending_recipients(deps, campaign_id)
     if not pending:
         return Err(CampaignFailure(CampaignFailureKind.NO_RECIPIENTS))
+    violations = screening_violations(
+        deps, campaign.subject_snapshot, campaign.body_snapshot
+    )
+    if violations:
+        flag_impersonation(deps, violations, "campaign_queue", campaign_id)
+        return Err(
+            CampaignFailure(
+                CampaignFailureKind.IMPERSONATION_BLOCKED, screening=violations
+            )
+        )
     now = deps.clock.now()
     plan = plan_for(deps, tuple(row.id for row in pending), now)
     if plan.unplaced:

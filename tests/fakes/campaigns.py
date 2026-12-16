@@ -14,6 +14,8 @@ from mailer.domain.import_types import ImportLimits, RawRow, RawTable
 from mailer.domain.ports import RecipientFileReaders
 from mailer.domain.records import LicenseStatus
 from mailer.domain.schedule_types import SchedulerConfig
+from mailer.domain.screening import ScreeningIdentity
+from mailer.domain.values import EmailAddress
 from mailer.infra.files.csv_export import CsvExporter
 from mailer.infra.mail.fake_gateway import FakeMailGateway
 from tests.fakes.files import FakeRecipientFileReader
@@ -73,6 +75,7 @@ class CampaignEnvOptions:
     limits: ImportLimits | None = None
     config: SchedulerConfig | None = None
     start: datetime = START
+    screening_identity: ScreeningIdentity | None = None
 
 
 def make_campaign_env(options: CampaignEnvOptions | None = None) -> CampaignEnv:
@@ -122,6 +125,15 @@ def make_campaign_env(options: CampaignEnvOptions | None = None) -> CampaignEnv:
         rng=rng,
         scheduler_config=config,
         sender=sender_identity(),
+        screening_identity=(
+            chosen.screening_identity
+            if chosen.screening_identity is not None
+            else ScreeningIdentity(
+                "Claims Co",
+                EmailAddress("sender@send.example.com"),
+                "example.com",
+            )
+        ),
         unsubscribe_secret=UNSUBSCRIBE_SECRET,
         public_base_url=PUBLIC_BASE_URL,
         sending_deps=sending,
