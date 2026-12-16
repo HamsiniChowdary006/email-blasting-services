@@ -43,3 +43,33 @@ Done when a clean clone follows RUNBOOK.md to a running app on the fake gateway,
 ## v1.1 (after the first real send)
 
 Slice 5: SNS events (F-12), auto-pause (F-13), daily backups (F-14), diagnostics (F-11), admin TOTP. Slice 6: security addendum S1, final adversarial audit, mutation testing.
+
+## Desktop pivot slices D1 to D9 (ADR-13, deliver before 24 Dec 2026)
+
+Supersedes the v1.1 ordering above as the next work; F-12 to F-14 remain post-launch
+unless a slice pulls one forward. Muse opens PRs, Hamsini reviews and merges.
+App-side slices (D2, D6, D7) and the service-side slice (D4) proceed in parallel;
+packaging (D3) starts as soon as D2 lands so installer problems surface early. The
+Windows build workflow is blocked on the Muse GitHub App's missing Workflows
+permission (owner grant or web-editor paste) and is a release blocker for D3/D9.
+
+- D1 (this slice): ADR-13 plus PRD, ARCHITECTURE and BUILD_PROMPTS rewrite for the pivot. Docs only.
+- D2: per-user configuration (sender identity, postal address, company name, daily cap, SES credentials) replacing single-client assumptions. Depends on D1.
+- D3: desktop packaging — PyInstaller on a GitHub Actions `windows-latest` runner, desktop launcher (random port, app-data paths, embedded window), DPAPI credential storage, installer, checksum. Depends on D2.
+- D4: account and verification service (Cloudflare Workers + D1 default): signup, email OTP, domain-ownership proof, automated risk scoring, grey-zone document review (government ID, business registration, authorisation proof, sample email), licence tokens, audit log. Nobody pre-approved, including the original client. Depends on D1.
+- D5: desktop app to account service: wizard login, licence gate with maximum 48-hour offline grace, suspension effective within 24 to 48 hours. Depends on D3 and D4.
+- D6: bring-your-own SES setup wizard with live identity, DKIM, sandbox/production and quota checks plus simulator test send. Depends on D2.
+- D7: anti-impersonation screening of From display name and template content against the government, bank and major-brand blocklist, with verified-domain matching. Depends on D2.
+- D8: download site on our domain (Pages + R2): product page, installer, SHA-256 checksums, SmartScreen guidance, setup docs. Repository private before the page goes live. Depends on D3.
+- D9: end-to-end verification on a clean Windows machine: download, install, signup, verification, SES sandbox setup, simulator campaign; verification driver updated for the new flows. Depends on D5 to D8.
+
+Out of scope by 24 Dec 2026: payments, silent auto-update, non-Windows platforms,
+paid identity-verification providers, automated document KYC. Code signing is the
+first post-launch upgrade; v1 installer is unsigned with checksums.
+
+Verification artifacts (Lauren Tan principles; see AGENTS.md and ADR-13): D1 docs +
+`make check`; D2 config tests; D3 windows runner build + smoke test + checksum;
+D4 approval-routing tests incl. no-token-before-approval; D5 licence expiry and
+suspension tests; D6 fake-SES wizard tests + simulator contract; D7 screening
+tests; D8 checksum verification; D9 clean-install driver evidence. Every correction
+becomes a deterministic check or is eliminated by architecture; prose is last.

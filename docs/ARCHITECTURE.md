@@ -1,6 +1,6 @@
 # Software Architecture: Claims Mailer
 
-Companion to `PRD.md`. This document says how the system is built and which rules the code structure enforces. Product behavior lives in the PRD; screens live in `UI_UX.md`.
+Companion to `PRD.md`. This document says how the system is built and which rules the code structure enforces. Product behavior lives in the PRD; screens live in `UI_UX.md`. Sections 1 to 17 describe the verified sending core and remain in force; section 18 records the desktop pivot (ADR-13) and explicitly marks the single-client hosted assumptions it supersedes.
 
 ## 1. Design philosophy
 
@@ -292,3 +292,137 @@ Ship hardening (P13) lives in `web/security.py`. Every response carries security
 - ADR-4: Comments banned; rationale in ADRs.
 - ADR-5: License behind an interface; mechanism deferred (PRD D4).
 - ADR-6: Warm-up ramp on by default.
+- ADR-7 to ADR-12: recorded in `docs/ADR/` (ADR-12: dependency security bumps and pip-audit in CI).
+- ADR-13: Desktop pivot — standard product, bring-your-own SES, automated verification with grey-zone document review, licence tokens with maximum 48-hour offline grace. Supersedes the single-client hosted model and ADR-5's deferred licensing mechanism.
+
+## 18. Desktop pivot architecture (ADR-13, accepted 2026-12-16)
+
+### 18.1 Components and data flows
+
+```
+                        our domain (Cloudflare, free tier)
+   ┌──────────────────────────────────────────────────────┐
+   │  Download site (static, Pages + R2)                  │
+   │  - product page, .exe download, checksums, docs      │
+   │  Account & verification service (Workers + D1)       │
+   │  - signup, email OTP, automated risk scoring         │
+   │  - auto-approve / auto-reject / grey-zone review     │
+   │  - login, licence token issue/refresh/revoke         │
+   │  - audit log of account events                       │
+   └───────────────▲──────────────────────┬───────────────┘
+                   │ HTTPS (JSON)         │ download .exe
+                   │                      ▼
+   ┌───────────────┴──────────────────────────────────────┐
+   │  Desktop app (.exe, Windows v1)                      │
+   │  - existing FastAPI app + worker, PyInstaller        │
+   │  - local UI in embedded window (127.0.0.1 only)      │
+   │  - local SQLite in the user's app-data folder        │
+   │  - first-run wizard: account, SES setup, template    │
+   │  - licence check against account service             │
+   └───────────────┬──────────────────────────────────────┘
+                   │ user's own AWS credentials (DPAPI-encrypted locally)
+                   ▼
+             Amazon SES (user's account, user's verified domain)
+```
+
+Flows: (1) download installer and checksum from our domain; (2) signup and
+verification against the account service over HTTPS JSON; (3) licence token issue
+and periodic refresh; (4) SES setup checks from the desktop app directly against
+the user's own AWS account; (5) campaign sending from the desktop app through the
+existing sending pipeline (section 8) to the user's SES. No flow carries recipients,
+templates or SES credentials to our infrastructure.
+
+Superseded by this section: the hosted single-process deployment in section 2 as
+the delivery model (the one-process shape survives inside the desktop app), the
+client-browser/developer-admin topology, environment-only single-client
+configuration in section 11 as the user-facing setup path, and the local database
+licence flag as the enforcement mechanism. The layers, ports, scheduler, state
+machine, sending pipeline, compliance machinery, data model and checks in sections
+4 to 16 are unchanged.
+
+### 18.2 Trust boundaries and where secrets live
+
+- The desktop app is untrusted from the service's point of view: anything shipped
+  in the `.exe` can be inspected or patched, so verification, approval and
+  revocation decisions live only in the account service. No secret is embedded in
+  the app; packaged Python can be unpacked by a determined person, and licence
+  gating raises the bar rather than making extraction impossible.
+- The account service is trusted for identity and licence state only. It stores
+  account records, verification signals and decisions, licence state and an audit
+  log. It never receives recipients, templates, campaign content or SES
+  credentials, so a service compromise cannot leak user mailing data.
+- The user's machine holds campaign data (local SQLite), the licence token, and
+  the user's SES secret key encrypted at rest with Windows DPAPI. The local UI
+  binds to 127.0.0.1 only; existing session, CSRF and security-header rules
+  (section 16) continue to apply to it.
+- SES is the user's own AWS account. Domain ownership there is a security control:
+  the app pre-checks that the sender belongs to the verified domain, and SES
+  enforces it. Abuse liability and sending cost sit with the user's AWS account.
+- Grey-zone documents (government ID, business registration, authorisation proof,
+  sample email) are the most sensitive data the service handles: access is limited
+  to reviewers, every view and decision is audit-logged, and retention is the
+  minimum needed to defend the decision. Exact retention period is an open
+  decision for D4, flagged rather than guessed here.
+
+### 18.3 Verification states and risk signals
+
+States: `pending_email` (OTP not yet proven), `pending_review` (grey zone,
+documents requested or under manual check), `approved`, `rejected`, `suspended`.
+Only `approved` accounts receive licence tokens. There is no pre-approved path for
+anyone, including the original client.
+
+Signals feeding the risk score: email OTP result; domain-ownership proof via a
+DNS TXT record we generate; business email matching the sending domain;
+disposable-email rejection; domain age and live website presence; impersonation
+screening of business and display name against the government/bank/brand
+blocklist; optional phone OTP. Low risk auto-approves, high risk auto-rejects, and
+the grey zone requires manual document review before approval — automated checks
+alone never approve a grey-zone account. Gateway self-defence: rate limits, one
+account per verified domain by default, CAPTCHA if abuse appears. Paid
+identity-verification providers may later fill the grey-zone step-up slot; they are
+out of scope by 24 December 2026.
+
+### 18.4 Licence token design
+
+`LicenseProvider` (section 5) remains the single seam in the desktop app; its
+implementation changes from a local database flag to remote licence tokens. Tokens
+are short-lived signed JWTs issued by the account service to approved accounts,
+refreshed online, with a maximum 48-hour offline grace: token lifetime never
+exceeds 48 hours, so a suspended or revoked account stops sending within 24 to 48
+hours. The sending worker checks licence state exactly as it checks the suspended
+flag today (section 8, tick step 1); an expired or revoked licence pauses sending
+and shows a plain-language explanation, never a burst on renewal. Token signing
+keys live only in the account service; the app holds only the public verification
+key, which is not a secret.
+
+### 18.5 Anti-impersonation enforcement points
+
+Screening runs at template save and again at schedule time (a template edited after
+approval must not slip through): From display name and template content are matched
+against the government, bank and major-brand blocklist, and a match blocks the
+campaign unless the account's verified sending domain matches that organisation.
+Blocks flag the account for review. The compliance floor is unchanged: mandatory
+footer, unsubscribe link and one-click headers, postal address, suppression
+re-check at send time, daily cap with ramp, no double-send, crash to needs-review,
+downtime re-plan. The invariants in `AGENTS.md` remain verbatim in force.
+
+### 18.6 Build and release pipeline
+
+PyInstaller cannot cross-compile: the Windows `.exe` is built on a GitHub Actions
+`windows-latest` runner (free while the repository is public; counts against the
+free minutes allowance once private), with Python 3.12 to match `pyproject.toml`.
+The bundle must include `src/mailer/web/templates/`, `src/mailer/web/static/` and
+`src/mailer/infra/db/migrations/*.sql` as data files, resolved against the bundle
+root. Each build smoke-tests the `.exe` (start it, check it stays up) and publishes
+a SHA-256 checksum; the installer wraps the onedir bundle. Final verification (D9)
+is a clean install on a real Windows machine. The installer is unsigned for v1 with
+checksums and SmartScreen guidance on the download page; code signing is the first
+post-launch upgrade. PyInstaller is a new dependency: D3 adds it via ADR-13's
+recorded decision plus an `ALLOWED_DEPS.txt` entry, pinned in the workflow.
+
+Release blocker: the Muse GitHub App currently lacks the Workflows permission, so
+workflow files (including the Windows build workflow and the pending pip-audit/e2e
+CI jobs) cannot be pushed by Muse. Unblocking requires the owner to grant
+Workflows read/write to the app or paste the workflow via the web editor. The
+repository is made private before any download goes live; the download site is the
+only public surface.
