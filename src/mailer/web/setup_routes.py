@@ -93,8 +93,6 @@ def labels() -> dict[str, str]:
         "sending_domain_help": setup_messages.SENDING_DOMAIN_HELP,
         "intended_use": setup_messages.INTENDED_USE_LABEL,
         "create_account": setup_messages.CREATE_ACCOUNT_BUTTON,
-        "account_id": setup_messages.ACCOUNT_ID_LABEL,
-        "account_id_help": setup_messages.ACCOUNT_ID_HELP,
         "send_login_code": setup_messages.SEND_LOGIN_CODE_BUTTON,
         "code_heading": setup_messages.CODE_HEADING,
         "code": setup_messages.CODE_LABEL,
@@ -132,7 +130,7 @@ def show_code(deps: "AppDeps", state: GateState, page: SetupPage) -> bool:
     if profile is not None and not profile.email_verified:
         return True
     snapshot = deps.account_gate.snapshot()
-    return profile is None and snapshot is not None and snapshot.pending_account_id > 0
+    return profile is None and snapshot is not None and bool(snapshot.pending_email)
 
 
 def show_domain_proof(state: GateState) -> bool:
@@ -226,9 +224,7 @@ def make_login_submit(
 ) -> Callable[[Request], Awaitable[Response]]:
     async def login_submit(request: Request) -> Response:
         form = dict(await request.form())
-        result = deps.account_gate.request_login_code(
-            form_text(form, "business_email"), form_text(form, "account_id")
-        )
+        result = deps.account_gate.request_login_code(form_text(form, "business_email"))
         if isinstance(result, Err):
             page = SetupPage(
                 error=setup_messages.error_text(result.error.code, result.error.message)

@@ -252,3 +252,42 @@ def test_suspension_stops_refresh_and_token_expires_within_48h(
         checked = client.request("POST", "/license/verify", {"license_token": token})
         assert checked.status == HTTP_401
     env.database.close()
+
+
+def wrong_code(code: str) -> str:
+    return "000000" if code != "000000" else "111111"
+
+
+def test_login_verify_with_email_and_code_only(tmp_path: Path) -> None:
+    env = make_service_env(tmp_path)
+    with running_client(env) as http:
+        client = JsonClient(http.base_url)
+        signup_and_verify_email(
+            client, env, "asha@acme.example.com", "acme.example.com"
+        )
+        sent = client.request(
+            "POST", "/accounts/login/request", {"email": "asha@acme.example.com"}
+        )
+        assert sent.status == HTTP_200
+        code = env.mailer.sent[-1].code
+        wrong = client.request(
+            "POST",
+            "/accounts/login/verify",
+            {"email": "asha@acme.example.com", "code": wrong_code(code)},
+        )
+        unknown = client.request(
+            "POST",
+            "/accounts/login/verify",
+            {"email": "nobody@acme.example.com", "code": code},
+        )
+        assert wrong.status == unknown.status
+        assert wrong.body == unknown.body
+        verified = client.request(
+            "POST",
+            "/accounts/login/verify",
+            {"email": "asha@acme.example.com", "code": code},
+        )
+        assert verified.status == HTTP_200, verified.body
+        assert verified.body["email_verified"] is True
+        assert verified.body["account_token"]
+    env.database.close()

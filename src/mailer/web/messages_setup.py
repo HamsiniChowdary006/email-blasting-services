@@ -16,10 +16,6 @@ SENDING_DOMAIN_LABEL = "Sending domain"
 SENDING_DOMAIN_HELP = "For example acme.com. You will prove you own this domain."
 INTENDED_USE_LABEL = "What will you send?"
 CREATE_ACCOUNT_BUTTON = "Create account and email me a code"
-ACCOUNT_ID_LABEL = "Account ID"
-ACCOUNT_ID_HELP = (
-    "From your signup confirmation. Leave blank on this computer if you signed up here."
-)
 SEND_LOGIN_CODE_BUTTON = "Email me a login code"
 CODE_HEADING = "Enter the code we emailed you"
 CODE_LABEL = "6-digit code"

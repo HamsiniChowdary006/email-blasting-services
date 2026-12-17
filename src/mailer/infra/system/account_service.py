@@ -83,6 +83,12 @@ class HttpAccountService:
         path = f"/accounts/{account_id}/verify-email"
         return self.grant_result(self.call("POST", path, {"code": code}))
 
+    def verify_login_code(
+        self, email: str, code: str
+    ) -> Result[AccountGrant, AccountServiceError]:
+        body = {"email": email, "code": code}
+        return self.grant_result(self.call("POST", "/accounts/login/verify", body))
+
     def fetch_account(
         self, account_id: int, account_token: str
     ) -> Result[AccountProfile, AccountServiceError]:

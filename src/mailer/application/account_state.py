@@ -107,7 +107,7 @@ def proof_json(proof: DomainProof | None) -> dict[str, object] | None:
 
 
 def pending_json(stored: StoredAccount) -> dict[str, object] | None:
-    if stored.pending_account_id <= 0:
+    if stored.pending_account_id <= 0 and not stored.pending_email:
         return None
     return {"id": stored.pending_account_id, "email": stored.pending_email}
 

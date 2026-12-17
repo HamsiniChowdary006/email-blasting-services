@@ -37,6 +37,10 @@ class AccountService(Protocol):
         self, account_id: int, code: str
     ) -> Result[AccountGrant, AccountServiceError]: ...
 
+    def verify_login_code(
+        self, email: str, code: str
+    ) -> Result[AccountGrant, AccountServiceError]: ...
+
     def fetch_account(
         self, account_id: int, account_token: str
     ) -> Result[AccountProfile, AccountServiceError]: ...

@@ -123,6 +123,23 @@ class FakeAccountService:
         self.profile = replace(self.profile, email_verified=True)
         return Ok(self.grant())
 
+    def verify_login_code(
+        self, email: str, code: str
+    ) -> Result[AccountGrant, AccountServiceError]:
+        self.calls.append(f"verify_login_code:{email}")
+        if self.unreachable:
+            return self.unreachable_error()
+        if code != "123456":
+            return Err(
+                AccountServiceError(
+                    AccountServiceErrorKind.INVALID_CODE,
+                    "invalid_code",
+                    "Incorrect code.",
+                )
+            )
+        self.profile = replace(self.profile, email_verified=True)
+        return Ok(self.grant())
+
     def fetch_account(
         self, account_id: int, account_token: str
     ) -> Result[AccountProfile, AccountServiceError]:

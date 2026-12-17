@@ -120,16 +120,41 @@ def send_otp(
 def verify_email_otp(
     deps: ServiceDeps, account_id: AccountId, code: str, ip: str
 ) -> Result[SignupGrant, Failure]:
+    limited = otp_verify_rate_limited(deps, ip)
+    if limited is not None:
+        return limited
+    account = deps.accounts.get(account_id)
+    if account is None:
+        return failure(FailureKind.NOT_FOUND, "account_not_found", "No such account.")
+    return verify_account_otp(deps, account, code)
+
+
+def verify_login_otp(
+    deps: ServiceDeps, email: str, code: str, ip: str
+) -> Result[SignupGrant, Failure]:
+    limited = otp_verify_rate_limited(deps, ip)
+    if limited is not None:
+        return limited
+    account = deps.accounts.get_by_email(email.strip().lower())
+    if account is None:
+        return failure(FailureKind.INVALID_CODE, "invalid_code", "Incorrect code.")
+    return verify_account_otp(deps, account, code)
+
+
+def otp_verify_rate_limited(deps: ServiceDeps, ip: str) -> Err[Failure] | None:
     config = deps.config
-    if not deps.rate_limiter.allow(
+    if deps.rate_limiter.allow(
         f"otp-verify:{ip}",
         config.otp_verify_ip_limit,
         config.otp_verify_window_seconds,
     ):
-        return failure(FailureKind.RATE_LIMITED, "rate_limited", "Too many attempts.")
-    account = deps.accounts.get(account_id)
-    if account is None:
-        return failure(FailureKind.NOT_FOUND, "account_not_found", "No such account.")
+        return None
+    return failure(FailureKind.RATE_LIMITED, "rate_limited", "Too many attempts.")
+
+
+def verify_account_otp(
+    deps: ServiceDeps, account: Account, code: str
+) -> Result[SignupGrant, Failure]:
     checked = check_otp(deps, account, code)
     if isinstance(checked, Err):
         return checked

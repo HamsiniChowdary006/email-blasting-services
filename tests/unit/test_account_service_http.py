@@ -142,3 +142,12 @@ def test_malformed_response_maps_to_bad_response() -> None:
     result = service.public_key()
     assert isinstance(result, Err)
     assert result.error.kind is AccountServiceErrorKind.BAD_RESPONSE
+
+
+def test_verify_login_code_posts_email_and_code() -> None:
+    service, transport = service_with([(200, ACCOUNT_JSON)])
+    result = service.verify_login_code("ada@acme.test", "123456")
+    assert isinstance(result, Ok)
+    request = transport.requests[0]
+    assert request.url == "https://accounts.example.test/accounts/login/verify"
+    assert json.loads(request.body) == {"email": "ada@acme.test", "code": "123456"}
