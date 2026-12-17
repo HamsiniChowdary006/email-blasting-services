@@ -3,9 +3,16 @@ import hashlib
 from mailer.application.admin import AdminConfig
 from mailer.application.auth import AuthConfig
 from mailer.config import Settings
-from mailer.domain.rendering import SenderIdentity
+from mailer.domain.errors import Err, ProgrammerError
 from mailer.domain.schedule_types import SchedulerConfig
-from mailer.domain.screening import ScreeningIdentity
+from mailer.domain.user_config import (
+    MAX_DAILY_CAP,
+    SecretValue,
+    UserConfig,
+    UserConfigDraft,
+    parse_secret_value,
+    parse_user_config,
+)
 
 
 def scheduler_config(settings: Settings) -> SchedulerConfig:
@@ -14,7 +21,7 @@ def scheduler_config(settings: Settings) -> SchedulerConfig:
         window_start=settings.window_start,
         window_end=settings.window_end,
         sending_days=settings.sending_days,
-        daily_cap=settings.daily_cap,
+        daily_cap=MAX_DAILY_CAP,
         min_batch=settings.min_batch,
         max_batch=settings.max_batch,
         min_gap_seconds=settings.min_gap_seconds,
@@ -24,13 +31,33 @@ def scheduler_config(settings: Settings) -> SchedulerConfig:
     )
 
 
-def sender_identity(settings: Settings) -> SenderIdentity:
-    return SenderIdentity(
-        settings.sender_address,
-        settings.reply_to_address,
-        settings.company_name,
-        settings.postal_address,
+def seed_user_config(settings: Settings) -> UserConfig:
+    draft = UserConfigDraft(
+        business_name=settings.company_name,
+        business_domain=settings.business_domain
+        or settings.sender_address.value.partition("@")[2],
+        from_name=settings.from_name or settings.company_name,
+        from_address=settings.sender_address.value,
+        reply_to_address=settings.reply_to_address.value,
+        postal_address=settings.postal_address,
+        daily_cap=str(settings.daily_cap),
+        ses_region=settings.aws_region,
+        ses_access_key_id=settings.aws_access_key_id,
     )
+    result = parse_user_config(draft)
+    if isinstance(result, Err):
+        fields = ", ".join(error.field for error in result.error)
+        raise ProgrammerError(f"Seed sending settings are invalid: {fields}.")
+    return result.value
+
+
+def seed_ses_secret(settings: Settings) -> SecretValue | None:
+    if not settings.aws_secret_access_key:
+        return None
+    result = parse_secret_value(settings.aws_secret_access_key)
+    if isinstance(result, Err):
+        raise ProgrammerError("Seed SES secret is invalid.")
+    return result.value
 
 
 def app_secret(settings: Settings) -> bytes:
@@ -42,9 +69,6 @@ def app_secret(settings: Settings) -> bytes:
 def auth_config(settings: Settings) -> AuthConfig:
     return AuthConfig(
         client_email=settings.client_email,
-        sender_address=settings.sender_address,
-        reply_to_address=settings.reply_to_address,
-        company_name=settings.company_name,
         app_secret=app_secret(settings),
         otp_digits=settings.otp_digits,
         otp_expiry_minutes=settings.otp_expiry_minutes,
@@ -63,12 +87,4 @@ def admin_config(settings: Settings) -> AdminConfig:
         session_absolute_hours=settings.session_absolute_hours,
         max_failures=settings.otp_max_attempts,
         lockout_minutes=settings.otp_lockout_minutes,
-    )
-
-
-def screening_identity(settings: Settings) -> ScreeningIdentity:
-    return ScreeningIdentity(
-        settings.company_name,
-        settings.sender_address,
-        settings.sender_address.value.partition("@")[2],
     )

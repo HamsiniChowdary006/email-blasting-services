@@ -41,6 +41,7 @@ from mailer.domain.transactional import (
     TransactionalRequest,
     build_transactional_message,
 )
+from mailer.domain.user_config import UserConfig
 from mailer.domain.values import (
     EmailAddress,
     SessionIdHash,
@@ -270,13 +271,22 @@ def resend_cooldown_active(deps: AuthDeps, user: User, now: datetime) -> bool:
 
 
 def send_otp_email(deps: AuthDeps, user: User, code: str, now: datetime) -> None:
-    config = deps.config
+    user_config = deps.user_config.current()
+    if user_config is None:
+        deps.audit.append(
+            now,
+            "client",
+            "otp_send_failed",
+            {"email": masked_email(user.email), "code": "not_configured"},
+        )
+        return
     request = TransactionalRequest(
         user.email,
-        config.sender_address,
-        config.reply_to_address,
+        user_config.from_address,
+        user_config.reply_to_address,
         OTP_SUBJECT,
-        otp_body(deps, code),
+        otp_body(deps, code, user_config),
+        from_name=user_config.from_name,
     )
     message_result = build_transactional_message(request)
     if isinstance(message_result, Err):
@@ -291,13 +301,13 @@ def send_otp_email(deps: AuthDeps, user: User, code: str, now: datetime) -> None
         )
 
 
-def otp_body(deps: AuthDeps, code: str) -> str:
+def otp_body(deps: AuthDeps, code: str, user_config: UserConfig) -> str:
     config = deps.config
     return (
         f"Your sign-in code is {code}.\n\n"
         f"It expires in {config.otp_expiry_minutes} minutes. "
         "If you did not ask for this code, you can ignore this email.\n\n"
-        f"{config.company_name}\n"
+        f"{user_config.business_name}\n"
     )
 
 

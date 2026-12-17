@@ -38,6 +38,7 @@ class SenderIdentity:
     reply_to: EmailAddress
     company_name: str
     postal_address: str
+    from_name: str = ""
 
 
 @dataclass(frozen=True)
@@ -53,6 +54,7 @@ class RenderRequest:
 class RenderedMessage:
     to: EmailAddress
     from_address: EmailAddress
+    from_name: str
     reply_to: EmailAddress
     subject: str
     text_body: str
@@ -158,6 +160,7 @@ def render_message(request: RenderRequest) -> Result[RenderedMessage, RenderFail
     message = RenderedMessage(
         request.recipient.email,
         request.sender.from_address,
+        request.sender.from_name,
         request.sender.reply_to,
         subject,
         text_body_with_footer(body, request),
@@ -190,7 +193,7 @@ def html_body_with_footer(body: str, request: RenderRequest) -> str:
         if paragraph.strip()
     )
     company = html.escape(request.sender.company_name.strip())
-    postal = html.escape(request.sender.postal_address.strip())
+    postal = html.escape(request.sender.postal_address.strip()).replace("\n", "<br>")
     url = html.escape(request.unsubscribe_url, quote=True)
     footer = f'<hr><p>{company}<br>{postal}<br><a href="{url}">Unsubscribe</a></p>'
     return f"<html><body>{paragraphs}{footer}</body></html>"

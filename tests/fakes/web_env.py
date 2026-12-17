@@ -18,6 +18,8 @@ from mailer.bootstrap import (
     sending_deps,
     status_deps,
     unsubscribe_deps,
+    user_config_service,
+    worker_heartbeat_age,
 )
 from mailer.config import Settings, settings_from_mapping
 from mailer.domain.ports import LicenseStatus
@@ -94,7 +96,9 @@ def make_web_env(tmp_path: Path, options: WebEnvOptions | None = None) -> WebEnv
     auth = auth_deps(settings, database, AuthRuntime(sending, clock, secrets))
     campaigns = campaigns_deps(settings, database, sending, clock, rng)
     admin = admin_deps(settings, database, clock, secrets)
-    status = status_deps(settings, gateway, clock, None)
+    status = status_deps(
+        settings, database, gateway, clock, worker_heartbeat_age(None, clock)
+    )
     app_state = SqliteAppStateRepository(database)
     app_deps = AppDeps(
         unsubscribe=unsubscribe_deps(settings, database, clock),
@@ -102,7 +106,7 @@ def make_web_env(tmp_path: Path, options: WebEnvOptions | None = None) -> WebEnv
         campaigns=campaigns,
         admin=admin,
         status=status,
-        company_name=settings.company_name,
+        user_config=user_config_service(settings, database, clock),
         cookie_secure=settings.cookie_secure,
         database_ping=lambda: chosen.database_ok,
         worker_heartbeat=(lambda: clock.now()) if chosen.with_heartbeat else None,

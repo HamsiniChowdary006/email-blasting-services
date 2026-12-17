@@ -2,9 +2,14 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Callable
 
-from mailer.domain.errors import Err, Result, SendError
-from mailer.domain.ports import AccountCheck, Clock, IdentityCheck, IdentityChecker
-from mailer.domain.values import EmailAddress
+from mailer.domain.errors import Err, ErrorClass, Result, SendError
+from mailer.domain.ports import (
+    AccountCheck,
+    Clock,
+    IdentityCheck,
+    IdentityChecker,
+    UserConfigProvider,
+)
 
 CONFIGURATION = "configuration"
 SENDER_VERIFIED = "sender_verified"
@@ -19,8 +24,7 @@ DKIM_SUCCESS = "SUCCESS"
 @dataclass(frozen=True)
 class StatusDeps:
     identity: IdentityChecker
-    sender_address: EmailAddress
-    configuration_ok: bool
+    user_config: UserConfigProvider
     worker_heartbeat_age: Callable[[], float | None]
     last_backup_at: Callable[[], datetime | None]
     clock: Clock
@@ -35,22 +39,32 @@ class StatusItem:
 
 
 def status_report(deps: StatusDeps) -> tuple[StatusItem, ...]:
-    identity = deps.identity.identity_status(deps.sender_address)
+    config = deps.user_config.current()
+    if config is None:
+        missing: Result[IdentityCheck, SendError] = Err(
+            SendError(ErrorClass.CONFIGURATION, "SesNotConfigured", "Not saved.")
+        )
+        missing_account: Result[AccountCheck, SendError] = Err(
+            SendError(ErrorClass.CONFIGURATION, "SesNotConfigured", "Not saved.")
+        )
+        return (
+            StatusItem(CONFIGURATION, False, "not_configured"),
+            sender_item(missing),
+            approved_item(missing_account),
+            authentication_item(missing),
+            worker_item(deps),
+            backup_item(deps),
+        )
+    identity = deps.identity.identity_status(config.from_address)
     account = deps.identity.account_status()
     return (
-        configuration_item(deps),
+        StatusItem(CONFIGURATION, True, "ok"),
         sender_item(identity),
         approved_item(account),
         authentication_item(identity),
         worker_item(deps),
         backup_item(deps),
     )
-
-
-def configuration_item(deps: StatusDeps) -> StatusItem:
-    if deps.configuration_ok:
-        return StatusItem(CONFIGURATION, True, "ok")
-    return StatusItem(CONFIGURATION, False, "invalid")
 
 
 def sender_item(identity: Result[IdentityCheck, SendError]) -> StatusItem:

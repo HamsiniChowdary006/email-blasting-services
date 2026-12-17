@@ -9,12 +9,16 @@ import pytest
 from tests.fakes.repositories import FakeAppStateRepository
 from tests.fakes.system import FakeClock
 
-from mailer.bootstrap import RuntimeAdapters, build_worker, sending_deps, web_app
+from mailer.bootstrap import (
+    RuntimeAdapters,
+    build_worker,
+    open_database,
+    sending_deps,
+    web_app,
+)
 from mailer.config import settings_from_mapping
 from mailer.domain.errors import ProgrammerError
 from mailer.domain.records import LicenseStatus
-from mailer.infra.db.database import Database
-from mailer.infra.db.migrator import apply_migrations
 from mailer.infra.mail.fake_gateway import FakeMailGateway
 from mailer.infra.system.license import DbLicenseProvider
 from mailer.infra.system.rng import SystemRng
@@ -165,26 +169,22 @@ def test_worker_start_recovers_first_then_ticks_until_stopped() -> None:
 
 def test_bootstrap_builds_sending_deps_and_worker(tmp_path: Path) -> None:
     settings = settings_from_mapping(valid_mapping(tmp_path))
-    database = Database(tmp_path / "mailer.db")
-    apply_migrations(
-        database,
-        Path("src/mailer/infra/db/migrations"),
-        tmp_path / "backups",
-        NOW,
-    )
+    database = open_database(settings, FakeClock(NOW))
     try:
         deps = sending_deps(settings, database, FakeMailGateway())
         worker = build_worker(settings, database, FakeMailGateway())
         worker.run_once()
         app = web_app(settings, database, RuntimeAdapters(gateway=FakeMailGateway()))
         license_status = deps.runtime.license_provider.status()
+        seeded = deps.user_config.current()
         paths = route_paths(app.routes)
     finally:
         database.close()
 
     assert deps.pacing.retry_attempts == settings.retry_attempts
     assert deps.pacing.retry_backoff_minutes == settings.retry_backoff_minutes
-    assert deps.message.sender.from_address == settings.sender_address
+    assert seeded is not None
+    assert seeded.from_address == settings.sender_address
     assert license_status is LicenseStatus.ACTIVE
     assert worker.heartbeat is not None
     assert any(path.startswith("/unsubscribe/") for path in paths)

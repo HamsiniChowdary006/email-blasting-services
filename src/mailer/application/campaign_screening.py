@@ -1,17 +1,43 @@
-from mailer.application.campaigns_types import CampaignDeps
+from mailer.application.campaigns_types import (
+    CampaignDeps,
+    CampaignFailure,
+    CampaignFailureKind,
+)
+from mailer.domain.records import Campaign
 from mailer.domain.screening import (
     ScreeningRequest,
     ScreeningViolation,
     screen_message,
+    screen_template_text,
 )
+from mailer.domain.user_config import screening_identity
 from mailer.domain.values import CampaignId
 
 
 def screening_violations(
     deps: CampaignDeps, subject: str, body: str
 ) -> tuple[ScreeningViolation, ...]:
-    request = ScreeningRequest(deps.screening_identity, subject, body)
+    config = deps.user_config.current()
+    if config is None:
+        return screen_template_text(subject, body, "")
+    request = ScreeningRequest(screening_identity(config), subject, body)
     return screen_message(request)
+
+
+def queue_preflight_failure(
+    deps: CampaignDeps, campaign: Campaign
+) -> CampaignFailure | None:
+    if deps.user_config.current() is None:
+        return CampaignFailure(CampaignFailureKind.NOT_CONFIGURED)
+    violations = screening_violations(
+        deps, campaign.subject_snapshot, campaign.body_snapshot
+    )
+    if not violations:
+        return None
+    flag_impersonation(deps, violations, "campaign_queue", campaign.id)
+    return CampaignFailure(
+        CampaignFailureKind.IMPERSONATION_BLOCKED, screening=violations
+    )
 
 
 def flag_impersonation(

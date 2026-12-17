@@ -94,6 +94,7 @@ def test_transactional_message_cannot_be_constructed_directly() -> None:
         TransactionalMessage(
             address("jane@example.com"),
             address("sender@send.example.com"),
+            "",
             address("reply@example.com"),
             "Your sign-in code",
             "Your sign-in code is 123456.",

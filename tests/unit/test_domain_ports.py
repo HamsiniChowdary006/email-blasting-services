@@ -48,7 +48,7 @@ def test_rendered_message_cannot_be_built_without_rendering() -> None:
     address = EmailAddress("person@example.com")
 
     with pytest.raises(ProgrammerError):
-        RenderedMessage(address, address, address, "", "", "", ())
+        RenderedMessage(address, address, "", address, "", "", "", ())
 
 
 def test_license_status_has_active_and_suspended_values() -> None:

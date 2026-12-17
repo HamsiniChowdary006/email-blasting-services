@@ -44,9 +44,6 @@ class AuthEnv:
 def auth_config() -> AuthConfig:
     return AuthConfig(
         client_email=address(CLIENT_EMAIL),
-        sender_address=address("sender@send.example.com"),
-        reply_to_address=address("reply@example.com"),
-        company_name="Claims Co",
         app_secret=b"test-app-secret-0123456789abcdef",
     )
 
@@ -66,6 +63,7 @@ def make_auth_env(tmp_path: Path, config: AuthConfig | None = None) -> AuthEnv:
         secrets=secrets,
         rate_limiter=SingleProcessRateLimiter(sending.clock),
         config=config if config is not None else auth_config(),
+        user_config=sending.user_config,
     )
     ensure_client_user(deps)
     return AuthEnv(sending, deps, secrets)

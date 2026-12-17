@@ -1,3 +1,5 @@
+from typing import Callable
+
 from fastapi import APIRouter
 from fastapi.responses import HTMLResponse
 
@@ -13,19 +15,21 @@ INVALID_STATUS = 400
 
 
 def unsubscribe_confirm_page(
-    token: str, deps: UnsubscribeDeps, company_name: str
+    token: str, deps: UnsubscribeDeps, company_name: Callable[[], str]
 ) -> HTMLResponse:
     preview_result = preview_unsubscribe(token, deps)
     if isinstance(preview_result, Err):
         return render_page("unsubscribe_invalid.html", INVALID_STATUS, {})
     preview = preview_result.value
     if preview.already_unsubscribed:
-        return render_page("unsubscribe_done.html", 200, {"company_name": company_name})
+        return render_page(
+            "unsubscribe_done.html", 200, {"company_name": company_name()}
+        )
     return render_page(
         "unsubscribe_confirm.html",
         200,
         {
-            "company_name": company_name,
+            "company_name": company_name(),
             "masked_email": preview.masked_email,
             "token": token,
         },
@@ -33,15 +37,17 @@ def unsubscribe_confirm_page(
 
 
 def unsubscribe_submit(
-    token: str, deps: UnsubscribeDeps, company_name: str
+    token: str, deps: UnsubscribeDeps, company_name: Callable[[], str]
 ) -> HTMLResponse:
     outcome_result = unsubscribe(token, deps)
     if isinstance(outcome_result, Err):
         return render_page("unsubscribe_invalid.html", INVALID_STATUS, {})
-    return render_page("unsubscribe_done.html", 200, {"company_name": company_name})
+    return render_page("unsubscribe_done.html", 200, {"company_name": company_name()})
 
 
-def create_unsubscribe_router(deps: UnsubscribeDeps, company_name: str) -> APIRouter:
+def create_unsubscribe_router(
+    deps: UnsubscribeDeps, company_name: Callable[[], str]
+) -> APIRouter:
     router = APIRouter()
 
     @router.get("/unsubscribe/{token}", response_class=HTMLResponse)
