@@ -3,12 +3,20 @@ from dataclasses import dataclass
 
 from mailer.domain.errors import Err, Ok, Result
 from service.application.accounts import audit, failure, must_get
-from service.application.types import Failure, FailureKind, ReviewQueueItem, ServiceDeps
+from service.application.types import (
+    AdminAccountRow,
+    AdminOverview,
+    Failure,
+    FailureKind,
+    ReviewQueueItem,
+    ServiceDeps,
+)
 from service.domain.records import (
     REQUIRED_DOCUMENT_KINDS,
     Account,
     AccountId,
     AccountStatus,
+    AuditRecord,
     DocumentId,
     DocumentKind,
     DocumentMeta,
@@ -162,3 +170,43 @@ def reinstate_account(
     updated = must_get(deps, account.id)
     audit(deps, updated, "admin", "account_reinstated", "manual")
     return Ok(updated)
+
+
+def admin_overview(deps: ServiceDeps) -> AdminOverview:
+    rows = tuple(admin_row(deps, account) for account in deps.accounts.list_all())
+    return AdminOverview(
+        rows=rows,
+        review_count=count_status(rows, AccountStatus.PENDING_REVIEW),
+        approved_count=count_status(rows, AccountStatus.APPROVED),
+        suspended_count=count_status(rows, AccountStatus.SUSPENDED),
+    )
+
+
+def count_status(rows: tuple[AdminAccountRow, ...], status: AccountStatus) -> int:
+    return sum(1 for row in rows if row.account.status is status)
+
+
+def admin_row(deps: ServiceDeps, account: Account) -> AdminAccountRow:
+    missing = tuple(sorted(kind.value for kind in missing_kinds(deps, account.id)))
+    return AdminAccountRow(account, licence_label(deps, account), missing)
+
+
+def licence_label(deps: ServiceDeps, account: Account) -> str:
+    record = deps.licenses.latest_for_account(account.id)
+    if account.status is AccountStatus.SUSPENDED:
+        return "Revoked (account suspended)"
+    if account.status is not AccountStatus.APPROVED:
+        return "No licence (not approved)"
+    if record is None:
+        return "Approved, no licence issued yet"
+    if record.revoked_at is not None:
+        return "Licence revoked"
+    if record.expires_at <= deps.clock.now():
+        return "Licence expired, refresh needed"
+    return f"Licensed until {record.expires_at.isoformat()}"
+
+
+def audit_admin(deps: ServiceDeps, action: str, detail: str) -> None:
+    deps.audit.append(
+        AuditRecord(None, deps.clock.now(), "admin", action, detail[:200])
+    )

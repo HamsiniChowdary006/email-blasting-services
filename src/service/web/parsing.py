@@ -34,6 +34,7 @@ STATUS_BY_KIND = {
     FailureKind.INVALID_CODE: 422,
     FailureKind.EXPIRED_CODE: 422,
     FailureKind.DELIVERY_FAILED: 502,
+    FailureKind.UNAVAILABLE: 503,
 }
 
 

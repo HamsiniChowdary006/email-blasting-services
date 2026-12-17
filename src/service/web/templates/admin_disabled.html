@@ -1,0 +1,6 @@
+{% extends "admin_base.html" %}
+{% block title %}Admin disabled{% endblock %}
+{% block content %}
+<h1>Admin is disabled</h1>
+<p>No admin token is configured on this account service, so admin access is refused. Set <span class="count">SERVICE_ADMIN_TOKEN</span> (at least 24 characters) and restart the service.</p>
+{% endblock %}

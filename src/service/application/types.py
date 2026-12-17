@@ -24,6 +24,8 @@ class ServiceConfig:
     app_secret: bytes = field(repr=False)
     admin_token_hash: str = field(repr=False)
     product_name: str = "Claims Mailer"
+    otp_provider: str = "fake"
+    cookie_secure: bool = True
     otp_digits: int = 6
     otp_expiry_minutes: int = 10
     otp_max_attempts: int = 5
@@ -63,6 +65,7 @@ class FailureKind(Enum):
     INVALID_CODE = "invalid_code"
     EXPIRED_CODE = "expired_code"
     DELIVERY_FAILED = "delivery_failed"
+    UNAVAILABLE = "unavailable"
 
 
 @dataclass(frozen=True)
@@ -108,3 +111,18 @@ class LicenseGrant:
 class ReviewQueueItem:
     account: Account
     documents: tuple[DocumentMeta, ...]
+
+
+@dataclass(frozen=True)
+class AdminAccountRow:
+    account: Account
+    licence_label: str
+    missing_kinds: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class AdminOverview:
+    rows: tuple[AdminAccountRow, ...]
+    review_count: int
+    approved_count: int
+    suspended_count: int

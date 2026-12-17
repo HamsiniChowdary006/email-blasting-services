@@ -1,0 +1,12 @@
+{% extends "admin_base.html" %}
+{% block title %}Admin sign in{% endblock %}
+{% block content %}
+<h1>Admin sign in</h1>
+<p>Enter the admin token configured on the account service (<span class="count">SERVICE_ADMIN_TOKEN</span>). This area can approve, reject and suspend accounts.</p>
+<form method="post" action="/admin/ui/login">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<label for="admin_token">Admin token</label>
+<input id="admin_token" name="admin_token" type="password" autocomplete="current-password" required>
+<button class="button-primary" type="submit">Sign in</button>
+</form>
+{% endblock %}

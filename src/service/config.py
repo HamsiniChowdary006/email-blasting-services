@@ -45,6 +45,7 @@ def settings_from_mapping(values: Mapping[str, str]) -> ServiceSettings:
         issues.append("SERVICE_OTP_PROVIDER: Use fake, dev, ses, or resend.")
     host = values.get("SERVICE_HOST", "127.0.0.1").strip()
     port = parse_port(values.get("SERVICE_PORT", "8100"), issues)
+    cookie_secure = parse_cookie_secure(values, host, issues)
     otp_issues(values, provider, host, issues)
     if issues:
         raise ServiceConfigurationError("; ".join(issues))
@@ -60,8 +61,26 @@ def settings_from_mapping(values: Mapping[str, str]) -> ServiceSettings:
             app_secret=secret.encode(),
             admin_token_hash=hashlib.sha256(admin_token.encode()).hexdigest(),
             product_name=values.get("SERVICE_PRODUCT_NAME", "Claims Mailer"),
+            otp_provider=provider,
+            cookie_secure=cookie_secure,
         ),
     )
+
+
+def parse_cookie_secure(
+    values: Mapping[str, str], host: str, issues: list[str]
+) -> bool:
+    raw = values.get("SERVICE_COOKIE_SECURE", "true").strip().lower()
+    if raw not in ("true", "false"):
+        issues.append("SERVICE_COOKIE_SECURE: Use true or false.")
+        return True
+    if raw == "false" and host.lower() not in LOOPBACK_HOSTS:
+        issues.append(
+            "SERVICE_COOKIE_SECURE: false is only for local HTTP testing, "
+            "so SERVICE_HOST must be loopback (127.0.0.1)."
+        )
+        return True
+    return raw == "true"
 
 
 def otp_issues(
@@ -131,6 +150,7 @@ def service_environment_fields() -> tuple[tuple[str, bool], ...]:
         ("SERVICE_OTP_API_KEY", False),
         ("SERVICE_OTP_FROM_ADDRESS", False),
         ("SERVICE_OTP_REGION", False),
+        ("SERVICE_COOKIE_SECURE", False),
     )
 
 

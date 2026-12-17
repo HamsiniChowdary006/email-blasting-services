@@ -117,6 +117,7 @@ forbidden_modules = sqlite3
 ignore_imports =
     service.infra.db -> sqlite3
     service.infra.repositories -> sqlite3
+    service.infra.repositories_records -> sqlite3
 unmatched_ignore_imports_alerting = none
 
 [importlinter:contract:service-boto3]

@@ -53,6 +53,7 @@ EXPECTED_IMPORT_ALLOWANCES = {
     "service-sqlite3": {
         "service.infra.db -> sqlite3",
         "service.infra.repositories -> sqlite3",
+        "service.infra.repositories_records -> sqlite3",
     },
     "service-boto3": {
         "service.infra.otp_mail -> boto3",
