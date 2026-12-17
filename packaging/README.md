@@ -1,8 +1,10 @@
 # Desktop packaging (Windows)
 
 Claims Mailer ships as a per-user Windows installer. PyInstaller cannot
-cross-compile, so the bundle and installer are built on Windows — in CI by
-`.github/workflows/build-windows.yml` on a `windows-latest` runner, or by hand
+cross-compile, so the bundle and installer are built on Windows — in CI by the
+`build-windows` workflow on a `windows-latest` runner (canonical copy staged at
+`packaging/build-windows.yml`; it lands at `.github/workflows/build-windows.yml`
+once the Muse GitHub App has Workflows permission), or by hand
 on a Windows machine with the steps below. Nothing here produces a Windows
 binary on Linux or macOS.
 
