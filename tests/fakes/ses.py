@@ -2,7 +2,7 @@ from dataclasses import dataclass
 
 from botocore.exceptions import ClientError  # type: ignore[import-untyped]
 
-from mailer.infra.mail.ses_gateway import (
+from mailer.infra.mail.ses_gateway_types import (
     SesAccountResponse,
     SesContent,
     SesDestination,

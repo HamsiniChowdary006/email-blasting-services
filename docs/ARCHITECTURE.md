@@ -78,6 +78,8 @@ Real adapters live in `infra`; tests use fakes. Nothing in `domain` or `applicat
 
 Importing (P4) adds the `RecipientFileReader` port: `read(data, limits)` returns a `RawTable` of header strings and numbered raw rows, or a typed `ImportFailure`. The CSV reader (encodings UTF-8 with BOM, CP1252, then Latin-1; delimiter sniffed among comma, semicolon, tab, pipe) and the XLSX reader (first sheet, read-only, formula cells read as text) live in `infra/files`. `application/importing.py` owns the decisions: header normalization, the required `email` column, field cleaning with formula neutralisation, per-row skip reasons (invalid email, duplicate, suppressed, invalid list type, field too long, malformed row), suppression filtering, and the caps (file bytes, row count, field length, and rejection when valid rows exceed 500). Its `ImportReport` carries kept `NewRecipient` rows, skipped rows with reasons, and the non-blank row total for the F-03 report screen.
 
+SES setup wizard (D6, ADR-19) adds the `SesSetup` port (`setup_identity_status(identity)`, `setup_account_status()`) and `SesWizardRepository`. The SES adapter implements the port in `infra/mail/ses_gateway.py` only, mapping `get_email_identity` (verification status, DKIM status, Easy DKIM tokens and signing hosted zone) and `get_account` (production access, sending enabled, enforcement status, 24-hour quota, max send rate, sent last 24 hours) to typed snapshots; the configured-credential delegate and the fake gateway implement the same port, the fake flagged as test mode. `application/ses_wizard.py` persists wizard answers and the resume step (migration 0005), derives each step's completion from the live snapshots where SES can answer (identity/DKIM status, inbox verification, sandbox versus production, quota versus the configured daily cap), writes region and IAM credentials through the D2 user-config service and secret store, and runs the success/bounce/complaint mailbox-simulator test through `send_transactional` in `application/sending.py`, recording each kind once so a retry never resends a passed kind. DKIM CNAME records show live tokens once credentials exist and the record pattern before that; SPF and DMARC records are generated from the sending subdomain and business domain. The production-access use-case text derives its volume from the configured daily cap (22 sending days per month), and the generated IAM policy allows only `ses:SendEmail` on the sending subdomain, `ses:GetEmailIdentity` on the subdomain and test inboxes, and `ses:GetAccount`.
+
 `LicenseProvider` is deliberately the single seam for the undecided hosting and license design (PRD D4): v1 reads a database flag toggled from `/admin`; a remote check can replace it later without touching other code.
 
 ## 6. Scheduler (pure function, `domain/scheduler.py`)
@@ -213,6 +215,7 @@ Migrations are numbered `.sql` files applied in order at startup, each in a tran
 | import_skips | id, campaign_id, row_number, email_text, reason, detail (migration 0003) |
 | audit_log | id, at, actor, action, detail_json |
 | app_state | singleton: paused, paused_by_guard, license_status, license_changed_at, first_send_day |
+| ses_wizard_state | singleton: current_step, region, sending_subdomain, test_inbox, website_url, production_requested_at, simulator success/bounce/complaint timestamps and last error code (migration 0005) |
 
 Campaigns snapshot the template at scheduling time so later edits cannot change a scheduled campaign. All SQL is parameterized; a check rejects any `execute` call whose SQL is not a string literal.
 
@@ -270,7 +273,7 @@ When any defect is found, the order is: add a check or restructure so it cannot 
 Each prints the file, the line, and what to do instead.
 
 - `no_comments`: fails on any `#` comment except `type: ignore[code]`, `noqa: CODE` and `pragma: no cover`. Message: move the reason into a name, a type, a test, or `docs/ADR/`.
-- `single_send_site`: provider send calls only in `infra/mail/ses_gateway.py`; gateway calls only in `application/sending.py`.
+- `single_send_site`: every SES API call (send and read methods such as `get_email_identity` and `get_account`) only in `infra/mail/ses_gateway.py`; gateway calls only in `application/sending.py`.
 - `banned_calls`: `datetime.now/utcnow`, `time.time`, `time.sleep`, `random.*`, `print`, `eval`, `exec`, `pickle`, `subprocess`, `os.system`, direct environment reads outside `config.py`. Message names the port to use.
 - `sql_literals`: every `execute` or `executemany` first argument must be a string literal.
 - `no_safe_filter`: Jinja templates may not use `|safe` or autoescape off.

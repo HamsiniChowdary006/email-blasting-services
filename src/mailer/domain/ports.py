@@ -32,6 +32,11 @@ from mailer.domain.records import (
     UserRole,
 )
 from mailer.domain.rendering import RenderedMessage as RenderedMessage
+from mailer.domain.ses_setup import (
+    SesAccountSnapshot,
+    SesIdentitySnapshot,
+    SesWizardState,
+)
 from mailer.domain.states import RecipientStatus
 from mailer.domain.transactional import TransactionalMessage as TransactionalMessage
 from mailer.domain.user_config import (
@@ -332,3 +337,20 @@ class UserConfigProvider(Protocol):
 
 class SesCredentialSource(Protocol):
     def credentials(self) -> SesCredentials | None: ...
+
+
+class SesSetup(Protocol):
+    @property
+    def is_fake(self) -> bool: ...
+
+    def setup_identity_status(
+        self, identity: str
+    ) -> Result[SesIdentitySnapshot, SendError]: ...
+
+    def setup_account_status(self) -> Result[SesAccountSnapshot, SendError]: ...
+
+
+class SesWizardRepository(Protocol):
+    def get(self) -> SesWizardState: ...
+
+    def save(self, state: SesWizardState, now: datetime) -> None: ...

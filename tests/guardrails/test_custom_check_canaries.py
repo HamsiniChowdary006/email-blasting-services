@@ -189,3 +189,29 @@ def test_desktop_packaging_rejects_missing_bundle_data(tmp_path: Path) -> None:
     assert any("mailer/web/templates" in failure for failure in failures)
     assert any("build-windows.yml" in failure for failure in failures)
     assert any("claims-mailer.iss" in failure for failure in failures)
+
+
+def test_single_send_site_rejects_ses_read_calls_outside_adapter(
+    tmp_path: Path,
+) -> None:
+    for method in ("get_email_identity", "get_account", "create_email_identity"):
+        sample = tmp_path / "src" / "mailer" / "web" / "routes.py"
+        sample.parent.mkdir(parents=True, exist_ok=True)
+        sample.write_text(f"client.{method}()\n", encoding="utf-8")
+
+        assert single_send_site.inspect_source(sample, tmp_path), method
+
+
+def test_single_send_site_allows_ses_calls_only_in_ses_gateway(
+    tmp_path: Path,
+) -> None:
+    allowed = tmp_path / "src" / "mailer" / "infra" / "mail" / "ses_gateway.py"
+    allowed.parent.mkdir(parents=True)
+    allowed.write_text(
+        "client.get_email_identity(EmailIdentity=identity)\n"
+        "client.get_account()\n"
+        "client.send_email(FromEmailAddress=sender)\n",
+        encoding="utf-8",
+    )
+
+    assert single_send_site.inspect_source(allowed, tmp_path) == []

@@ -2,6 +2,7 @@ from tests.fakes.messages import address, rendered_message
 
 from mailer.domain.errors import Err, ErrorClass, Ok, Result, SendError
 from mailer.domain.ports import AccountCheck, IdentityCheck, OutgoingMessage
+from mailer.domain.ses_setup import SesAccountSnapshot, SesIdentitySnapshot
 from mailer.domain.user_config import (
     SecretValue,
     SesAccessKeyId,
@@ -16,6 +17,8 @@ EXPECTED_BUILDS = 2
 
 
 class StubGateway:
+    is_fake = False
+
     def __init__(self, label: str) -> None:
         self.label = label
         self.sent: list[OutgoingMessage] = []
@@ -31,6 +34,14 @@ class StubGateway:
 
     def account_status(self) -> Result[AccountCheck, SendError]:
         return Ok(AccountCheck(True, True, "HEALTHY"))
+
+    def setup_identity_status(
+        self, identity: str
+    ) -> Result[SesIdentitySnapshot, SendError]:
+        return Ok(SesIdentitySnapshot(identity, True, "SUCCESS", "SUCCESS"))
+
+    def setup_account_status(self) -> Result[SesAccountSnapshot, SendError]:
+        return Ok(SesAccountSnapshot(True, True, "HEALTHY"))
 
 
 class StubCredentialSource:

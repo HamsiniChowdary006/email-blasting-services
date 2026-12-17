@@ -41,6 +41,7 @@ def client_context(
         "step_two_enabled": current_draft(deps.campaigns) is not None,
         "suppression_link": messages.SUPPRESSION_LINK,
         "settings_link": messages.SETTINGS_LINK,
+        "ses_setup_link": messages.SES_SETUP_LINK,
     }
 
 
