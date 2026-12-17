@@ -165,6 +165,10 @@ Status page: green or red checklist items in words: Configuration valid, Sender 
 
 Separate sign-in (password plus authenticator code). Content: license status, one large switch "Suspend client access" with a confirmation that restates the effect, audit log table, diagnostics download. Visually distinct (different header color) so it is never mistaken for the client app. Never linked from the client interface.
 
+### 4.9 SES setup wizard (desktop pivot D6)
+
+Six steps, one screen each, reachable from the top-bar SES setup link: choose region, verify the sending subdomain, verify test inboxes, request production access, enter IAM credentials, simulator test. A step list shows every step with a text badge (Done, Needs attention, Not started) derived from live SES checks where SES can answer; the current step shows a plain-language headline and the exact fix. Leaving and returning resumes at the saved step. DNS records, the production-access use-case text and the IAM policy each have copy buttons. The secret field is never prefilled and a saved secret is reported only as stored or missing. In fake-gateway test mode a banner says the checks are simulated. Every state-changing form carries CSRF protection and requires sign-in.
+
 ## 5. Copy rules
 
 - Plain language, second person, no jargon (say "bounced" only with an explanation, prefer "couldn't be delivered").

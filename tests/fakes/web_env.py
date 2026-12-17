@@ -16,13 +16,14 @@ from mailer.bootstrap import (
     campaigns_deps,
     open_database,
     sending_deps,
+    ses_wizard_service,
     status_deps,
     unsubscribe_deps,
     user_config_service,
-    worker_heartbeat_age,
 )
+from mailer.bootstrap_support import worker_heartbeat_age
 from mailer.config import Settings, settings_from_mapping
-from mailer.domain.ports import LicenseStatus
+from mailer.domain.ports import LicenseStatus, SesSetup
 from mailer.infra.db.app_state_repository import SqliteAppStateRepository
 from mailer.infra.db.database import Database
 from mailer.infra.mail.fake_gateway import FakeMailGateway
@@ -82,6 +83,7 @@ class WebEnvOptions:
     cookie_secure: bool = True
     database_ok: bool = True
     with_heartbeat: bool = True
+    ses_setup: SesSetup | None = None
 
 
 def make_web_env(tmp_path: Path, options: WebEnvOptions | None = None) -> WebEnv:
@@ -107,6 +109,13 @@ def make_web_env(tmp_path: Path, options: WebEnvOptions | None = None) -> WebEnv
         admin=admin,
         status=status,
         user_config=user_config_service(settings, database, clock),
+        ses_wizard=ses_wizard_service(
+            settings,
+            database,
+            sending,
+            clock,
+            chosen.ses_setup if chosen.ses_setup is not None else gateway,
+        ),
         cookie_secure=settings.cookie_secure,
         database_ping=lambda: chosen.database_ok,
         worker_heartbeat=(lambda: clock.now()) if chosen.with_heartbeat else None,

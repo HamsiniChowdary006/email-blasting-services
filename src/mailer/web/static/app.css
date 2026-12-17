@@ -441,3 +441,91 @@ td {
   font-weight: 700;
   color: var(--danger);
 }
+
+select {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  box-sizing: border-box;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--background);
+  color: var(--text);
+  font-size: 16px;
+}
+
+select:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.wizard-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+  margin: 16px 0;
+}
+
+.wizard-steps form {
+  display: inline;
+}
+
+.wizard-step {
+  margin-top: 0;
+  padding: 8px 12px;
+}
+
+.wizard-step-current {
+  border-color: var(--primary);
+  font-weight: 700;
+}
+
+.badge-done {
+  color: var(--success);
+  border-color: var(--success);
+}
+
+.badge-attention {
+  color: var(--warning);
+  border-color: var(--warning);
+}
+
+.badge-todo {
+  color: var(--muted);
+}
+
+.copy-block pre {
+  white-space: pre-wrap;
+  word-break: break-word;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 12px;
+  background: var(--background);
+  font-size: 14px;
+}
+
+.copy-button {
+  margin-top: 8px;
+  padding: 8px 14px;
+}
+
+.copy-status {
+  color: var(--success);
+  font-weight: 600;
+  margin-left: 8px;
+}
+
+code {
+  word-break: break-all;
+}
+
+a {
+  color: var(--primary);
+}
+
+.dns-table {
+  min-width: 760px;
+}

@@ -48,6 +48,7 @@ def test_migrator_applies_initial_schema_to_empty_database(tmp_path: Path) -> No
         "0002",
         "0003",
         "0004",
+        "0005",
     ]
 
 
@@ -183,7 +184,7 @@ def test_migrator_aborts_when_database_has_newer_version(tmp_path: Path) -> None
         database.connection.execute(
             "INSERT INTO schema_migrations(version, name, checksum, applied_at) "
             "VALUES (?, ?, ?, ?)",
-            ("0005", "future", "checksum", "2026-12-08T12:00:00Z"),
+            ("0006", "future", "checksum", "2026-12-08T12:00:00Z"),
         )
 
         with pytest.raises(ProgrammerError, match="newer"):
