@@ -14,6 +14,7 @@ from mailer.application.sending_types import (
     HOURLY_WINDOW,
     IDLE_DAILY_CAP,
     IDLE_HOURLY_CAP,
+    IDLE_LICENSE_DOMAIN_MISMATCH,
     IDLE_LICENSE_SUSPENDED,
     IDLE_NOT_CONFIGURED,
     IDLE_PAUSED,
@@ -93,6 +94,10 @@ def tick(deps: SendingDeps) -> TickReport:
     user_config = deps.user_config.current()
     if user_config is None:
         return TickReport(idle_reason=IDLE_NOT_CONFIGURED)
+    if not deps.runtime.license_provider.allows_sending_from(
+        user_config.business_domain.value
+    ):
+        return TickReport(idle_reason=IDLE_LICENSE_DOMAIN_MISMATCH)
     first_send_day = ensure_first_send_day(deps, state, now)
     replanned = replan_overdue(deps)
     config = scheduler_config_with_cap(deps.pacing.scheduler_config, user_config)
@@ -115,7 +120,8 @@ def tick(deps: SendingDeps) -> TickReport:
         suppressed=len(outcome.suppressed),
         replanned=replanned,
         released=counts.released,
-        idle_reason=daily_cap_reason(deps, outcome, day_start, day_end, cap),
+        idle_reason=counts.stopped_reason
+        or daily_cap_reason(deps, outcome, day_start, day_end, cap),
     )
 
 
@@ -174,6 +180,12 @@ def process_claimed(
     counts = TickCounts()
     stopped = False
     for claimed in outcome.claimed:
+        if not stopped and deps.runtime.license_provider.status() is (
+            LicenseStatus.SUSPENDED
+        ):
+            counts.configuration_code = IDLE_LICENSE_SUSPENDED
+            counts.stopped_reason = IDLE_LICENSE_SUSPENDED
+            stopped = True
         if stopped:
             release_claim(deps, claimed, now, counts)
             continue

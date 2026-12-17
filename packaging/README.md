@@ -79,4 +79,7 @@ warning.
   second one.
 - Overrides for support and testing: `CLAIMS_MAILER_APP_DATA` (data folder),
   `CLAIMS_MAILER_NO_BROWSER=1` (do not open a browser),
-  `CLAIMS_MAILER_GATEWAY=fake` (record mail locally, send nothing).
+  `CLAIMS_MAILER_GATEWAY=fake` (record mail locally, send nothing),
+  `CLAIMS_MAILER_ACCOUNT_SERVICE_URL` (account service base URL; defaults to
+  the placeholder `https://accounts.example.com` until the real domain exists,
+  so first run shows the account wizard and sending stays off).

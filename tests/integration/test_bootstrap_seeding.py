@@ -7,6 +7,7 @@ from mailer.bootstrap import (
     DEFAULT_TEMPLATE_BODY,
     DEFAULT_TEMPLATE_SUBJECT,
     open_database,
+    user_config_service,
 )
 from mailer.config import Settings, settings_from_mapping
 from mailer.domain.records import UserRole
@@ -19,7 +20,9 @@ CLIENT = EmailAddress("client@example.com")
 DEVELOPER = EmailAddress("developer@example.com")
 
 
-def settings_for(tmp_path: Path, admin_hash: str = "") -> Settings:
+def settings_for(
+    tmp_path: Path, admin_hash: str = "", account_service_url: str = ""
+) -> Settings:
     values = {
         "SEND_TIMEZONE": "UTC",
         "POSTAL_ADDRESS": "1 Main Street, Springfield, IL 62701",
@@ -36,6 +39,8 @@ def settings_for(tmp_path: Path, admin_hash: str = "") -> Settings:
     }
     if admin_hash:
         values["ADMIN_PASSWORD_HASH"] = admin_hash
+    if account_service_url:
+        values["ACCOUNT_SERVICE_URL"] = account_service_url
     return settings_from_mapping(values)
 
 
@@ -93,3 +98,19 @@ def test_developer_is_seeded_only_with_a_password_hash(tmp_path: Path) -> None:
     assert developer is not None
     assert developer.role is UserRole.DEVELOPER
     assert developer.password_hash == "hash-two"
+
+
+def test_account_gate_mode_seeds_no_placeholder_identity(tmp_path: Path) -> None:
+    settings = settings_for(
+        tmp_path, account_service_url="https://accounts.example.test"
+    )
+    database = open_database(settings, FakeClock(NOW))
+    try:
+        client = SqliteUserRepository(database).get_by_email(CLIENT)
+        config = user_config_service(settings, database, FakeClock(NOW)).current()
+        template = SqliteTemplateRepository(database).get()
+    finally:
+        database.close()
+    assert client is None
+    assert config is None
+    assert template is not None

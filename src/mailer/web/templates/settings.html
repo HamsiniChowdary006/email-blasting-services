@@ -16,6 +16,11 @@
 {% if notice %}
 <p class="notice" role="status">{{ notice }}</p>
 {% endif %}
+{% if license_warning %}
+<div class="banner banner-danger" role="alert">
+<p>{{ license_warning }}</p>
+</div>
+{% endif %}
 {% if not_configured %}
 <div class="banner banner-warning" role="alert">
 <p>{{ not_configured }}</p>

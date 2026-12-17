@@ -189,19 +189,28 @@ def worker_stale(deps: "AppDeps", age: float | None) -> bool:
 
 def health_payload(deps: "AppDeps") -> dict[str, object]:
     database_ok = deps.database_ping()
-    license_active = login_available(deps.auth)
+    gate = deps.account_gate
+    if gate.enabled:
+        gate_state = gate.state()
+        license_active = gate_state.can_send and login_available(deps.auth)
+        license_label = gate_state.kind.value
+    else:
+        license_active = login_available(deps.auth)
+        license_label = "active" if license_active else "suspended"
     age = worker_heartbeat_age(deps)
     degraded = not database_ok or not license_active or worker_stale(deps, age)
     return {
         "database": "ok" if database_ok else "error",
         "worker_heartbeat_age_seconds": age,
-        "license": "active" if license_active else "suspended",
+        "license": license_label,
         "status": "degraded" if degraded else "ok",
     }
 
 
 def make_login_page(deps: "AppDeps") -> Callable[[Request], Response]:
     def login_page(request: Request) -> Response:
+        if deps.account_gate.enabled:
+            return RedirectResponse("/setup", status_code=REDIRECT_STATUS)
         raw_session_id = request.cookies.get(SESSION_COOKIE, "")
         if raw_session_id:
             result = validate_session(deps.auth, raw_session_id)
@@ -217,8 +226,10 @@ def make_login_page(deps: "AppDeps") -> Callable[[Request], Response]:
     return login_page
 
 
-def make_login_submit(deps: "AppDeps") -> Callable[..., HTMLResponse]:
-    def login_submit(request: Request, email: str = Form("")) -> HTMLResponse:
+def make_login_submit(deps: "AppDeps") -> Callable[..., Response]:
+    def login_submit(request: Request, email: str = Form("")) -> Response:
+        if deps.account_gate.enabled:
+            return RedirectResponse("/setup", status_code=REDIRECT_STATUS)
         request_otp(deps.auth, email, client_ip(request))
         page = LoginPage("code", email=email.strip(), notice=messages.GENERIC_CODE_SENT)
         return render_login(deps, request, page)
@@ -230,6 +241,8 @@ def make_login_verify(deps: "AppDeps") -> Callable[..., Response]:
     def login_verify(
         request: Request, email: str = Form(""), code: str = Form("")
     ) -> Response:
+        if deps.account_gate.enabled:
+            return RedirectResponse("/setup", status_code=REDIRECT_STATUS)
         result = verify_otp(deps.auth, email, code, client_ip(request))
         if isinstance(result, Ok):
             response = RedirectResponse("/", status_code=REDIRECT_STATUS)

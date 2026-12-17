@@ -371,3 +371,22 @@ def test_invalid_user_config_seed_names_the_setting(variable: str, value: str) -
         settings_from_mapping(values)
 
     assert variable in str(raised.value)
+
+
+def test_account_service_url_accepts_https_and_localhost_http() -> None:
+    values = valid_mapping()
+    values["ACCOUNT_SERVICE_URL"] = "https://accounts.example.com/"
+    assert (
+        settings_from_mapping(values).account_service_url
+        == "https://accounts.example.com"
+    )
+    values["ACCOUNT_SERVICE_URL"] = "http://127.0.0.1:8100"
+    assert settings_from_mapping(values).account_service_url == "http://127.0.0.1:8100"
+
+
+def test_account_service_url_rejects_plain_http_remote() -> None:
+    values = valid_mapping()
+    values["ACCOUNT_SERVICE_URL"] = "http://accounts.example.com"
+    with pytest.raises(ConfigurationError) as raised:
+        settings_from_mapping(values)
+    assert "ACCOUNT_SERVICE_URL" in str(raised.value)

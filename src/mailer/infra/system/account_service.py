@@ -1,0 +1,300 @@
+import base64
+import json
+import urllib.error
+import urllib.request
+from datetime import datetime
+from typing import Callable, Mapping
+
+from mailer.domain.account import (
+    AccountGrant,
+    AccountProfile,
+    AccountServiceError,
+    AccountServiceErrorKind,
+    AccountStatus,
+    DocumentUpload,
+    DomainProof,
+    LicenseGrant,
+    SignupDetails,
+)
+from mailer.domain.errors import Err, Ok, Result
+from mailer.infra.system.license_token import (
+    ED25519_PUBLIC_KEY_BYTES,
+    decode_base64,
+)
+
+Transport = Callable[[str, str, dict[str, str], bytes], tuple[int, bytes]]
+TIMEOUT_SECONDS = 3.0
+HTTP_OK = 200
+HTTP_CREATED = 201
+
+KIND_BY_CODE = {
+    "invalid_code": AccountServiceErrorKind.INVALID_CODE,
+    "no_challenge": AccountServiceErrorKind.INVALID_CODE,
+    "code_expired": AccountServiceErrorKind.EXPIRED_CODE,
+    "not_approved": AccountServiceErrorKind.FORBIDDEN,
+    "license_revoked": AccountServiceErrorKind.FORBIDDEN,
+    "rate_limited": AccountServiceErrorKind.RATE_LIMITED,
+    "email_taken": AccountServiceErrorKind.CONFLICT,
+    "domain_already_verified": AccountServiceErrorKind.CONFLICT,
+    "account_not_found": AccountServiceErrorKind.NOT_FOUND,
+    "bad_account_token": AccountServiceErrorKind.UNAUTHORIZED,
+    "otp_delivery_failed": AccountServiceErrorKind.DELIVERY_FAILED,
+    "email_not_verified": AccountServiceErrorKind.FORBIDDEN,
+}
+
+
+def urllib_transport(
+    method: str, url: str, headers: dict[str, str], body: bytes
+) -> tuple[int, bytes]:
+    request = urllib.request.Request(
+        url, data=body if body else None, headers=headers, method=method
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
+            return int(response.status), response.read()
+    except urllib.error.HTTPError as error:
+        return int(error.code), error.read()
+
+
+class HttpAccountService:
+    def __init__(self, base_url: str, transport: Transport | None = None) -> None:
+        self._base_url = base_url.rstrip("/")
+        self._transport = transport if transport is not None else urllib_transport
+
+    def signup(
+        self, details: SignupDetails
+    ) -> Result[AccountGrant, AccountServiceError]:
+        body = {
+            "name": details.name,
+            "business_name": details.business_name,
+            "business_email": details.business_email,
+            "sending_domain": details.sending_domain,
+            "intended_use": details.intended_use,
+        }
+        return self.grant_result(self.call("POST", "/accounts", body))
+
+    def request_login_code(self, email: str) -> Result[None, AccountServiceError]:
+        result = self.call("POST", "/accounts/login/request", {"email": email})
+        return none_result(result)
+
+    def verify_email_code(
+        self, account_id: int, code: str
+    ) -> Result[AccountGrant, AccountServiceError]:
+        path = f"/accounts/{account_id}/verify-email"
+        return self.grant_result(self.call("POST", path, {"code": code}))
+
+    def fetch_account(
+        self, account_id: int, account_token: str
+    ) -> Result[AccountProfile, AccountServiceError]:
+        result = self.call("GET", f"/accounts/{account_id}", None, account_token)
+        if isinstance(result, Err):
+            return result
+        profile = profile_from(result.value)
+        if profile is None:
+            return Err(bad_response())
+        return Ok(profile)
+
+    def verify_domain(
+        self, account_id: int, account_token: str
+    ) -> Result[AccountGrant, AccountServiceError]:
+        path = f"/accounts/{account_id}/verify-domain"
+        result = self.call("POST", path, {}, account_token)
+        return self.grant_result(result, account_token)
+
+    def evaluate(
+        self, account_id: int, account_token: str
+    ) -> Result[AccountGrant, AccountServiceError]:
+        path = f"/accounts/{account_id}/evaluate"
+        result = self.call("POST", path, {}, account_token)
+        return self.grant_result(result, account_token)
+
+    def upload_document(
+        self, account_id: int, account_token: str, upload: DocumentUpload
+    ) -> Result[None, AccountServiceError]:
+        body = {
+            "kind": upload.kind,
+            "filename": upload.filename,
+            "content_type": upload.content_type,
+            "content_base64": base64.b64encode(upload.content).decode(),
+        }
+        path = f"/accounts/{account_id}/documents"
+        return none_result(self.call("POST", path, body, account_token))
+
+    def issue_license(
+        self, account_id: int, account_token: str
+    ) -> Result[LicenseGrant, AccountServiceError]:
+        path = f"/accounts/{account_id}/license"
+        return license_result(self.call("POST", path, {}, account_token))
+
+    def refresh_license(
+        self, account_id: int, account_token: str, license_token: str
+    ) -> Result[LicenseGrant, AccountServiceError]:
+        path = f"/accounts/{account_id}/license/refresh"
+        body = {"license_token": license_token}
+        return license_result(self.call("POST", path, body, account_token))
+
+    def public_key(self) -> Result[bytes, AccountServiceError]:
+        result = self.call("GET", "/license/public-key", None)
+        if isinstance(result, Err):
+            return result
+        if result.value.get("algorithm") != "EdDSA":
+            return Err(bad_response())
+        key = decode_base64(text_value(result.value, "public_key"))
+        if key is None or len(key) != ED25519_PUBLIC_KEY_BYTES:
+            return Err(bad_response())
+        return Ok(key)
+
+    def grant_result(
+        self,
+        result: Result[dict[str, object], AccountServiceError],
+        fallback_token: str = "",
+    ) -> Result[AccountGrant, AccountServiceError]:
+        if isinstance(result, Err):
+            return result
+        grant = grant_from(result.value, fallback_token)
+        if grant is None:
+            return Err(bad_response())
+        return Ok(grant)
+
+    def call(
+        self,
+        method: str,
+        path: str,
+        body: Mapping[str, object] | None,
+        account_token: str = "",
+    ) -> Result[dict[str, object], AccountServiceError]:
+        headers = {"Accept": "application/json"}
+        payload = b""
+        if body is not None:
+            payload = json.dumps(body).encode()
+            headers["Content-Type"] = "application/json"
+        if account_token:
+            headers["Authorization"] = f"Bearer {account_token}"
+        try:
+            status, raw = self._transport(
+                method, self._base_url + path, headers, payload
+            )
+        except OSError:
+            return Err(
+                AccountServiceError(
+                    AccountServiceErrorKind.UNREACHABLE,
+                    "unreachable",
+                    "The account service could not be reached.",
+                )
+            )
+        return parse_response(status, raw)
+
+
+def parse_response(
+    status: int, raw: bytes
+) -> Result[dict[str, object], AccountServiceError]:
+    try:
+        parsed: object = json.loads(raw) if raw else {}
+    except ValueError:
+        return Err(bad_response())
+    if not isinstance(parsed, dict):
+        return Err(bad_response())
+    if status in (HTTP_OK, HTTP_CREATED):
+        return Ok(parsed)
+    return Err(error_from(status, parsed))
+
+
+def error_from(status: int, parsed: dict[str, object]) -> AccountServiceError:
+    code = text_value(parsed, "error") or f"http_{status}"
+    message = text_value(parsed, "message") or "The account service refused."
+    kind = KIND_BY_CODE.get(code, kind_for_status(status))
+    return AccountServiceError(kind, code, message)
+
+
+def kind_for_status(status: int) -> AccountServiceErrorKind:
+    mapping = {
+        401: AccountServiceErrorKind.UNAUTHORIZED,
+        403: AccountServiceErrorKind.FORBIDDEN,
+        404: AccountServiceErrorKind.NOT_FOUND,
+        409: AccountServiceErrorKind.CONFLICT,
+        422: AccountServiceErrorKind.VALIDATION,
+        429: AccountServiceErrorKind.RATE_LIMITED,
+    }
+    return mapping.get(status, AccountServiceErrorKind.BAD_RESPONSE)
+
+
+def bad_response() -> AccountServiceError:
+    return AccountServiceError(
+        AccountServiceErrorKind.BAD_RESPONSE,
+        "bad_response",
+        "The account service sent an unexpected reply.",
+    )
+
+
+def none_result(
+    result: Result[dict[str, object], AccountServiceError],
+) -> Result[None, AccountServiceError]:
+    if isinstance(result, Err):
+        return result
+    return Ok(None)
+
+
+def license_result(
+    result: Result[dict[str, object], AccountServiceError],
+) -> Result[LicenseGrant, AccountServiceError]:
+    if isinstance(result, Err):
+        return result
+    token = text_value(result.value, "license_token")
+    if not token:
+        return Err(bad_response())
+    return Ok(LicenseGrant(token, parse_datetime(result.value.get("expires_at"))))
+
+
+def parse_datetime(value: object) -> datetime | None:
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        return datetime.fromisoformat(value)
+    except ValueError:
+        return None
+
+
+def grant_from(parsed: dict[str, object], fallback_token: str) -> AccountGrant | None:
+    profile = profile_from(parsed)
+    token = text_value(parsed, "account_token") or fallback_token
+    if profile is None or not token:
+        return None
+    return AccountGrant(profile, token, proof_from(parsed.get("domain_proof")))
+
+
+def profile_from(parsed: dict[str, object]) -> AccountProfile | None:
+    try:
+        status = AccountStatus(text_value(parsed, "status"))
+    except ValueError:
+        return None
+    account_id = parsed.get("account_id")
+    if isinstance(account_id, bool) or not isinstance(account_id, int):
+        return None
+    if account_id <= 0 or not text_value(parsed, "sending_domain"):
+        return None
+    return AccountProfile(
+        account_id=account_id,
+        name=text_value(parsed, "name"),
+        business_name=text_value(parsed, "business_name"),
+        business_email=text_value(parsed, "business_email"),
+        sending_domain=text_value(parsed, "sending_domain"),
+        status=status,
+        email_verified=parsed.get("email_verified") is True,
+        domain_verified=parsed.get("domain_verified") is True,
+        decision_reason=text_value(parsed, "decision_reason"),
+    )
+
+
+def proof_from(value: object) -> DomainProof | None:
+    if not isinstance(value, dict):
+        return None
+    txt_name = text_value(value, "txt_name")
+    txt_value = text_value(value, "txt_value")
+    if not txt_name or not txt_value:
+        return None
+    return DomainProof(txt_name, txt_value)
+
+
+def text_value(parsed: dict[str, object], name: str) -> str:
+    value = parsed.get(name)
+    return value if isinstance(value, str) else ""

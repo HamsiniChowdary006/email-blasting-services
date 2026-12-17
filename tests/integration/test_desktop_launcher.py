@@ -49,6 +49,7 @@ def test_launcher_serves_ui_on_random_local_port_and_shuts_down(
         assert opener.urls == [handle.url]
         health_status, health_body = get(f"{handle.url}/healthz")
         login_status, login_body = get(f"{handle.url}/login")
+        setup_status, setup_body = get(f"{handle.url}/setup")
         css_status, _css_body = get(f"{handle.url}/static/app.css")
         runtime = json.loads(paths.runtime_file.read_text(encoding="utf-8"))
         worker_alive = handle.runtime.worker.is_alive()
@@ -56,9 +57,13 @@ def test_launcher_serves_ui_on_random_local_port_and_shuts_down(
         handle.stop()
 
     assert health_status == HTTP_OK
-    assert json.loads(health_body)["status"] == "ok"
+    assert json.loads(health_body)["status"] == "degraded"
+    assert json.loads(health_body)["license"] == "not_signed_in"
     assert login_status == HTTP_OK
-    assert "Claims Mailer" in login_body
+    assert "Create an account" in login_body
+    assert setup_status == HTTP_OK
+    assert "Create an account" in setup_body
+    assert "hello@send.example.com" not in setup_body
     assert css_status == HTTP_OK
     assert runtime == {"url": handle.url}
     assert worker_alive

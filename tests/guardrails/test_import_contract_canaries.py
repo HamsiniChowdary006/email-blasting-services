@@ -148,6 +148,9 @@ def test_composition_roots_may_import_infrastructure() -> None:
     assert not import_violation(
         "mailer.desktop", "mailer.infra.db.database", "composition"
     )
+    assert not import_violation(
+        "mailer.bootstrap_support", "mailer.infra.db.database", "composition"
+    )
     assert import_violation(
         "mailer.resources", "mailer.infra.db.database", "composition"
     )

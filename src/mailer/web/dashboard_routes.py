@@ -11,7 +11,7 @@ from mailer.application.status import status_report
 from mailer.domain.records import CampaignStatus
 from mailer.domain.states import RecipientStatus
 from mailer.domain.values import masked_email
-from mailer.web import messages
+from mailer.web import messages, messages_setup
 from mailer.web.auth_routes import (
     HTTP_OK,
     make_require_client,
@@ -41,9 +41,11 @@ def csv_response(text: str, filename: str) -> Response:
     )
 
 
-def banner_rows(data: DashboardData) -> list[dict[str, str]]:
+def banner_rows(data: DashboardData, gate_banner: str = "") -> list[dict[str, str]]:
     rows: list[dict[str, str]] = []
-    if data.license_suspended:
+    if gate_banner:
+        rows.append({"kind": "danger", "text": gate_banner})
+    elif data.license_suspended:
         rows.append({"kind": "danger", "text": messages.SUSPENDED_MESSAGE})
     if data.configuration_paused:
         rows.append({"kind": "warning", "text": messages.CONFIGURATION_BANNER})
@@ -123,7 +125,9 @@ def dashboard_context(
             "heading": messages.DASHBOARD_HEADING,
             "notice": messages.notice_text(notice_key),
             "notice_error": messages.notice_error_text(notice_key),
-            "banners": banner_rows(data),
+            "banners": banner_rows(
+                data, messages_setup.banner_text(deps.account_gate.state())
+            ),
             "has_campaign": data.campaign is not None,
             "campaign_name": data.campaign.name if data.campaign else "",
             "campaign_id": int(data.campaign.id) if data.campaign else 0,

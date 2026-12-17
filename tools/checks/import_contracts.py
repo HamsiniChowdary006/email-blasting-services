@@ -87,7 +87,12 @@ def third_party_violation(importer: str, imported: str, contract: str) -> bool:
 
 
 COMPOSITION_ROOTS = frozenset(
-    {"mailer.bootstrap", "mailer.desktop", "service.bootstrap"}
+    {
+        "mailer.bootstrap",
+        "mailer.bootstrap_support",
+        "mailer.desktop",
+        "service.bootstrap",
+    }
 )
 
 

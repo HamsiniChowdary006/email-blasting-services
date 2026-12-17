@@ -27,6 +27,7 @@ CLAIM_COUNT_END_NUDGE = timedelta(seconds=1)
 IDLE_PAUSED = "paused"
 IDLE_PAUSED_BY_GUARD = "paused_by_guard"
 IDLE_LICENSE_SUSPENDED = "license_suspended"
+IDLE_LICENSE_DOMAIN_MISMATCH = "license_domain_mismatch"
 IDLE_HOURLY_CAP = "hourly_cap"
 IDLE_DAILY_CAP = "daily_cap"
 IDLE_NOT_CONFIGURED = "not_configured"
@@ -73,6 +74,13 @@ class SendingPacingConfig:
 
 
 @dataclass(frozen=True)
+class SendingAdapters:
+    clock: Clock | None = None
+    rng: Rng | None = None
+    gate: LicenseProvider | None = None
+
+
+@dataclass(frozen=True)
 class SendingDeps:
     stores: SendingStores
     runtime: SendingRuntime
@@ -100,3 +108,4 @@ class TickCounts:
     failed: int = 0
     released: int = 0
     configuration_code: str | None = None
+    stopped_reason: str | None = None

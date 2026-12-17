@@ -10,6 +10,7 @@ from fastapi.responses import RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from mailer.application.account_gate import AccountGateService
 from mailer.application.admin import AdminDeps
 from mailer.application.auth import AuthDeps
 from mailer.application.campaigns_types import CampaignDeps
@@ -36,6 +37,7 @@ from mailer.web.security import (
 )
 from mailer.web.ses_wizard_routes import create_ses_wizard_router
 from mailer.web.settings_routes import create_settings_router
+from mailer.web.setup_routes import create_setup_router
 from mailer.web.unsubscribe_routes import create_unsubscribe_router
 
 HTTP_NOT_FOUND = 404
@@ -60,6 +62,7 @@ class AppDeps:
     status: StatusDeps
     user_config: UserConfigService
     ses_wizard: SesWizardService
+    account_gate: AccountGateService
     cookie_secure: bool
     database_ping: Callable[[], bool]
     worker_heartbeat: Callable[[], datetime | None] | None = None
@@ -75,6 +78,7 @@ def create_app(deps: AppDeps) -> FastAPI:
         openapi_url=None,
     )
     app.include_router(create_auth_router(deps))
+    app.include_router(create_setup_router(deps))
     app.include_router(create_dashboard_router(deps))
     app.include_router(create_campaign_router(deps))
     app.include_router(create_settings_router(deps))

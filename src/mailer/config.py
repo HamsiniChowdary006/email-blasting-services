@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from mailer.config_dotenv import read_dotenv
 from mailer.config_validation import (
+    account_service_url_value,
     boolean_value,
     choice_value,
     clock_time,
@@ -86,6 +87,7 @@ class Settings:
         default="", repr=False, metadata={"secret": True}
     )
     secret_store_path: str = ""
+    account_service_url: str = ""
 
 
 def settings_environment_fields() -> tuple[tuple[str, bool], ...]:
@@ -221,6 +223,7 @@ def _build_settings(
         aws_access_key_id=values.get("AWS_ACCESS_KEY_ID", "").strip(),
         aws_secret_access_key=values.get("AWS_SECRET_ACCESS_KEY", "").strip(),
         secret_store_path=values.get("SECRET_STORE_PATH", "").strip(),
+        account_service_url=auth.account_service_url,
     )
 
 
@@ -236,6 +239,7 @@ class AuthSettings:
     cookie_secure: bool
     admin_password_hash: str
     mailer_gateway: str
+    account_service_url: str
 
 
 def parse_guard_settings(values: Mapping[str, str], issues: list[str]) -> GuardSettings:
@@ -251,6 +255,7 @@ def parse_auth_settings(values: Mapping[str, str], issues: list[str]) -> AuthSet
         boolean_value(values, "COOKIE_SECURE", True, issues),
         values.get("ADMIN_PASSWORD_HASH", "").strip(),
         choice_value(values, "MAILER_GATEWAY", "ses", ("ses", "fake"), issues),
+        account_service_url_value(values, issues),
     )
 
 

@@ -4,6 +4,9 @@ from datetime import date, datetime
 from typing import Mapping, Protocol, Sequence, TypeAlias, TypeVar
 
 from mailer.domain import records
+from mailer.domain.account_ports import AccountService as AccountService
+from mailer.domain.account_ports import LicenseProvider as LicenseProvider
+from mailer.domain.account_ports import LicenseTokenVerifier as LicenseTokenVerifier
 from mailer.domain.errors import Result, SendError
 from mailer.domain.import_types import (
     ImportFailure,
@@ -83,10 +86,6 @@ class MailGateway(Protocol):
     def send(
         self, message: OutgoingMessage
     ) -> Result[ProviderMessageId, SendError]: ...
-
-
-class LicenseProvider(Protocol):
-    def status(self) -> LicenseStatus: ...
 
 
 class PasswordHasher(Protocol):

@@ -1,7 +1,7 @@
 import math
 from datetime import time
 from typing import Mapping
-from urllib.parse import urlsplit
+from urllib.parse import SplitResult, urlsplit
 
 MIN_UNSUBSCRIBE_SECRET_LENGTH = 32
 MAX_EMAIL_LENGTH = 254
@@ -222,3 +222,40 @@ def validate_ramp(
 ) -> None:
     if any(cap > daily_cap for cap in ramp_caps):
         issues.append("RAMP_CAPS: Keep every ramp value at or below DAILY_CAP.")
+
+
+def account_service_url_value(values: Mapping[str, str], issues: list[str]) -> str:
+    value = values.get("ACCOUNT_SERVICE_URL", "").strip().rstrip("/")
+    if not value:
+        return ""
+    if not valid_account_service_url(value):
+        issues.append(
+            "ACCOUNT_SERVICE_URL: Use an https URL, or http on localhost "
+            "for local development."
+        )
+        return ""
+    return value
+
+
+def valid_account_service_url(value: str) -> bool:
+    try:
+        parsed = urlsplit(value)
+        port = parsed.port
+    except ValueError:
+        return False
+    if not clean_url_parts(parsed, port):
+        return False
+    if parsed.scheme == "https":
+        return True
+    return parsed.scheme == "http" and parsed.hostname in (
+        "localhost",
+        "127.0.0.1",
+    )
+
+
+def clean_url_parts(parsed: SplitResult, port: int | None) -> bool:
+    if not parsed.hostname or parsed.username or parsed.password:
+        return False
+    if parsed.query or parsed.fragment:
+        return False
+    return port is None or 0 < port <= MAX_URL_PORT
