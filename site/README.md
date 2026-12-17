@@ -1,0 +1,36 @@
+# Download site
+
+Static product and download site. No build step, no external assets, no
+CDN fonts, no trackers: plain HTML, one stylesheet, two scripts, and
+`release-manifest.json`.
+
+## Shape (Cloudflare Pages + R2)
+
+- Cloudflare Pages serves this `site/` directory as-is on the product
+  domain. `site/_headers` carries the security headers Pages applies.
+- The Windows installer lives in an R2 bucket bound to the `downloads`
+  subdomain of the same domain, under the exact filename in
+  `release-manifest.json`. R2 egress is free, so downloads cost ~nothing.
+- `assets/config.js` is the single place the domain, support email and
+  download base URL are defined, plus the two launch-gate flags
+  (`repoPrivateConfirmed`, `downloadEnabled`). Until the real domain is
+  supplied it holds a clearly marked placeholder, and the pages say the
+  domain is to be announced instead of showing it.
+- `release-manifest.json` is generated from the built installer by
+  `python -m tools.site.release_manifest` (see
+  `docs/RELEASE_CHECKLIST.md`). Never edit its checksum or size by hand.
+- The download button is rendered by `assets/site.js` only when the
+  config gate, the private-repo confirmation and the manifest all agree
+  the download is enabled and a checksum is published. Otherwise the
+  button stays disabled with an explanation. `make check` enforces the
+  same gate statically, so a live installer link cannot be committed
+  before the repository is private.
+
+## Local preview
+
+```bash
+python -m http.server --directory site 8000
+```
+
+Then open <http://127.0.0.1:8000/>. The download stays disabled in
+preview, exactly as it does before launch.

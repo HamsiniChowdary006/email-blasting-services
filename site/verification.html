@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Account verification — Claims Mailer</title>
+<meta name="description" content="How Claims Mailer verifies accounts, including the documents asked for in manual review.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/config.js" defer></script>
+<script src="assets/site.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to main content</a>
+<header>
+<a class="brand" href="index.html">Claims Mailer</a>
+<nav aria-label="Site">
+<ul>
+<li><a href="index.html">Download</a></li>
+<li><a href="verification.html" aria-current="page">Account verification</a></li>
+<li><a href="ses-setup.html">SES setup</a></li>
+<li><a href="rules.html">Sending rules</a></li>
+<li><a href="support.html">Support</a></li>
+</ul>
+</nav>
+</header>
+<main id="main">
+<h1>Account verification</h1>
+<p class="lede">Verification is what keeps this service usable for real
+businesses and useless to scammers. Nobody can send until their account is
+approved — there are no shortcuts and no pre-approved accounts.</p>
+
+<h2>What you provide at signup</h2>
+<ul>
+<li>Your name and business name.</li>
+<li>A business email address you can receive mail at.</li>
+<li>The domain you will send from.</li>
+<li>What you intend to send, in plain words.</li>
+</ul>
+
+<h2>What is checked automatically</h2>
+<ul>
+<li><strong>Email ownership:</strong> a one-time code sent to your signup
+email.</li>
+<li><strong>Domain ownership:</strong> a DNS TXT record we give you to add
+to your sending domain. Only someone who controls the domain can do this.</li>
+<li><strong>Consistency:</strong> your business email should belong to the
+same domain you send from; disposable email addresses are rejected.</li>
+<li><strong>Domain history:</strong> how long the domain has existed and
+whether it has a live website.</li>
+<li><strong>Impersonation screening:</strong> your business and display
+names are checked against government, bank and major-brand names. See the
+<a href="rules.html">sending rules</a>.</li>
+</ul>
+<p>Low-risk accounts are approved automatically. High-risk signups are
+rejected automatically. Everything in between goes to manual review.</p>
+
+<h2>Manual review (the grey zone)</h2>
+<p>If your account lands in the grey zone, automated checks alone will not
+approve it. A person reviews these documents before any licence is
+issued:</p>
+<ul>
+<li>Government-issued ID for the person signing up.</li>
+<li>Business registration for the business named on the account.</li>
+<li>Authorisation proof that you may act for the business and its sending
+domain.</li>
+<li>A sample email of what you intend to send, checked manually.</li>
+</ul>
+<p>Your account stays in a pending-review state until that check is done.
+Only approved accounts receive a licence token, and a licence can be
+revoked if the <a href="rules.html">sending rules</a> are broken.</p>
+
+<h2>What verification never sees</h2>
+<p>The account service never sees your recipients, your templates or your
+AWS credentials. Those stay on your PC. It holds your account details,
+verification outcome and licence state, and keeps an audit log of account
+events.</p>
+
+<h2>If you are rejected or stuck</h2>
+<p>Contact <span data-support-email>the support address published here at
+launch</span> from your signup email address and explain what you send and
+from which domain. Never send your password, one-time codes or AWS secret
+keys — support will never ask for them.</p>
+</main>
+<footer>
+<p>Claims Mailer — download only from <span data-site-domain>this site</span>.
+Questions: <span data-support-email>the support address published here at launch</span>.</p>
+</footer>
+</body>
+</html>
