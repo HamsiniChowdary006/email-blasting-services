@@ -6,7 +6,7 @@ import urllib.request
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from mailer.domain.errors import Err, ErrorClass, Ok, Result, SendError
+from mailer.domain.errors import Ok, Result, SendError
 
 DNS_SERVER = "8.8.8.8"
 DNS_PORT = 53
@@ -33,28 +33,8 @@ class FakeOtpMailer:
         self.sent.append(SentOtp(email, code))
         return Ok(None)
 
-
-class StubOtpMailer:
-    def __init__(self, provider: str, api_key_present: bool) -> None:
-        self.provider = provider
-        self.api_key_present = api_key_present
-
-    def deliver_otp(self, email: str, code: str) -> Result[None, SendError]:
-        if not self.api_key_present:
-            return Err(
-                SendError(
-                    ErrorClass.CONFIGURATION,
-                    "otp_provider_not_configured",
-                    f"{self.provider} OTP delivery is not configured.",
-                )
-            )
-        return Err(
-            SendError(
-                ErrorClass.CONFIGURATION,
-                "otp_provider_not_wired",
-                f"{self.provider} OTP delivery adapter is not wired yet.",
-            )
-        )
+    def dev_code(self, code: str) -> str | None:
+        return None
 
 
 class FakeDnsResolver:

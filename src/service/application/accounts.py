@@ -52,7 +52,10 @@ def signup(deps: ServiceDeps, request: SignupRequest) -> Result[SignupGrant, Fai
     delivered = send_otp(deps, account, now)
     if isinstance(delivered, Err):
         return delivered
-    return Ok(SignupGrant(account, token, txt_name(account), txt_value(account)))
+    grant = SignupGrant(
+        account, token, txt_name(account), txt_value(account), delivered.value
+    )
+    return Ok(grant)
 
 
 def validate_signup(deps: ServiceDeps, request: SignupRequest) -> Err[Failure] | None:
@@ -87,7 +90,9 @@ def new_account(request: SignupRequest, proof: str, token: str) -> NewAccount:
     )
 
 
-def request_login_otp(deps: ServiceDeps, email: str, ip: str) -> Result[None, Failure]:
+def request_login_otp(
+    deps: ServiceDeps, email: str, ip: str
+) -> Result[str | None, Failure]:
     config = deps.config
     if not deps.rate_limiter.allow(
         f"otp-request:{ip}", config.signup_ip_limit, config.signup_window_seconds
@@ -101,7 +106,7 @@ def request_login_otp(deps: ServiceDeps, email: str, ip: str) -> Result[None, Fa
 
 def send_otp(
     deps: ServiceDeps, account: Account, now: datetime
-) -> Result[None, Failure]:
+) -> Result[str | None, Failure]:
     code = deps.secrets.numeric_code(deps.config.otp_digits)
     expiry = now + timedelta(minutes=deps.config.otp_expiry_minutes)
     deps.otps.create(
@@ -114,7 +119,7 @@ def send_otp(
             FailureKind.DELIVERY_FAILED, "otp_delivery_failed", "Code not delivered."
         )
     audit(deps, account, "account", "otp_sent", "channel=email")
-    return Ok(None)
+    return Ok(deps.mailer.dev_code(code))
 
 
 def verify_email_otp(

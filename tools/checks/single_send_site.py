@@ -21,6 +21,12 @@ SES_METHODS = {
     "get_identity_dkim_attributes",
 }
 GATEWAY_VARIABLES = {"gateway", "mail_gateway"}
+SES_CALL_SITES = frozenset(
+    {
+        "src/mailer/infra/mail/ses_gateway.py",
+        "src/service/infra/otp_mail.py",
+    }
+)
 
 
 def inspect_source(path: Path, root: Path) -> list[str]:
@@ -39,10 +45,11 @@ def inspect_call(node: ast.Call, filename: str) -> list[str]:
         return []
     method = node.func.attr
     failures: list[str] = []
-    if method in SES_METHODS and filename != ("src/mailer/infra/mail/ses_gateway.py"):
+    if method in SES_METHODS and filename not in SES_CALL_SITES:
         failures.append(
             f"{filename}:{node.lineno}: Call SES only from "
-            "infra/mail/ses_gateway.py instead."
+            "mailer/infra/mail/ses_gateway.py (campaign mail) or "
+            "service/infra/otp_mail.py (account OTP mail) instead."
         )
     if method == "send" and is_gateway_call(node.func.value):
         allowed = (
@@ -64,11 +71,13 @@ def is_gateway_call(node: ast.expr) -> bool:
 
 
 def check(root: Path) -> list[str]:
-    source_root = root / "src" / "mailer"
-    if not source_root.exists():
-        return []
-    return [
-        failure
-        for path in source_root.rglob("*.py")
-        for failure in inspect_source(path, root)
-    ]
+    failures: list[str] = []
+    for package in ("mailer", "service"):
+        source_root = root / "src" / package
+        if source_root.exists():
+            failures.extend(
+                failure
+                for path in source_root.rglob("*.py")
+                for failure in inspect_source(path, root)
+            )
+    return failures

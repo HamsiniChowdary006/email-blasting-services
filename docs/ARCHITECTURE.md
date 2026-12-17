@@ -429,3 +429,7 @@ CI jobs) cannot be pushed by Muse. Unblocking requires the owner to grant
 Workflows read/write to the app or paste the workflow via the web editor. The
 repository is made private before any download goes live; the download site is the
 only public surface.
+
+### 18.7 Account OTP delivery (ADR-20)
+
+Signup and login codes are emailed by the account service through the `OtpMailer` port, selected by `SERVICE_OTP_PROVIDER`: `resend` (stdlib HTTPS), `ses` (boto3 SES v2 in our account), `dev` (localhost only; code logged and returned as `dev_code`, startup refuses a non-loopback bind) or `fake` (tests). Real providers fail closed at startup when key, sender or region is missing. OTP mail is transactional account mail, not campaign mail: it never passes through `application/sending.py`, carries no unsubscribe footer and is outside the daily cap; the `single_send_site` check allows SES calls only in the campaign gateway and in `service/infra/otp_mail.py`. Operator settings are in RUNBOOK section 14.

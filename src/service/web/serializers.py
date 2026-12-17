@@ -19,11 +19,14 @@ def account_json(account: Account) -> dict[str, object]:
 
 
 def signup_json(grant: SignupGrant) -> dict[str, object]:
-    return {
+    body: dict[str, object] = {
         **account_json(grant.account),
         "account_token": grant.account_token,
         "domain_proof": {"txt_name": grant.txt_name, "txt_value": grant.txt_value},
     }
+    if grant.dev_code is not None:
+        body["dev_code"] = grant.dev_code
+    return body
 
 
 def evaluation_json(evaluation: Evaluation) -> dict[str, object]:

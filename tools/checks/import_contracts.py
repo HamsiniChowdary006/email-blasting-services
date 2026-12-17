@@ -14,7 +14,7 @@ LAYER_FORBIDDEN = {
     "service.infra": {"service.application", "service.web"},
 }
 THIRD_PARTY_ALLOWED_PREFIXES = {
-    "boto3": ("mailer.infra.mail.ses_gateway",),
+    "boto3": ("mailer.infra.mail.ses_gateway", "service.infra.otp_mail"),
     "sqlite3": ("mailer.infra.db", "service.infra.db", "service.infra.repositories"),
     "openpyxl": ("mailer.infra.files",),
     "csv": ("mailer.infra.files",),

@@ -77,7 +77,10 @@ def register_login_request(router: APIRouter, deps: ServiceDeps) -> None:
         )
         if isinstance(result, Err):
             return parsing.failure_response(result.error)
-        return JSONResponse({"status": "code_sent_if_account_exists"})
+        response_body: dict[str, object] = {"status": "code_sent_if_account_exists"}
+        if result.value is not None:
+            response_body["dev_code"] = result.value
+        return JSONResponse(response_body)
 
 
 def register_login_verify(router: APIRouter, deps: ServiceDeps) -> None:
