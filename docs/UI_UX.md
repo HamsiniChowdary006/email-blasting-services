@@ -13,13 +13,37 @@ Companion to `PRD.md` (what) and `ARCHITECTURE.md` (how). This document defines 
 
 ## 2. Visual system
 
-- **Layout:** single centered column, max width 880px, generous spacing (8px base grid). Top bar with the app name, a step indicator, a Status link and a menu.
-- **Type:** system UI font stack. Body 16px, line height 1.5. Headings 24px and 18px. Monospace only for counts and times in tables.
-- **Color tokens** (light theme, with a dark variant under `prefers-color-scheme`): background, surface, border, text, muted text, primary, success, warning, danger. Contrast at least 4.5:1 for text. Status is never conveyed by color alone; every status has a label and an icon-free text badge.
-- **Buttons:** one primary button per screen. Secondary buttons are outlined. Destructive actions use the danger style and always confirm.
-- **Forms:** labels above fields, errors directly under the field plus a summary at the top for multi-error states. Focus rings always visible.
-- **Responsive:** works from 360px wide up; tables scroll horizontally inside their own container.
-- **Accessibility:** full keyboard operation, semantic headings and landmarks, labels tied to inputs, live regions for progress updates, focus moved to the error summary on failed submit.
+Design language adopted 2026-12-17 from the owner's reference: playful,
+catchy, color-blocked — never a plain grey admin tool. Translate the language,
+never copy reference content or branding.
+
+- **Layout:** single centered column, max width 960px, generous whitespace.
+  Floating pill top bar (white, ink border, hard offset shadow) with the app
+  name, step pills and menu. Soft pink/mint background blobs sit behind the
+  warm off-white page; they are decorative only.
+- **Type:** system UI font stack (no external fonts, works offline). Display
+  headings are huge and extra-bold (h1 up to 54px, tight letter-spacing) with
+  a small pill eyebrow label above ("+ Claims Mailer"). Body 16px, line
+  height 1.55. Monospace only for counts, times and codes.
+- **Color tokens:** warm off-white background `#faf6ef`, ink `#101828`, and
+  vibrant blocks — indigo `#3d40d6`, coral `#ff7a59`, soft pink `#f6c6dd`,
+  mint `#8fe3c0`, burgundy `#571c3a`, navy `#0d1430`. Cards and status items
+  cycle through the block colors (bento style); dashboard counts are
+  oversized numbers. A navy dark variant follows `prefers-color-scheme`.
+  Every text/background pair is at least 4.5:1. Status is never conveyed by
+  color alone; every status has a label and a text badge.
+- **Shape:** rounded corners everywhere (20-24px cards, pill buttons, badges
+  and step indicators, 14px inputs), 1.5px ink borders, hard offset shadows.
+- **Buttons:** pill shaped, one primary (indigo) per screen. Secondary
+  buttons are white pills with ink borders. Destructive actions use the
+  danger style and always confirm.
+- **Forms:** labels above fields, errors directly under the field plus a
+  summary at the top for multi-error states. Focus rings always visible.
+- **Responsive:** works from 360px wide up; tables scroll horizontally
+  inside their own container.
+- **Accessibility:** full keyboard operation, semantic headings and
+  landmarks, labels tied to inputs, live regions for progress updates, focus
+  moved to the error summary on failed submit. Axe zero serious/critical.
 
 ## 3. Navigation and structure
 
