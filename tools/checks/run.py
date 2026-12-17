@@ -5,6 +5,7 @@ from typing import Callable
 from tools.checks import (
     banned_calls,
     deps_allowlist,
+    desktop_packaging,
     env_files,
     import_contracts,
     limits,
@@ -23,6 +24,7 @@ CHECKS: tuple[Callable[[Path], list[str]], ...] = (
     sql_literals.check,
     no_safe_filter.check,
     deps_allowlist.check,
+    desktop_packaging.check,
     env_files.check,
     limits.check,
 )

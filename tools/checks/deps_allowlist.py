@@ -27,7 +27,9 @@ def check(root: Path) -> list[str]:
     project = configuration.get("project", {})
     required = list(project.get("dependencies", []))
     optional = project.get("optional-dependencies", {})
-    development = list(optional.get("dev", []))
+    development = [
+        dependency for group in optional.values() for dependency in list(group)
+    ]
     configured = dependency_names(required + development)
     allowed = {
         f"{match.group(1).lower().replace('_', '-')}=={match.group(2)}"

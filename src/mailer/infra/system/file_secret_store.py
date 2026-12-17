@@ -53,18 +53,22 @@ class FileSecretStore:
         return cast(dict[str, str], parsed)
 
     def write_values(self, values: dict[str, str]) -> None:
-        self._path.parent.mkdir(parents=True, exist_ok=True)
-        temporary = self._path.with_name(self._path.name + ".tmp")
-        descriptor = os.open(
-            temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, OWNER_ONLY
-        )
-        try:
+        write_owner_only(self._path, json.dumps(values, sort_keys=True).encode())
+
+
+def write_owner_only(path: Path, content: bytes) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + ".tmp")
+    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, OWNER_ONLY)
+    try:
+        if hasattr(os, "fchmod"):
             os.fchmod(descriptor, OWNER_ONLY)
-            os.write(descriptor, json.dumps(values, sort_keys=True).encode())
-        finally:
-            os.close(descriptor)
-        os.replace(temporary, self._path)
-        os.chmod(self._path, OWNER_ONLY)
+        os.write(descriptor, content)
+    finally:
+        os.close(descriptor)
+    os.replace(temporary, path)
+    if os.name != "nt":
+        os.chmod(path, OWNER_ONLY)
 
 
 def require_safe_name(name: SecretName) -> None:

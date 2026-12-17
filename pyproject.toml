@@ -32,6 +32,9 @@ dev = [
     "coverage==7.6.12",
     "pip-audit==2.8.0",
 ]
+build = [
+    "pyinstaller==6.21.0",
+]
 
 [tool.setuptools]
 package-dir = {"" = "src"}
