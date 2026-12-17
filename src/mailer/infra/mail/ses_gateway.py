@@ -1,7 +1,4 @@
-from email import policy
-from email.message import EmailMessage
-from email.utils import formataddr
-from typing import Mapping, Protocol, TypedDict, cast, overload
+from typing import Mapping, Protocol, cast, overload
 
 import boto3  # type: ignore[import-untyped]
 from botocore.exceptions import (  # type: ignore[import-untyped]
@@ -26,8 +23,21 @@ from botocore.exceptions import (  # type: ignore[import-untyped]
 
 from mailer.domain.errors import Err, ErrorClass, Ok, Result, SendError
 from mailer.domain.ports import AccountCheck, IdentityCheck, OutgoingMessage
-from mailer.domain.rendering import RenderedMessage
+from mailer.domain.ses_setup import SesAccountSnapshot, SesIdentitySnapshot
 from mailer.domain.values import EmailAddress, ProviderMessageId
+from mailer.infra.mail.ses_gateway_types import (
+    SesAccountResponse,
+    SesContent,
+    SesDestination,
+    SesIdentityResponse,
+    SesSendResponse,
+)
+from mailer.infra.mail.ses_responses import (
+    account_snapshot_from_response,
+    identity_snapshot_from_response,
+    provider_result,
+    raw_mime,
+)
 
 TRANSIENT_CODES = frozenset(
     {
@@ -106,39 +116,6 @@ NETWORK_ERRORS = (
 )
 
 
-class SesRawContent(TypedDict):
-    Data: bytes
-
-
-class SesContent(TypedDict):
-    Raw: SesRawContent
-
-
-class SesDestination(TypedDict):
-    ToAddresses: list[str]
-
-
-class SesSendResponse(TypedDict, total=False):
-    MessageId: str
-
-
-class SesDkimAttributes(TypedDict, total=False):
-    Status: str
-    SigningEnabled: bool
-
-
-class SesIdentityResponse(TypedDict, total=False):
-    VerificationStatus: str
-    VerifiedForSendingStatus: bool
-    DkimAttributes: SesDkimAttributes
-
-
-class SesAccountResponse(TypedDict, total=False):
-    ProductionAccessEnabled: bool
-    SendingEnabled: bool
-    EnforcementStatus: str
-
-
 class SesClient(Protocol):
     @overload
     def send_email(
@@ -174,6 +151,10 @@ class SesClient(Protocol):
 
 
 class SesMailGateway:
+    @property
+    def is_fake(self) -> bool:
+        return False
+
     def __init__(self, client: SesClient, configuration_set: str | None = None) -> None:
         self._client = client
         self._configuration_set = configuration_set
@@ -198,8 +179,37 @@ class SesMailGateway:
     def identity_status(
         self, identity: EmailAddress | str
     ) -> Result[IdentityCheck, SendError]:
+        result = self.setup_identity_status(str(identity))
+        if isinstance(result, Err):
+            return result
+        snapshot = result.value
+        return Ok(
+            IdentityCheck(
+                snapshot.identity,
+                snapshot.verified_for_sending,
+                snapshot.dkim_status,
+                snapshot.verification_status,
+            )
+        )
+
+    def account_status(self) -> Result[AccountCheck, SendError]:
+        result = self.setup_account_status()
+        if isinstance(result, Err):
+            return result
+        snapshot = result.value
+        return Ok(
+            AccountCheck(
+                snapshot.production_access,
+                snapshot.sending_enabled,
+                snapshot.enforcement_status,
+            )
+        )
+
+    def setup_identity_status(
+        self, identity: str
+    ) -> Result[SesIdentitySnapshot, SendError]:
         try:
-            response = self._client.get_email_identity(EmailIdentity=str(identity))
+            response = self._client.get_email_identity(EmailIdentity=identity)
         except ClientError as error:
             return Err(client_send_error(error))
         except CREDENTIAL_ERRORS as error:
@@ -208,9 +218,9 @@ class SesMailGateway:
             return Err(exception_send_error(error, ErrorClass.TRANSIENT))
         except BotoCoreError as error:
             return Err(exception_send_error(error, ErrorClass.TRANSIENT))
-        return Ok(identity_status_from_response(identity, response))
+        return Ok(identity_snapshot_from_response(identity, response))
 
-    def account_status(self) -> Result[AccountCheck, SendError]:
+    def setup_account_status(self) -> Result[SesAccountSnapshot, SendError]:
         try:
             response = self._client.get_account()
         except ClientError as error:
@@ -221,7 +231,7 @@ class SesMailGateway:
             return Err(exception_send_error(error, ErrorClass.TRANSIENT))
         except BotoCoreError as error:
             return Err(exception_send_error(error, ErrorClass.TRANSIENT))
-        return Ok(account_status_from_response(response))
+        return Ok(account_snapshot_from_response(response))
 
     def _send_raw(self, message: OutgoingMessage) -> SesSendResponse:
         content: SesContent = {"Raw": {"Data": raw_mime(message)}}
@@ -259,56 +269,6 @@ def build_ses_gateway(
     else:
         client = cast(SesClient, boto3.client("sesv2", region_name=region))
     return SesMailGateway(client, configuration_set)
-
-
-def raw_mime(message: OutgoingMessage) -> bytes:
-    mime = EmailMessage(policy=policy.SMTP)
-    mime["From"] = formataddr((message.from_name, str(message.from_address)))
-    mime["To"] = str(message.to)
-    mime["Reply-To"] = str(message.reply_to)
-    mime["Subject"] = message.subject
-    if isinstance(message, RenderedMessage):
-        for name, value in message.headers:
-            mime[name] = value
-    mime.set_content(message.text_body)
-    if message.html_body is not None:
-        mime.add_alternative(message.html_body, subtype="html")
-    return mime.as_bytes()
-
-
-def provider_result(
-    response: SesSendResponse,
-) -> Result[ProviderMessageId, SendError]:
-    message_id = response.get("MessageId", "")
-    if not message_id.strip():
-        return Err(
-            SendError(
-                ErrorClass.TRANSIENT,
-                "MissingProviderMessageId",
-                "SES accepted the message without a provider message id.",
-            )
-        )
-    return Ok(ProviderMessageId(message_id))
-
-
-def identity_status_from_response(
-    identity: EmailAddress | str, response: SesIdentityResponse
-) -> IdentityCheck:
-    raw_status = response.get("VerificationStatus", "NOT_STARTED")
-    verified = raw_status == "SUCCESS" and response.get(
-        "VerifiedForSendingStatus", False
-    )
-    dkim = response.get("DkimAttributes", {})
-    dkim_status = dkim.get("Status", "NOT_STARTED")
-    return IdentityCheck(str(identity), verified, dkim_status, raw_status)
-
-
-def account_status_from_response(response: SesAccountResponse) -> AccountCheck:
-    return AccountCheck(
-        response.get("ProductionAccessEnabled", False),
-        response.get("SendingEnabled", False),
-        response.get("EnforcementStatus", ""),
-    )
 
 
 def client_send_error(error: object) -> SendError:

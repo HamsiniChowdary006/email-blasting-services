@@ -4,6 +4,7 @@ from typing import Sequence
 
 from mailer.domain.errors import Err, Ok, Result, SendError
 from mailer.domain.ports import AccountCheck, IdentityCheck, OutgoingMessage
+from mailer.domain.ses_setup import SesAccountSnapshot, SesIdentitySnapshot
 from mailer.domain.values import EmailAddress, ProviderMessageId
 
 
@@ -20,6 +21,10 @@ ProgrammedOutcome = Result[ProviderMessageId, SendError] | CrashPoint
 
 
 class FakeMailGateway:
+    @property
+    def is_fake(self) -> bool:
+        return True
+
     def __init__(
         self,
         outcomes: Sequence[Result[ProviderMessageId, SendError]] = (),
@@ -58,6 +63,34 @@ class FakeMailGateway:
 
     def account_status(self) -> Result[AccountCheck, SendError]:
         return Ok(AccountCheck(True, True, "HEALTHY", True))
+
+    def setup_identity_status(
+        self, identity: str
+    ) -> Result[SesIdentitySnapshot, SendError]:
+        return Ok(
+            SesIdentitySnapshot(
+                identity=identity,
+                verified_for_sending=True,
+                verification_status="SUCCESS",
+                dkim_status="SUCCESS",
+                dkim_tokens=("fake-token-1", "fake-token-2", "fake-token-3"),
+                dkim_hosted_zone="dkim.amazonses.com",
+                is_fake=True,
+            )
+        )
+
+    def setup_account_status(self) -> Result[SesAccountSnapshot, SendError]:
+        return Ok(
+            SesAccountSnapshot(
+                production_access=True,
+                sending_enabled=True,
+                enforcement_status="HEALTHY",
+                max_24_hour_send=50000.0,
+                max_send_rate=14.0,
+                sent_last_24_hours=0.0,
+                is_fake=True,
+            )
+        )
 
     def send(self, message: OutgoingMessage) -> Result[ProviderMessageId, SendError]:
         self.messages.append(message)

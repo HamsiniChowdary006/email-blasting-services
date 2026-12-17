@@ -8,11 +8,15 @@ from mailer.domain.ports import (
     OutgoingMessage,
     SesCredentialSource,
 )
+from mailer.domain.ses_setup import SesAccountSnapshot, SesIdentitySnapshot
 from mailer.domain.user_config import SesCredentials
 from mailer.domain.values import EmailAddress, ProviderMessageId
 
 
 class SesGateway(Protocol):
+    @property
+    def is_fake(self) -> bool: ...
+
     def send(
         self, message: OutgoingMessage
     ) -> Result[ProviderMessageId, SendError]: ...
@@ -22,6 +26,12 @@ class SesGateway(Protocol):
     ) -> Result[IdentityCheck, SendError]: ...
 
     def account_status(self) -> Result[AccountCheck, SendError]: ...
+
+    def setup_identity_status(
+        self, identity: str
+    ) -> Result[SesIdentitySnapshot, SendError]: ...
+
+    def setup_account_status(self) -> Result[SesAccountSnapshot, SendError]: ...
 
 
 NOT_CONFIGURED = SendError(
@@ -37,6 +47,10 @@ SECRET_MISSING = SendError(
 
 
 class ConfiguredSesGateway:
+    @property
+    def is_fake(self) -> bool:
+        return False
+
     def __init__(
         self,
         source: SesCredentialSource,
@@ -67,6 +81,20 @@ class ConfiguredSesGateway:
         if isinstance(gateway, Err):
             return gateway
         return gateway.value.account_status()
+
+    def setup_identity_status(
+        self, identity: str
+    ) -> Result[SesIdentitySnapshot, SendError]:
+        gateway = self.gateway()
+        if isinstance(gateway, Err):
+            return gateway
+        return gateway.value.setup_identity_status(identity)
+
+    def setup_account_status(self) -> Result[SesAccountSnapshot, SendError]:
+        gateway = self.gateway()
+        if isinstance(gateway, Err):
+            return gateway
+        return gateway.value.setup_account_status()
 
     def gateway(self) -> Result[SesGateway, SendError]:
         credentials = self._source.credentials()

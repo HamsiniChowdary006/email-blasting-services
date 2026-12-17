@@ -1,6 +1,5 @@
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
 from typing import cast
@@ -25,9 +24,16 @@ from mailer.application.sending import (
     tick,
 )
 from mailer.application.sending_types import DEFAULT_TICK_LIMIT
+from mailer.application.ses_wizard import SesWizardDeps, SesWizardService
 from mailer.application.status import StatusDeps
 from mailer.application.unsubscribing import UnsubscribeDeps
 from mailer.application.user_config import UserConfigDeps, UserConfigService
+from mailer.bootstrap_support import (
+    heartbeat_for,
+    last_backup_at,
+    worker_heartbeat_age,
+    zero_heartbeat_age,
+)
 from mailer.config import Settings
 from mailer.domain.import_types import ImportLimits
 from mailer.domain.ports import (
@@ -37,6 +43,7 @@ from mailer.domain.ports import (
     RecipientFileReaders,
     Rng,
     SecretSource,
+    SesSetup,
 )
 from mailer.domain.user_config import SesCredentials
 from mailer.infra.db.app_state_repository import SqliteAppStateRepository
@@ -48,6 +55,7 @@ from mailer.infra.db.migrator import apply_migrations
 from mailer.infra.db.otp_repository import SqliteOtpChallengeRepository
 from mailer.infra.db.process_lock import ProcessLock
 from mailer.infra.db.recipient_repository import SqliteRecipientRepository
+from mailer.infra.db.ses_wizard_repository import SqliteSesWizardRepository
 from mailer.infra.db.session_repository import SqliteSessionRepository
 from mailer.infra.db.suppression_repository import SqliteSuppressionRepository
 from mailer.infra.db.template_repository import SqliteTemplateRepository
@@ -242,30 +250,23 @@ def status_deps(
     return StatusDeps(identity, service, heartbeat_age, backup, clock)
 
 
-def worker_heartbeat_age(
-    worker: Worker | None, clock: Clock
-) -> Callable[[], float | None]:
-    return partial(_worker_heartbeat_age, worker, clock)
-
-
-def _zero_heartbeat_age() -> float | None:
-    return 0.0
-
-
-def _worker_heartbeat_age(worker: Worker | None, clock: Clock) -> float | None:
-    if worker is None or worker.heartbeat is None:
-        return None
-    return max((clock.now() - worker.heartbeat).total_seconds(), 0.0)
-
-
-def last_backup_at(settings: Settings) -> datetime | None:
-    directory = Path(settings.backup_directory)
-    if not directory.is_dir():
-        return None
-    stamps = [entry.stat().st_mtime for entry in directory.iterdir() if entry.is_file()]
-    if not stamps:
-        return None
-    return datetime.fromtimestamp(max(stamps), tz=UTC)
+def ses_wizard_service(
+    settings: Settings,
+    database: Database,
+    sending: SendingDeps,
+    clock: Clock,
+    setup: SesSetup,
+) -> SesWizardService:
+    deps = SesWizardDeps(
+        repository=SqliteSesWizardRepository(database),
+        setup=setup,
+        user_config=user_config_service(settings, database, clock),
+        sending=sending,
+        audit=SqliteAuditRepository(database),
+        transactions=database,
+        clock=clock,
+    )
+    return SesWizardService(deps)
 
 
 def auth_deps(settings: Settings, database: Database, runtime: AuthRuntime) -> AuthDeps:
@@ -344,7 +345,7 @@ def build_app_runtime(
     worker = Worker(
         partial(_tick_once, sending), partial(_recover_once, sending), clock
     )
-    age = worker_heartbeat_age(worker, clock) if worker_enabled else _zero_heartbeat_age
+    age = worker_heartbeat_age(worker, clock) if worker_enabled else zero_heartbeat_age
     status = status_deps(settings, database, gateway, clock, age)
     app_deps = AppDeps(
         unsubscribe=unsubscribe_deps(settings, database, clock),
@@ -353,6 +354,9 @@ def build_app_runtime(
         admin=admin_deps(settings, database, clock, secrets),
         status=status,
         user_config=user_config_service(settings, database, clock),
+        ses_wizard=ses_wizard_service(
+            settings, database, sending, clock, cast(SesSetup, gateway)
+        ),
         cookie_secure=settings.cookie_secure,
         database_ping=database.ping,
         worker_heartbeat=heartbeat_for(worker, clock, worker_enabled),
@@ -361,26 +365,10 @@ def build_app_runtime(
     return AppRuntime(create_app(app_deps), sending, worker, database)
 
 
-def heartbeat_for(
-    worker: Worker, clock: Clock, worker_enabled: bool
-) -> partial[datetime | None]:
-    if worker_enabled:
-        return partial(_worker_heartbeat, worker)
-    return partial(_current_heartbeat, clock)
-
-
 def web_app(
     settings: Settings, database: Database, adapters: RuntimeAdapters | None = None
 ) -> FastAPI:
     return build_app_runtime(settings, database, adapters).app
-
-
-def _worker_heartbeat(worker: Worker) -> datetime | None:
-    return worker.heartbeat
-
-
-def _current_heartbeat(clock: Clock) -> datetime | None:
-    return clock.now()
 
 
 HOST = "127.0.0.1"

@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }}{% endblock %}
+{% macro copy_block(id, text) %}
+<div class="copy-block">
+<pre id="{{ id }}">{{ text }}</pre>
+<button class="button-secondary copy-button" type="button" data-copy-target="{{ id }}">{{ copy_button }}</button>
+<span class="copy-status" role="status"></span>
+</div>
+{% endmacro %}
+{% block content %}
+<h1>{{ heading }}</h1>
+<p>{{ intro }}</p>
+{% if notice %}
+<p class="notice" role="status">{{ notice }}</p>
+{% endif %}
+{% if is_fake %}
+<div class="banner banner-warning" role="alert"><p>{{ fake_banner }}</p></div>
+{% endif %}
+{% if settings_missing %}
+<div class="banner banner-warning" role="alert"><p>{{ settings_missing_banner }}</p></div>
+{% endif %}
+{% if errors %}
+<div class="error-summary" tabindex="-1" autofocus role="alert">
+<h2>{{ error_summary_heading }}</h2>
+<ul>
+{% for error in errors %}
+<li>{{ error }}</li>
+{% endfor %}
+</ul>
+</div>
+{% endif %}
+<nav aria-label="SES setup steps">
+<ol class="wizard-steps">
+{% for row in steps %}
+<li>
+<form method="post" action="/ses-setup/goto">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<input type="hidden" name="step" value="{{ row.number }}">
+<button class="button-secondary wizard-step{% if row.is_current %} wizard-step-current{% endif %}" type="submit" {% if row.is_current %}aria-current="step"{% endif %}>{{ row.number }}. {{ row.title }} <span class="badge badge-{{ row.state }}">{{ row.state_label }}</span></button>
+</form>
+</li>
+{% endfor %}
+</ol>
+</nav>
+<section class="card" aria-labelledby="wizard-step-heading">
+<h2 id="wizard-step-heading">Step {{ step }} of 6: {{ step_title }}</h2>
+<p><span class="badge badge-{{ current_row.state }}">{{ current_row.state_label }}</span></p>
+<p><strong>{{ current_row.headline }}</strong></p>
+<p class="status-fix">{{ current_row.fix }}</p>
+<p><a href="/ses-setup/{{ step }}">{{ check_again }}</a></p>
+{% if step == 1 %}
+<p>{{ region_intro }}</p>
+<form method="post" action="/ses-setup/region">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<label for="region">{{ region_label }}</label>
+<select id="region" name="region">
+{% for region in regions %}
+<option value="{{ region.value }}"{% if region.selected %} selected{% endif %}>{{ region.value }}</option>
+{% endfor %}
+</select>
+<button class="button-primary" type="submit">{{ region_save }}</button>
+</form>
+{% elif step == 2 %}
+<p>{{ subdomain_intro }}</p>
+<form method="post" action="/ses-setup/subdomain">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<label for="sending_subdomain">{{ subdomain_label }}</label>
+<input id="sending_subdomain" name="sending_subdomain" type="text" autocomplete="off" value="{{ subdomain }}">
+<button class="button-primary" type="submit">{{ subdomain_save }}</button>
+</form>
+<h3>{{ dns_heading }}</h3>
+<div class="table-scroll">
+<table class="dns-table">
+<thead><tr><th>{{ dns_type_col }}</th><th>{{ dns_host_col }}</th><th>{{ dns_value_col }}</th><th>{{ dns_purpose_col }}</th><th></th></tr></thead>
+<tbody>
+{% for record in dns_records %}
+<tr>
+<td>{{ record.kind }}</td>
+<td><code id="{{ record.copy_id }}-host">{{ record.host }}</code></td>
+<td><code id="{{ record.copy_id }}-value">{{ record.value }}</code></td>
+<td>{{ record.purpose }}</td>
+<td>
+<button class="button-secondary copy-button" type="button" data-copy-target="{{ record.copy_id }}-host">{{ copy_button }} host</button>
+<button class="button-secondary copy-button" type="button" data-copy-target="{{ record.copy_id }}-value">{{ copy_button }} value</button>
+<span class="copy-status" role="status"></span>
+</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% if dkim_placeholder %}
+<p>{{ dkim_placeholder_note }}</p>
+{% endif %}
+<p>{{ spf_note }}</p>
+<p>{{ dmarc_note }}</p>
+{% elif step == 3 %}
+<p>{{ inboxes_intro }}</p>
+<p>{{ sign_in_label }}: <strong>{{ sign_in_email }}</strong></p>
+<form method="post" action="/ses-setup/test-inboxes">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<label for="test_inbox">{{ test_inbox_label }}</label>
+<input id="test_inbox" name="test_inbox" type="email" autocomplete="email" value="{{ test_inbox }}">
+<p class="field-help">{{ test_inbox_help }}</p>
+<button class="button-primary" type="submit">{{ inboxes_save }}</button>
+</form>
+{% elif step == 4 %}
+<p>{{ production_intro }}</p>
+{% if quota_line %}
+<h3>{{ quota_heading }}</h3>
+<p>{{ quota_line }}</p>
+{% endif %}
+<p>{{ mail_type_label }}: <strong>{{ mail_type_text }}</strong></p>
+<p>{{ use_case_label }}</p>
+{{ copy_block("production-text", production_text) }}
+<form method="post" action="/ses-setup/production">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<label for="website_url">{{ website_label }}</label>
+<input id="website_url" name="website_url" type="url" autocomplete="url" value="{{ website_url }}">
+<label for="production_requested"><input id="production_requested" name="production_requested" type="checkbox" value="1"{% if production_requested %} checked{% endif %}>{{ production_requested_label }}</label>
+<button class="button-primary" type="submit">{{ production_save }}</button>
+</form>
+{% elif step == 5 %}
+<p>{{ credentials_intro }}</p>
+<p>{{ policy_label }}</p>
+{{ copy_block("iam-policy", iam_policy) }}
+<form method="post" action="/ses-setup/credentials">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<label for="ses_access_key_id">{{ access_key_label }}</label>
+<input id="ses_access_key_id" name="ses_access_key_id" type="text" autocomplete="off" value="{{ access_key_id }}">
+<label for="ses_secret">{{ secret_label }}</label>
+<input id="ses_secret" name="ses_secret" type="password" autocomplete="new-password" value="">
+<p class="field-help">{{ secret_help }}</p>
+<p class="field-help">{{ secret_state }}</p>
+<button class="button-primary" type="submit">{{ credentials_save }}</button>
+</form>
+{% elif step == 6 %}
+<p>{{ simulator_intro }}</p>
+<ul class="status-list">
+{% for row in simulator_rows %}
+<li class="status-item"><strong>{{ row.label }}</strong>: {{ row.address }} <span class="badge badge-{{ 'done' if row.done else 'todo' }}">{{ row.state_label }}</span></li>
+{% endfor %}
+</ul>
+{% if simulator_passed %}
+<p class="notice" role="status">{{ simulator_passed_text }}</p>
+{% endif %}
+{% if simulator_error %}
+<div class="banner banner-danger" role="alert"><p>{{ simulator_error }}</p></div>
+{% endif %}
+<form method="post" action="/ses-setup/simulator">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<button class="button-primary" type="submit">{{ simulator_send }}</button>
+</form>
+{% endif %}
+<div class="actions">
+{% if step > 1 %}
+<form method="post" action="/ses-setup/goto">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<input type="hidden" name="step" value="{{ step - 1 }}">
+<button class="button-secondary" type="submit">{{ back_button }}</button>
+</form>
+{% endif %}
+{% if step < 6 %}
+<form method="post" action="/ses-setup/goto">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<input type="hidden" name="step" value="{{ step + 1 }}">
+<button class="button-secondary" type="submit">{{ continue_button }}</button>
+</form>
+{% endif %}
+</div>
+</section>
+<script src="/static/app.js" defer></script>
+{% endblock %}
