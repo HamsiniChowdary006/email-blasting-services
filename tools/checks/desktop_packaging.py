@@ -76,18 +76,24 @@ def check_spec(root: Path) -> list[str]:
 
 def check_workflow(root: Path) -> list[str]:
     failures: list[str] = []
-    relative = ".github/workflows/build-windows.yml"
-    source = read_required(root, relative, failures)
+    staged = "packaging/build-windows.yml"
+    source = read_required(root, staged, failures)
     if not source:
         return failures
     for requirement in WORKFLOW_REQUIREMENTS:
         if requirement not in source:
             failures.append(
-                f"{relative}:1: Keep the Windows build step {requirement} instead."
+                f"{staged}:1: Keep the Windows build step {requirement} instead."
             )
     if "pyinstaller==" in source.lower():
         failures.append(
-            f"{relative}:1: Install PyInstaller from the pinned build extra instead."
+            f"{staged}:1: Install PyInstaller from the pinned build extra instead."
+        )
+    live = root / ".github" / "workflows" / "build-windows.yml"
+    if live.exists() and live.read_text(encoding="utf-8") != source:
+        failures.append(
+            ".github/workflows/build-windows.yml:1: Keep the live Windows "
+            "workflow identical to packaging/build-windows.yml instead."
         )
     return failures
 

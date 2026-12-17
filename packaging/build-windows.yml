@@ -1,0 +1,90 @@
+name: build-windows
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+concurrency:
+  group: build-windows-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install app and pinned build tools
+        run: python -m pip install . ".[build]"
+      - name: Build onedir bundle with PyInstaller
+        run: python -m PyInstaller --noconfirm packaging/claims-mailer.spec
+      - name: Smoke test the exe
+        shell: pwsh
+        env:
+          CLAIMS_MAILER_NO_BROWSER: "1"
+          CLAIMS_MAILER_GATEWAY: fake
+          CLAIMS_MAILER_APP_DATA: ${{ runner.temp }}\claims-mailer-smoke
+        run: |
+          $process = Start-Process dist/ClaimsMailer/ClaimsMailer.exe -PassThru
+          try {
+            $runtimeFile = Join-Path $env:CLAIMS_MAILER_APP_DATA "runtime.json"
+            $deadline = (Get-Date).AddSeconds(60)
+            $url = $null
+            while ((Get-Date) -lt $deadline) {
+              if ($process.HasExited) { throw "ClaimsMailer.exe exited during smoke test" }
+              if (Test-Path $runtimeFile) {
+                $url = (Get-Content $runtimeFile -Raw | ConvertFrom-Json).url
+                try {
+                  $health = Invoke-RestMethod "$url/healthz" -TimeoutSec 5
+                  if ($health.status -eq "ok") { break }
+                } catch {
+                  Start-Sleep -Seconds 1
+                }
+              } else {
+                Start-Sleep -Seconds 1
+              }
+            }
+            if (-not $url) { throw "ClaimsMailer.exe did not write runtime.json" }
+            $health = Invoke-RestMethod "$url/healthz" -TimeoutSec 5
+            if ($health.status -ne "ok") { throw "healthz did not report ok" }
+            $login = Invoke-WebRequest "$url/login" -TimeoutSec 5
+            if ($login.StatusCode -ne 200) { throw "login page did not return 200" }
+          } finally {
+            if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force }
+          }
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup --no-progress -y
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { $iscc = "$env:ProgramFiles\Inno Setup 6\ISCC.exe" }
+          & $iscc packaging\claims-mailer.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with $LASTEXITCODE" }
+      - name: Write SHA-256 checksums
+        shell: pwsh
+        run: |
+          $files = @(
+            Get-ChildItem dist/installer/*.exe
+            Get-Item dist/ClaimsMailer/ClaimsMailer.exe
+          )
+          $lines = foreach ($file in $files) {
+            $hash = (Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $($file.Name)"
+          }
+          $lines | Set-Content dist/installer/SHA256SUMS.txt -Encoding ascii
+          Get-Content dist/installer/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ClaimsMailer-windows-installer
+          path: |
+            dist/installer/
+          retention-days: 30
+          if-no-files-found: error
