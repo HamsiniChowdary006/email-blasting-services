@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claims Mailer — send from your own domain, from your own PC</title>
+<meta name="description" content="Claims Mailer is a Windows desktop app that sends individual emails paced across the day through your own Amazon SES account and verified domain.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/config.js" defer></script>
+<script src="assets/site.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to main content</a>
+<header>
+<a class="brand" href="index.html">Claims Mailer</a>
+<nav aria-label="Site">
+<ul>
+<li><a href="index.html" aria-current="page">Download</a></li>
+<li><a href="verification.html">Account verification</a></li>
+<li><a href="ses-setup.html">SES setup</a></li>
+<li><a href="rules.html">Sending rules</a></li>
+<li><a href="support.html">Support</a></li>
+</ul>
+</nav>
+</header>
+<main id="main">
+<h1>Send individual emails from your own domain, paced across the day</h1>
+<p class="lede">Claims Mailer is a Windows desktop app. You import your
+recipients, write your own templates, and the app sends individual emails
+spread across the day — with unsubscribe links, suppression checks and a
+daily cap built in, not bolted on.</p>
+
+<section aria-labelledby="byo-ses">
+<h2 id="byo-ses">Bring your own Amazon SES, explained plainly</h2>
+<p>Claims Mailer does not send mail from our servers. It sends through
+<strong>your own Amazon SES account</strong>, from <strong>your own verified
+domain</strong>:</p>
+<ul>
+<li>You create an AWS account and verify that you own your sending domain.
+Amazon checks this, so nobody can send as a domain they do not own.</li>
+<li>You pay Amazon directly for sending. We never see or hold your AWS
+credentials centrally — they stay on your PC, encrypted.</li>
+<li>Your recipients, templates and campaigns stay on your PC too. Our
+service only handles your account, verification and licence.</li>
+<li>The app walks you through the SES setup step by step; see the
+<a href="ses-setup.html">SES setup guide</a> for what is involved before
+you start.</li>
+</ul>
+</section>
+
+<section aria-labelledby="verification">
+<h2 id="verification">Every account is verified first</h2>
+<p>To keep scammers out, you create an account and prove who you are and
+that you control your sending domain before the app will send anything.
+Most accounts are approved automatically; some are asked for documents and
+checked by a person. Read
+<a href="verification.html">how account verification works</a> so there are
+no surprises. Impersonating any government body or private organisation is
+prohibited — see the <a href="rules.html">sending rules</a>.</p>
+</section>
+
+<section class="card" aria-labelledby="download">
+<h2 id="download">Download for Windows</h2>
+<div id="download-slot">
+<button type="button" class="download-button" disabled aria-describedby="download-status">Download not yet available</button>
+<p id="download-status">The installer is not downloadable yet. Downloads
+open here, on this site only, once the release checklist is complete. If
+you find a Claims Mailer installer anywhere else, it is not from us.</p>
+</div>
+<dl>
+<dt>Version</dt>
+<dd data-release-version>to be announced</dd>
+<dt>Installer file</dt>
+<dd><code data-release-filename>to be announced</code></dd>
+<dt>Size</dt>
+<dd data-release-size>to be published with the release</dd>
+<dt>SHA-256 checksum</dt>
+<dd><code data-release-sha256>to be published with the release</code></dd>
+</dl>
+<p>Only ever download from <span data-site-domain>this site</span>. After
+downloading, verify the file is the one we published: open PowerShell in
+the folder containing the installer and run</p>
+<pre><code>Get-FileHash .\ClaimsMailer-0.1.0-setup.exe -Algorithm SHA256</code></pre>
+<p>The hash it prints must match the SHA-256 checksum above exactly. If it
+does not match, delete the file and download it again — do not run it.</p>
+</section>
+
+<section aria-labelledby="smartscreen">
+<h2 id="smartscreen">Windows SmartScreen will warn you — here is why</h2>
+<p>The installer is not code-signed yet, so on first run Windows
+SmartScreen may say <strong>“Windows protected your PC”</strong>. That
+warning appears for any new unsigned installer; it does not mean the file
+is malicious, but you should still be careful:</p>
+<ol>
+<li>Check the SHA-256 checksum as described above. Only continue if it
+matches.</li>
+<li>On the SmartScreen prompt, choose <strong>More info</strong>, then
+<strong>Run anyway</strong>.</li>
+<li>If the checksum does not match, or you got the file from anywhere
+other than this site, stop and delete it.</li>
+</ol>
+<p>Code signing is the first upgrade after launch, and it removes this
+warning.</p>
+</section>
+
+<section aria-labelledby="requirements">
+<h2 id="requirements">System requirements</h2>
+<ul>
+<li>Windows 10 or Windows 11, 64-bit. There is no macOS or Linux version
+yet.</li>
+<li>No administrator rights needed: the app installs for your Windows
+user account only.</li>
+<li>An internet connection for account verification, licence checks and
+sending through Amazon SES.</li>
+<li>Your own AWS account with Amazon SES, and a domain you control for
+sending. The in-app wizard guides the setup; AWS may take up to 96 hours
+to approve production sending, so start that step early.</li>
+</ul>
+</section>
+
+<section aria-labelledby="pricing">
+<h2 id="pricing">Pricing</h2>
+<p>No pricing has been announced yet, and there is nothing to pay on this
+site. You pay Amazon directly for your own SES sending. If pricing is
+introduced later, it will be published here before anyone is charged.</p>
+</section>
+</main>
+<footer>
+<p>Claims Mailer — download only from <span data-site-domain>this site</span>.
+Questions: <span data-support-email>the support address published here at launch</span>.</p>
+</footer>
+</body>
+</html>

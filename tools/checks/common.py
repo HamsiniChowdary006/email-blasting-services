@@ -15,3 +15,11 @@ def python_files(root: Path) -> Iterator[Path]:
 
 def relative_name(path: Path, root: Path) -> str:
     return path.relative_to(root).as_posix()
+
+
+def read_text(root: Path, relative: str, failures: list[str]) -> str:
+    path = root / relative
+    if not path.exists():
+        failures.append(f"{relative}:1: Create this file instead.")
+        return ""
+    return path.read_text(encoding="utf-8")

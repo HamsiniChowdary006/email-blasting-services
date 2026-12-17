@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sending rules — Claims Mailer</title>
+<meta name="description" content="Claims Mailer sending rules: no impersonation of government or private organisations, and the compliance floor every campaign must meet.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/config.js" defer></script>
+<script src="assets/site.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to main content</a>
+<header>
+<a class="brand" href="index.html">Claims Mailer</a>
+<nav aria-label="Site">
+<ul>
+<li><a href="index.html">Download</a></li>
+<li><a href="verification.html">Account verification</a></li>
+<li><a href="ses-setup.html">SES setup</a></li>
+<li><a href="rules.html" aria-current="page">Sending rules</a></li>
+<li><a href="support.html">Support</a></li>
+</ul>
+</nav>
+</header>
+<main id="main">
+<h1>Sending rules</h1>
+<p class="lede">These rules are enforced by the app and by account
+verification, not just written here. Breaking them can suspend your
+licence.</p>
+
+<h2>No impersonation</h2>
+<ul>
+<li>You must not impersonate any government body or private organisation —
+in your business name, your From display name, your templates or anywhere
+else.</li>
+<li>You may only send from an address on your own verified SES domain.
+Amazon enforces domain ownership, and the app checks before sending.</li>
+<li>Display names and templates are screened against government, bank and
+major-brand names. A match blocks the campaign and flags the account,
+unless your verified domain genuinely belongs to that organisation.</li>
+<li>Only send for a business you are authorised to act for. Verification
+may ask for proof of that authorisation; see
+<a href="verification.html">account verification</a>.</li>
+</ul>
+
+<h2>The compliance floor, every campaign</h2>
+<ul>
+<li>Every marketing email carries a working unsubscribe link and one-click
+unsubscribe headers.</li>
+<li>Every email shows your postal address.</li>
+<li>Suppressed addresses — unsubscribes, bounces and complaints — are
+re-checked at send time and are never emailed again.</li>
+<li>Sending is paced across the day under a daily cap with a warm-up ramp.
+No bursts, no double-sends.</li>
+<li>Only email people who have a legitimate reason to hear from you.
+Bought or scraped lists are not allowed.</li>
+</ul>
+
+<h2>Enforcement</h2>
+<p>Accounts that break these rules can be suspended. Suspension takes
+effect at the next licence refresh, within 24–48 hours at the latest, and
+stops sending. Amazon can also restrict your SES account under its own
+policies, since sending happens from your account and domain.</p>
+
+<p>Questions about whether your use is allowed? Ask before sending:
+<span data-support-email>the support address published here at launch</span>.</p>
+</main>
+<footer>
+<p>Claims Mailer — download only from <span data-site-domain>this site</span>.
+Questions: <span data-support-email>the support address published here at launch</span>.</p>
+</footer>
+</body>
+</html>

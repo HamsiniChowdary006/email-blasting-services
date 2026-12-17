@@ -6,6 +6,7 @@ from tools.checks import (
     banned_calls,
     deps_allowlist,
     desktop_packaging,
+    download_site,
     env_files,
     import_contracts,
     limits,
@@ -25,6 +26,7 @@ CHECKS: tuple[Callable[[Path], list[str]], ...] = (
     no_safe_filter.check,
     deps_allowlist.check,
     desktop_packaging.check,
+    download_site.check,
     env_files.check,
     limits.check,
 )

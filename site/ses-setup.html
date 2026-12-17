@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Amazon SES setup — Claims Mailer</title>
+<meta name="description" content="What setting up your own Amazon SES account for Claims Mailer involves, guided by the in-app wizard.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/config.js" defer></script>
+<script src="assets/site.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to main content</a>
+<header>
+<a class="brand" href="index.html">Claims Mailer</a>
+<nav aria-label="Site">
+<ul>
+<li><a href="index.html">Download</a></li>
+<li><a href="verification.html">Account verification</a></li>
+<li><a href="ses-setup.html" aria-current="page">SES setup</a></li>
+<li><a href="rules.html">Sending rules</a></li>
+<li><a href="support.html">Support</a></li>
+</ul>
+</nav>
+</header>
+<main id="main">
+<h1>Setting up your own Amazon SES</h1>
+<p class="lede">Claims Mailer sends through your own Amazon SES account,
+from your own verified domain. The app's first-run wizard guides every
+step below and checks the result live where Amazon allows it. This page is
+the summary, so you know what is involved before you start.</p>
+
+<h2>The steps</h2>
+<ol>
+<li><strong>Create an AWS account</strong> if you do not have one, and pick
+the SES region closest to your recipients. The wizard helps you choose.</li>
+<li><strong>Verify a sending subdomain</strong> (for example
+<code>mail.yourdomain.example</code>). The wizard gives you DKIM, SPF and
+DMARC DNS records with copy buttons; adding them proves to receiving mail
+servers that Amazon may send for your domain.</li>
+<li><strong>Verify test inboxes</strong>, including the email address you
+signed up with, so you can receive test sends.</li>
+<li><strong>Request production access.</strong> New SES accounts start in
+a sandbox that can only email verified addresses. The wizard prepares the
+request text, including your expected volume from the daily cap you
+choose. Amazon reviews these requests and can take up to 96 hours — this
+is outside our control, so submit it early. The simulator test below works
+while you wait.</li>
+<li><strong>Create least-privilege IAM credentials</strong> for the app
+and paste them into the wizard. They are stored encrypted on your PC
+only, never sent to us.</li>
+<li><strong>Run the simulator test.</strong> The wizard sends to Amazon's
+simulator addresses (success, bounce and complaint) and then to your own
+inbox, before any real campaign.</li>
+</ol>
+
+<h2>What the wizard checks for you</h2>
+<ul>
+<li>Whether your sending identity is verified and DKIM is passing.</li>
+<li>Whether your account is still in the sandbox or has production
+access, and what your sending quota is.</li>
+<li>Plain-language fixes when a check fails, instead of raw AWS errors.</li>
+</ul>
+
+<h2>Costs and responsibility</h2>
+<p>You pay Amazon directly for SES sending at Amazon's prices. Because
+mail is sent from your account and your domain, your sending reputation
+belongs to you: keep your lists clean, honour unsubscribes, and follow the
+<a href="rules.html">sending rules</a>. The app enforces unsubscribe links,
+suppression checks and a daily cap with a warm-up ramp to help.</p>
+
+<p>Stuck on a step? Contact
+<span data-support-email>the support address published here at launch</span>
+and say which wizard step and what message it showed. Never send your AWS
+secret key.</p>
+</main>
+<footer>
+<p>Claims Mailer — download only from <span data-site-domain>this site</span>.
+Questions: <span data-support-email>the support address published here at launch</span>.</p>
+</footer>
+</body>
+</html>
