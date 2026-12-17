@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 from mailer.config import settings_environment_fields
+from service.config import service_environment_fields
 
 REQUIRED_GITIGNORE_PATTERNS = (
     ".env",
@@ -121,7 +122,10 @@ def check_env_example(root: Path) -> list[str]:
             ".env.example:1: Create a template with every Settings variable instead."
         ]
     entries, duplicates = parse_env_example(path)
-    expected = dict(settings_environment_fields())
+    expected = {
+        **dict(settings_environment_fields()),
+        **dict(service_environment_fields()),
+    }
     return env_example_name_failures(
         entries, duplicates, expected
     ) + env_entry_failures(entries, expected)

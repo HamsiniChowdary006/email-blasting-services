@@ -20,7 +20,7 @@ from mailer.application.auth import (
 from mailer.domain.errors import Err, Ok
 from mailer.domain.records import UserRole
 from mailer.web import messages
-from mailer.web.rendering import render_page
+from mailer.web.rendering import business_name, render_page
 
 if TYPE_CHECKING:
     from mailer.web.app import AppDeps
@@ -119,7 +119,7 @@ def login_context(
 ) -> dict[str, object]:
     config = deps.auth.config
     return {
-        "company_name": deps.company_name,
+        "company_name": business_name(deps.user_config),
         "login_title": messages.LOGIN_TITLE,
         "heading": messages.LOGIN_HEADING,
         "code_heading": messages.code_heading(config.otp_digits),

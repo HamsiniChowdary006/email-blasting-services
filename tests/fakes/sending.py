@@ -31,9 +31,10 @@ from mailer.infra.db.recipient_repository import SqliteRecipientRepository
 from mailer.infra.db.suppression_repository import SqliteSuppressionRepository
 from mailer.infra.mail.fake_gateway import FakeMailGateway
 from mailer.infra.system.license import DbLicenseProvider
-from tests.fakes.messages import address, sender_identity
+from tests.fakes.messages import address
 from tests.fakes.rng import SeededRng
 from tests.fakes.system import FakeClock
+from tests.fakes.user_config import FakeUserConfigProvider
 
 START = datetime(2026, 3, 2, 8, tzinfo=ZoneInfo("UTC"))
 UNSUBSCRIBE_SECRET = b"sending-test-secret"
@@ -51,6 +52,7 @@ class SendingEnv:
     gateway: FakeMailGateway
     clock: FakeClock
     deps: SendingDeps
+    user_config: FakeUserConfigProvider
 
 
 def scheduler_config(
@@ -104,6 +106,7 @@ def make_sending_env(
     audit = SqliteAuditRepository(database)
     gateway = FakeMailGateway()
     clock = FakeClock(chosen.start)
+    user_config = FakeUserConfigProvider()
     deps = SendingDeps(
         stores=SendingStores(database, campaigns, recipients, suppressions, audit),
         runtime=SendingRuntime(
@@ -113,9 +116,7 @@ def make_sending_env(
             clock,
             chosen.rng if chosen.rng is not None else SeededRng(11),
         ),
-        message=SendingMessageConfig(
-            sender_identity(), UNSUBSCRIBE_SECRET, PUBLIC_BASE_URL
-        ),
+        message=SendingMessageConfig(UNSUBSCRIBE_SECRET, PUBLIC_BASE_URL),
         pacing=SendingPacingConfig(
             chosen.config if chosen.config is not None else scheduler_config(),
             chosen.retry_attempts,
@@ -123,6 +124,7 @@ def make_sending_env(
             chosen.lateness_grace_minutes,
             chosen.tick_limit,
         ),
+        user_config=user_config,
     )
     return SendingEnv(
         database,
@@ -134,6 +136,7 @@ def make_sending_env(
         gateway,
         clock,
         deps,
+        user_config,
     )
 
 

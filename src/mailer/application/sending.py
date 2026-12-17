@@ -15,6 +15,7 @@ from mailer.application.sending_types import (
     IDLE_DAILY_CAP,
     IDLE_HOURLY_CAP,
     IDLE_LICENSE_SUSPENDED,
+    IDLE_NOT_CONFIGURED,
     IDLE_PAUSED,
     IDLE_PAUSED_BY_GUARD,
     TickCounts,
@@ -61,6 +62,11 @@ from mailer.domain.scheduler import effective_cap
 from mailer.domain.states import RecipientStatus
 from mailer.domain.tokens import make_unsubscribe_token, unsubscribe_url
 from mailer.domain.transactional import TransactionalMessage
+from mailer.domain.user_config import (
+    UserConfig,
+    scheduler_config_with_cap,
+    sender_identity,
+)
 from mailer.domain.values import ProviderMessageId
 
 
@@ -84,9 +90,12 @@ def tick(deps: SendingDeps) -> TickReport:
     reason = idle_reason(deps, state)
     if reason is not None:
         return TickReport(idle_reason=reason)
+    user_config = deps.user_config.current()
+    if user_config is None:
+        return TickReport(idle_reason=IDLE_NOT_CONFIGURED)
     first_send_day = ensure_first_send_day(deps, state, now)
     replanned = replan_overdue(deps)
-    config = deps.pacing.scheduler_config
+    config = scheduler_config_with_cap(deps.pacing.scheduler_config, user_config)
     today = now.astimezone(config.timezone).date()
     day_start, day_end = local_day_bounds(config, today)
     cap = effective_cap(today, first_send_day, config)
@@ -96,7 +105,7 @@ def tick(deps: SendingDeps) -> TickReport:
     outcome = deps.stores.recipients.claim_due(
         ClaimRequest(now, limit, day_start, day_end, cap)
     )
-    counts = process_claimed(deps, outcome, now)
+    counts = process_claimed(deps, outcome, now, user_config)
     complete_campaigns(deps)
     return TickReport(
         claimed=len(outcome.claimed),
@@ -157,7 +166,10 @@ def daily_cap_reason(
 
 
 def process_claimed(
-    deps: SendingDeps, outcome: ClaimOutcome, now: datetime
+    deps: SendingDeps,
+    outcome: ClaimOutcome,
+    now: datetime,
+    user_config: UserConfig,
 ) -> TickCounts:
     counts = TickCounts()
     stopped = False
@@ -165,15 +177,19 @@ def process_claimed(
         if stopped:
             release_claim(deps, claimed, now, counts)
             continue
-        stopped = process_one(deps, claimed, now, counts)
+        stopped = process_one(deps, claimed, now, counts, user_config)
     return counts
 
 
 def process_one(
-    deps: SendingDeps, claimed: ClaimedRecipient, now: datetime, counts: TickCounts
+    deps: SendingDeps,
+    claimed: ClaimedRecipient,
+    now: datetime,
+    counts: TickCounts,
+    user_config: UserConfig,
 ) -> bool:
     recipient = claimed.recipient
-    rendered = render_for(deps, recipient)
+    rendered = render_for(deps, recipient, user_config)
     if isinstance(rendered, Err):
         record(
             deps,
@@ -328,7 +344,7 @@ def scheduled_result(
 
 
 def render_for(
-    deps: SendingDeps, recipient: Recipient
+    deps: SendingDeps, recipient: Recipient, user_config: UserConfig
 ) -> Result[RenderedMessage, RenderFailure]:
     campaign = campaign_for(deps, recipient)
     token = make_unsubscribe_token(
@@ -344,7 +360,7 @@ def render_for(
             recipient.last_name,
             recipient.company,
         ),
-        deps.message.sender,
+        sender_identity(user_config),
         unsubscribe_url(deps.message.public_base_url, token),
     )
     return render_message(request)

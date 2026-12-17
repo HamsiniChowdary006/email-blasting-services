@@ -31,12 +31,14 @@ class TransactionalRequest:
     subject: str
     text_body: str
     html_body: str | None = None
+    from_name: str = ""
 
 
 @dataclass(frozen=True)
 class TransactionalMessage:
     to: EmailAddress
     from_address: EmailAddress
+    from_name: str
     reply_to: EmailAddress
     subject: str
     text_body: str
@@ -65,6 +67,7 @@ def build_transactional_message(
     message = TransactionalMessage(
         normalized_address(request.to),
         normalized_address(request.from_address),
+        request.from_name.strip(),
         normalized_address(request.reply_to),
         request.subject.strip(),
         request.text_body,
@@ -80,6 +83,10 @@ def request_failure(request: TransactionalRequest) -> TransactionalFailure | Non
         (
             TransactionalErrorKind.SUBJECT_HEADER_INJECTION,
             not safe_subject(request.subject),
+        ),
+        (
+            TransactionalErrorKind.SUBJECT_HEADER_INJECTION,
+            not safe_subject(request.from_name),
         ),
         (TransactionalErrorKind.EMPTY_TEXT_BODY, not request.text_body.strip()),
         (

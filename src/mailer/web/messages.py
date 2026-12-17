@@ -70,6 +70,7 @@ from mailer.web.messages_screening import (
 from mailer.web.messages_screening import (
     campaign_screening_error as campaign_screening_error,
 )
+from mailer.web.messages_settings import SETTINGS_FIELD_LABELS, settings_field_error
 
 __all__ = [
     "ACTION_COL",
@@ -96,6 +97,7 @@ __all__ = [
     "RESTORE_BUTTON",
     "RESTORE_CONFIRM_BODY",
     "RESTORE_CONFIRM_HEADING",
+    "SETTINGS_FIELD_LABELS",
     "SKIP_REASON_LABELS",
     "STATUS_ATTENTION",
     "STATUS_HEADING",
@@ -126,6 +128,7 @@ __all__ = [
     "schedule_confirm_body",
     "schedule_confirm_heading",
     "schedule_summary",
+    "settings_field_error",
     "showing_range",
     "status_fix",
     "status_label",
@@ -157,6 +160,7 @@ TOO_LARGE_BODY = (
 )
 ERROR_SUMMARY_HEADING = "There is a problem"
 STATUS_LINK = "Status"
+SETTINGS_LINK = "Settings"
 SUPPRESSION_LINK = "Suppression list"
 STEP_ONE = "1 Template & list"
 STEP_TWO = "2 Review & schedule"
@@ -178,6 +182,7 @@ NOTICES = {
     "resolved_again": "It will be sent again at its new scheduled time.",
     "template_saved": "Your message was saved.",
     "template_reset": "Your message was reset to the default.",
+    "settings_saved": "Your settings were saved.",
 }
 
 NOTICE_ERRORS = {
@@ -353,3 +358,33 @@ def upload_help(limit: int) -> str:
 
 def footer_lines(company_name: str, postal_address: str) -> tuple[str, ...]:
     return (company_name, postal_address, "Unsubscribe link")
+
+
+SETTINGS_HEADING = "Settings"
+SETTINGS_INTRO = (
+    "These details are used for every email you send. Changes apply to the "
+    "next emails that go out; emails already sent do not change."
+)
+SETTINGS_BUSINESS_HEADING = "Your business"
+SETTINGS_SENDER_HEADING = "Sender"
+SETTINGS_LIMIT_HEADING = "Sending limit"
+SETTINGS_SES_HEADING = "Amazon SES"
+SETTINGS_SES_INTRO = (
+    "You send through your own Amazon SES account. The secret is stored on "
+    "this computer only and is never shown again."
+)
+BUSINESS_DOMAIN_HELP = (
+    "For example example.com. Your from address must use this domain."
+)
+DAILY_CAP_HELP = (
+    "At most 500 per day. A new domain still warms up gradually below this limit."
+)
+SES_SECRET_HELP = "Leave blank to keep the secret already saved."
+SES_SECRET_STORED = "A secret is saved on this computer."
+SES_SECRET_MISSING = "No secret is saved yet."
+REMOVE_SECRET_LABEL = "Remove the saved secret"
+SAVE_SETTINGS_BUTTON = "Save settings"
+SETTINGS_NOT_CONFIGURED = (
+    "Sending settings have not been saved yet. Fill this in and save before "
+    "scheduling a campaign."
+)

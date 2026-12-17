@@ -14,12 +14,10 @@ from mailer.domain.import_types import ImportLimits, RawRow, RawTable
 from mailer.domain.ports import RecipientFileReaders
 from mailer.domain.records import LicenseStatus
 from mailer.domain.schedule_types import SchedulerConfig
-from mailer.domain.screening import ScreeningIdentity
-from mailer.domain.values import EmailAddress
+from mailer.domain.user_config import UserConfig
 from mailer.infra.files.csv_export import CsvExporter
 from mailer.infra.mail.fake_gateway import FakeMailGateway
 from tests.fakes.files import FakeRecipientFileReader
-from tests.fakes.messages import sender_identity
 from tests.fakes.repositories import (
     FakeAppStateRepository,
     FakeAuditRepository,
@@ -33,6 +31,7 @@ from tests.fakes.repositories import (
 from tests.fakes.rng import SeededRng
 from tests.fakes.sending import UNSUBSCRIBE_SECRET, scheduler_config
 from tests.fakes.system import FakeClock, FakeLicenseProvider
+from tests.fakes.user_config import FakeUserConfigProvider
 
 START = datetime(2026, 3, 2, 8, tzinfo=UTC)
 HEADERS = ("email", "first_name", "last_name", "company", "list_type")
@@ -66,6 +65,7 @@ class CampaignEnv:
     clock: FakeClock
     gateway: FakeMailGateway
     sending: SendingDeps
+    user_config: FakeUserConfigProvider
 
 
 @dataclass(frozen=True)
@@ -75,7 +75,7 @@ class CampaignEnvOptions:
     limits: ImportLimits | None = None
     config: SchedulerConfig | None = None
     start: datetime = START
-    screening_identity: ScreeningIdentity | None = None
+    user_config: UserConfig | None = None
 
 
 def make_campaign_env(options: CampaignEnvOptions | None = None) -> CampaignEnv:
@@ -95,6 +95,7 @@ def make_campaign_env(options: CampaignEnvOptions | None = None) -> CampaignEnv:
     transactions = FakeTransactions()
     clock = FakeClock(chosen.start)
     gateway = FakeMailGateway()
+    user_config = FakeUserConfigProvider(chosen.user_config)
     rng = SeededRng(11)
     config = chosen.config if chosen.config is not None else scheduler_config()
     sending = SendingDeps(
@@ -106,10 +107,9 @@ def make_campaign_env(options: CampaignEnvOptions | None = None) -> CampaignEnv:
             clock,
             rng,
         ),
-        message=SendingMessageConfig(
-            sender_identity(), UNSUBSCRIBE_SECRET, PUBLIC_BASE_URL
-        ),
+        message=SendingMessageConfig(UNSUBSCRIBE_SECRET, PUBLIC_BASE_URL),
         pacing=SendingPacingConfig(config, 3, (2, 10, 30), 30, 5),
+        user_config=user_config,
     )
     reader = FakeRecipientFileReader(table)
     deps = CampaignDeps(
@@ -124,16 +124,7 @@ def make_campaign_env(options: CampaignEnvOptions | None = None) -> CampaignEnv:
         clock=clock,
         rng=rng,
         scheduler_config=config,
-        sender=sender_identity(),
-        screening_identity=(
-            chosen.screening_identity
-            if chosen.screening_identity is not None
-            else ScreeningIdentity(
-                "Claims Co",
-                EmailAddress("sender@send.example.com"),
-                "example.com",
-            )
-        ),
+        user_config=user_config,
         unsubscribe_secret=UNSUBSCRIBE_SECRET,
         public_base_url=PUBLIC_BASE_URL,
         sending_deps=sending,
@@ -153,4 +144,5 @@ def make_campaign_env(options: CampaignEnvOptions | None = None) -> CampaignEnv:
         clock,
         gateway,
         sending,
+        user_config,
     )

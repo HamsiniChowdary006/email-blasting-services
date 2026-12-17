@@ -3,6 +3,7 @@ from datetime import datetime
 
 from mailer.application.campaign_screening import (
     flag_impersonation,
+    queue_preflight_failure,
     screening_violations,
 )
 from mailer.application.campaigns_dashboard import (
@@ -79,6 +80,7 @@ from mailer.domain.rendering import (
 )
 from mailer.domain.states import RecipientStatus
 from mailer.domain.tokens import make_unsubscribe_token, unsubscribe_url
+from mailer.domain.user_config import sender_identity
 from mailer.domain.values import CampaignId
 
 DEFAULT_TEMPLATE_SUBJECT = "Following up"
@@ -255,6 +257,8 @@ def review(
     pending = pending_recipients(deps, campaign_id)
     if not pending:
         return Err(CampaignFailure(CampaignFailureKind.NO_RECIPIENTS))
+    if deps.user_config.current() is None:
+        return Err(CampaignFailure(CampaignFailureKind.NOT_CONFIGURED))
     preview = render_preview(deps, campaign, pending[0])
     if isinstance(preview, Err):
         failure = CampaignFailure(
@@ -279,6 +283,9 @@ def render_preview(
     token = make_unsubscribe_token(
         recipient.email, campaign.id, deps.unsubscribe_secret
     )
+    config = deps.user_config.current()
+    if config is None:
+        return Err(RenderFailure(RenderErrorKind.MISSING_COMPANY_NAME))
     request = RenderRequest(
         campaign.subject_snapshot,
         campaign.body_snapshot,
@@ -289,7 +296,7 @@ def render_preview(
             recipient.last_name,
             recipient.company,
         ),
-        deps.sender,
+        sender_identity(config),
         unsubscribe_url(deps.public_base_url, token),
     )
     return render_message(request)
@@ -306,16 +313,9 @@ def schedule_campaign(
     pending = pending_recipients(deps, campaign_id)
     if not pending:
         return Err(CampaignFailure(CampaignFailureKind.NO_RECIPIENTS))
-    violations = screening_violations(
-        deps, campaign.subject_snapshot, campaign.body_snapshot
-    )
-    if violations:
-        flag_impersonation(deps, violations, "campaign_queue", campaign_id)
-        return Err(
-            CampaignFailure(
-                CampaignFailureKind.IMPERSONATION_BLOCKED, screening=violations
-            )
-        )
+    preflight = queue_preflight_failure(deps, campaign)
+    if preflight is not None:
+        return Err(preflight)
     now = deps.clock.now()
     plan = plan_for(deps, tuple(row.id for row in pending), now)
     if plan.unplaced:

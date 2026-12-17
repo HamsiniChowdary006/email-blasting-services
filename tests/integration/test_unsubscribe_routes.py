@@ -61,7 +61,7 @@ def make_deps(tmp_path: Path) -> tuple[Database, UnsubscribeDeps, str]:
 def test_get_unsubscribe_page_does_not_mutate(tmp_path: Path) -> None:
     database, deps, token = make_deps(tmp_path)
     try:
-        response = unsubscribe_confirm_page(token, deps, COMPANY_NAME)
+        response = unsubscribe_confirm_page(token, deps, lambda: COMPANY_NAME)
         suppressed = SqliteSuppressionRepository(database).contains(EMAIL)
     finally:
         database.close()
@@ -75,7 +75,7 @@ def test_get_unsubscribe_page_does_not_mutate(tmp_path: Path) -> None:
 def test_post_unsubscribe_suppresses_address(tmp_path: Path) -> None:
     database, deps, token = make_deps(tmp_path)
     try:
-        response = unsubscribe_submit(token, deps, COMPANY_NAME)
+        response = unsubscribe_submit(token, deps, lambda: COMPANY_NAME)
         suppressed = SqliteSuppressionRepository(database).contains(EMAIL)
     finally:
         database.close()
@@ -88,9 +88,9 @@ def test_post_unsubscribe_suppresses_address(tmp_path: Path) -> None:
 def test_repeat_post_still_shows_success(tmp_path: Path) -> None:
     database, deps, token = make_deps(tmp_path)
     try:
-        unsubscribe_submit(token, deps, COMPANY_NAME)
-        response = unsubscribe_submit(token, deps, COMPANY_NAME)
-        confirm = unsubscribe_confirm_page(token, deps, COMPANY_NAME)
+        unsubscribe_submit(token, deps, lambda: COMPANY_NAME)
+        response = unsubscribe_submit(token, deps, lambda: COMPANY_NAME)
+        confirm = unsubscribe_confirm_page(token, deps, lambda: COMPANY_NAME)
         count = SqliteSuppressionRepository(database).count()
     finally:
         database.close()
@@ -106,8 +106,8 @@ def test_tampered_token_shows_invalid_page_without_mutating(tmp_path: Path) -> N
     payload, tag = token.split(".")
     tampered = f"{payload}.{'A' if tag[0] != 'A' else 'B'}{tag[1:]}"
     try:
-        get_response = unsubscribe_confirm_page(tampered, deps, COMPANY_NAME)
-        post_response = unsubscribe_submit(tampered, deps, COMPANY_NAME)
+        get_response = unsubscribe_confirm_page(tampered, deps, lambda: COMPANY_NAME)
+        post_response = unsubscribe_submit(tampered, deps, lambda: COMPANY_NAME)
         suppressed = SqliteSuppressionRepository(database).contains(EMAIL)
     finally:
         database.close()
@@ -121,7 +121,7 @@ def test_tampered_token_shows_invalid_page_without_mutating(tmp_path: Path) -> N
 def test_router_registers_get_and_post_unsubscribe_routes(tmp_path: Path) -> None:
     database, deps, _token = make_deps(tmp_path)
     try:
-        router = create_unsubscribe_router(deps, COMPANY_NAME)
+        router = create_unsubscribe_router(deps, lambda: COMPANY_NAME)
     finally:
         database.close()
 

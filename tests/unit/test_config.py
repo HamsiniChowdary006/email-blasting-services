@@ -333,3 +333,41 @@ def test_settings_environment_names_are_defined_on_settings_fields() -> None:
     declared = {item.name.upper() for item in fields(Settings)}
 
     assert declared == {variable for variable, _ in settings_environment_fields()}
+
+
+def test_user_config_seed_settings_parse_and_hide_secret() -> None:
+    values = valid_mapping()
+    values.update(
+        FROM_NAME="Example Team",
+        BUSINESS_DOMAIN="example.com",
+        AWS_ACCESS_KEY_ID="AKIAIOSFODNN7EXAMPLE",
+        AWS_SECRET_ACCESS_KEY="canary-secret-value-1234567890",
+    )
+
+    settings = settings_from_mapping(values)
+
+    assert settings.from_name == "Example Team"
+    assert settings.business_domain == "example.com"
+    assert settings.aws_access_key_id == "AKIAIOSFODNN7EXAMPLE"
+    assert "canary-secret-value-1234567890" not in repr(settings)
+
+
+@pytest.mark.parametrize(
+    ("variable", "value"),
+    [
+        ("DAILY_CAP", "501"),
+        ("BUSINESS_DOMAIN", "other.example.org"),
+        ("AWS_SECRET_ACCESS_KEY", "canary-secret-value-1234567890"),
+        ("AWS_ACCESS_KEY_ID", "not-a-key"),
+    ],
+)
+def test_invalid_user_config_seed_names_the_setting(variable: str, value: str) -> None:
+    values = valid_mapping()
+    values[variable] = value
+    if variable == "DAILY_CAP":
+        values["RAMP_CAPS"] = "50,500"
+
+    with pytest.raises(ConfigurationError) as raised:
+        settings_from_mapping(values)
+
+    assert variable in str(raised.value)

@@ -31,11 +31,11 @@ and SES domain ownership; it is not a complete anti-phishing system and the
 blocklist will need additions over time, which is why it is a data file with a
 seed-coverage test. False positives are resolved by the domain-match exemption
 for the real organization and by rewording for everyone else; the audit event
-gives support the evidence to review a disputed block. Until slice D2 lands
-per-user config, bootstrap derives the screening identity from the existing
-settings (company name as display name, sender address, its domain as the
-verified domain); D2 replaces that derivation with the account's verified domain
-without changing the domain interface (`ScreeningIdentity`). Screening runs on
+gives support the evidence to review a disputed block. Slice D2 (ADR-16) landed
+per-user config, so the screening identity is derived from the stored
+configuration at template save and campaign queue time (from name as display
+name, from address, business domain as the verified domain) without changing
+the domain interface (`ScreeningIdentity`). Screening runs on
 the template text, not on per-recipient placeholder substitution, so a
 recipient company value cannot be screened here; that residual risk is
 accepted for D7 and can be revisited with send-time screening if abuse data

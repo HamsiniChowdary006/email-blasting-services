@@ -1,4 +1,5 @@
 from enum import Enum
+from typing import Callable
 
 from starlette.responses import Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -140,7 +141,7 @@ async def disconnected_receive() -> Message:
 
 
 class BodyLimitMiddleware:
-    def __init__(self, app: ASGIApp, company_name: str) -> None:
+    def __init__(self, app: ASGIApp, company_name: Callable[[], str]) -> None:
         self._app = app
         self._company_name = company_name
 
@@ -168,7 +169,7 @@ class BodyLimitMiddleware:
 
     async def _send_too_large(self, scope: Scope, send: Send) -> None:
         context: dict[str, object] = {
-            "company_name": self._company_name,
+            "company_name": self._company_name(),
             "error_title": messages.ERROR_TITLE,
             "error_message": messages.TOO_LARGE_BODY,
             "reference_text": "",

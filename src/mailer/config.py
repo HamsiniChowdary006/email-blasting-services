@@ -21,6 +21,12 @@ from mailer.config_validation import (
     weekday_values,
 )
 from mailer.domain.errors import Err
+from mailer.domain.user_config import (
+    ConfigErrorKind,
+    UserConfigDraft,
+    parse_secret_value,
+    parse_user_config,
+)
 from mailer.domain.values import EmailAddress, email_address
 
 
@@ -73,6 +79,13 @@ class Settings:
     cookie_secure: bool = True
     admin_password_hash: str = field(default="", repr=False, metadata={"secret": True})
     mailer_gateway: str = "ses"
+    from_name: str = ""
+    business_domain: str = ""
+    aws_access_key_id: str = ""
+    aws_secret_access_key: str = field(
+        default="", repr=False, metadata={"secret": True}
+    )
+    secret_store_path: str = ""
 
 
 def settings_environment_fields() -> tuple[tuple[str, bool], ...]:
@@ -146,6 +159,7 @@ def _build_settings(
     backup_interval = positive_integer(values, "BACKUP_INTERVAL_DAYS", 1, issues)
     backup_retention = positive_integer(values, "BACKUP_RETENTION_DAYS", 14, issues)
     auth = parse_auth_settings(values, issues)
+    validate_user_config_seed(values, daily_cap, issues)
     validate_window(window_start, window_end, issues)
     validate_batches(min_batch, max_batch, issues)
     validate_ramp(ramp_caps, daily_cap, issues)
@@ -198,6 +212,11 @@ def _build_settings(
         cookie_secure=auth.cookie_secure,
         admin_password_hash=auth.admin_password_hash,
         mailer_gateway=auth.mailer_gateway,
+        from_name=values.get("FROM_NAME", "").strip(),
+        business_domain=values.get("BUSINESS_DOMAIN", "").strip(),
+        aws_access_key_id=values.get("AWS_ACCESS_KEY_ID", "").strip(),
+        aws_secret_access_key=values.get("AWS_SECRET_ACCESS_KEY", "").strip(),
+        secret_store_path=values.get("SECRET_STORE_PATH", "").strip(),
     )
 
 
@@ -254,3 +273,62 @@ def configured_email_address(
         issues.append(f"{variable}: Use a valid email address.")
         return None
     return result.value
+
+
+SEED_FIELD_VARIABLES = {
+    "from_name": "FROM_NAME",
+    "business_domain": "BUSINESS_DOMAIN",
+    "from_address": "SENDER_ADDRESS",
+    "daily_cap": "DAILY_CAP",
+    "ses_access_key_id": "AWS_ACCESS_KEY_ID",
+}
+
+
+def validate_user_config_seed(
+    values: Mapping[str, str], daily_cap: int, issues: list[str]
+) -> None:
+    sender = values.get("SENDER_ADDRESS", "").strip()
+    draft = UserConfigDraft(
+        business_name=values.get("COMPANY_NAME", ""),
+        business_domain=values.get("BUSINESS_DOMAIN", "").strip()
+        or sender.partition("@")[2],
+        from_name=values.get("FROM_NAME", "").strip() or values.get("COMPANY_NAME", ""),
+        from_address=sender,
+        reply_to_address=values.get("REPLY_TO_ADDRESS", ""),
+        postal_address=values.get("POSTAL_ADDRESS", ""),
+        daily_cap=str(daily_cap),
+        ses_region=values.get("AWS_REGION", ""),
+        ses_access_key_id=values.get("AWS_ACCESS_KEY_ID", ""),
+    )
+    result = parse_user_config(draft)
+    if isinstance(result, Err):
+        for error in result.error:
+            variable = SEED_FIELD_VARIABLES.get(error.field)
+            if variable is None:
+                continue
+            if error.field == "from_address" and (
+                error.kind is not ConfigErrorKind.DOMAIN_MISMATCH
+            ):
+                continue
+            issues.append(seed_issue(variable, error.field))
+    validate_seed_secret(values, issues)
+
+
+def seed_issue(variable: str, field_name: str) -> str:
+    if field_name == "from_address":
+        return (
+            "SENDER_ADDRESS: Use an address on BUSINESS_DOMAIN or one of "
+            "its subdomains."
+        )
+    if field_name == "daily_cap":
+        return "DAILY_CAP: Use a whole number from 1 to 500."
+    return f"{variable}: Use a valid value for the sending settings."
+
+
+def validate_seed_secret(values: Mapping[str, str], issues: list[str]) -> None:
+    secret = values.get("AWS_SECRET_ACCESS_KEY", "").strip()
+    access_key = values.get("AWS_ACCESS_KEY_ID", "").strip()
+    if secret and not access_key:
+        issues.append("AWS_ACCESS_KEY_ID: Set it together with AWS_SECRET_ACCESS_KEY.")
+    if secret and isinstance(parse_secret_value(secret), Err):
+        issues.append("AWS_SECRET_ACCESS_KEY: Use the secret from AWS IAM.")

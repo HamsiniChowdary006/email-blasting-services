@@ -59,7 +59,11 @@ def step2_context(
             "reply_to_label": messages.REPLY_TO_LABEL,
             "to_label": messages.TO_LABEL,
             "subject_label": messages.SUBJECT_LABEL,
-            "from_value": str(preview.from_address),
+            "from_value": (
+                f"{preview.from_name} <{preview.from_address}>"
+                if preview.from_name
+                else str(preview.from_address)
+            ),
             "reply_to_value": str(preview.reply_to),
             "to_value": str(preview.to),
             "subject_value": preview.subject,

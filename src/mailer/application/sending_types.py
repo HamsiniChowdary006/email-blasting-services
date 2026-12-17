@@ -12,8 +12,8 @@ from mailer.domain.ports import (
     Rng,
     SuppressionRepository,
     Transactions,
+    UserConfigProvider,
 )
-from mailer.domain.rendering import SenderIdentity
 from mailer.domain.schedule_types import SchedulerConfig
 from mailer.domain.states import RecipientStatus
 
@@ -29,6 +29,7 @@ IDLE_PAUSED_BY_GUARD = "paused_by_guard"
 IDLE_LICENSE_SUSPENDED = "license_suspended"
 IDLE_HOURLY_CAP = "hourly_cap"
 IDLE_DAILY_CAP = "daily_cap"
+IDLE_NOT_CONFIGURED = "not_configured"
 
 ACTIVE_STATUSES = (
     RecipientStatus.PENDING,
@@ -58,7 +59,6 @@ class SendingRuntime:
 
 @dataclass(frozen=True)
 class SendingMessageConfig:
-    sender: SenderIdentity
     unsubscribe_secret: bytes
     public_base_url: str
 
@@ -78,6 +78,7 @@ class SendingDeps:
     runtime: SendingRuntime
     message: SendingMessageConfig
     pacing: SendingPacingConfig
+    user_config: UserConfigProvider
 
 
 @dataclass(frozen=True)

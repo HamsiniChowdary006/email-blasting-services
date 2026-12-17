@@ -61,6 +61,10 @@ STATUS_TEXTS = {
         "A setting is missing or invalid.",
         "Check the server settings, then restart the app.",
     ),
+    ("configuration", "not_configured"): (
+        "Sending settings have not been saved yet.",
+        "Open Settings and save your sender and mail provider details.",
+    ),
     ("sender_verified", "verified"): ("The sender address is verified.", ""),
     ("sender_verified", "not_verified"): (
         "The sender address is not verified yet.",

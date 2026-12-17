@@ -12,6 +12,7 @@ from mailer.domain.ports import (
     SecretSource,
     SessionRepository,
     Transactions,
+    UserConfigProvider,
     UserRepository,
 )
 from mailer.domain.records import UserRole
@@ -26,9 +27,6 @@ OTP_SUBJECT = "Your sign-in code"
 @dataclass(frozen=True)
 class AuthConfig:
     client_email: EmailAddress
-    sender_address: EmailAddress
-    reply_to_address: EmailAddress
-    company_name: str
     app_secret: bytes = field(repr=False)
     otp_digits: int = 6
     otp_expiry_minutes: int = 10
@@ -56,6 +54,7 @@ class AuthDeps:
     secrets: SecretSource
     rate_limiter: RateLimiter
     config: AuthConfig
+    user_config: UserConfigProvider
 
 
 class AuthFailureKind(Enum):

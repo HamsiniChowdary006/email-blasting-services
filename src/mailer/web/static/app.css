@@ -116,6 +116,12 @@ input {
   font-size: 16px;
 }
 
+input[type="checkbox"] {
+  display: inline-block;
+  width: auto;
+  margin-right: 8px;
+}
+
 button {
   font-size: 16px;
   padding: 12px 20px;

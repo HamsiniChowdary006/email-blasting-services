@@ -4,6 +4,7 @@ from typing import Mapping
 from fastapi.responses import HTMLResponse
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
+from mailer.domain.ports import UserConfigProvider
 from mailer.web import messages
 
 TEMPLATES = Environment(
@@ -15,6 +16,7 @@ DEFAULT_CONTEXT: Mapping[str, object] = {
     "app_name": messages.APP_NAME,
     "status_link": messages.STATUS_LINK,
     "suppression_link": messages.SUPPRESSION_LINK,
+    "settings_link": messages.SETTINGS_LINK,
     "sign_out_button": messages.SIGN_OUT_BUTTON,
     "error_summary_heading": messages.ERROR_SUMMARY_HEADING,
     "step_one": messages.STEP_ONE,
@@ -28,6 +30,11 @@ DEFAULT_CONTEXT: Mapping[str, object] = {
     "csrf_token": "",
     "company_name": "",
 }
+
+
+def business_name(user_config: UserConfigProvider) -> str:
+    config = user_config.current()
+    return config.business_name if config is not None else messages.APP_NAME
 
 
 def render_page(

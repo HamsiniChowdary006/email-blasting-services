@@ -81,7 +81,7 @@ def step1_context(
     notice_key = page.notice_key
     outcome = page.outcome
     context = client_context(deps, request, user, "step1")
-    sender = deps.campaigns.sender
+    config = deps.user_config.current()
     context.update(
         {
             "heading": messages.STEP1_HEADING,
@@ -93,7 +93,8 @@ def step1_context(
             "save_button": messages.SAVE_BUTTON,
             "footer_heading": messages.FOOTER_HEADING,
             "footer_lines": messages.footer_lines(
-                sender.company_name, sender.postal_address
+                config.business_name if config else "",
+                config.postal_address if config else "",
             ),
             "list_heading": messages.LIST_HEADING,
             "upload_label": messages.UPLOAD_LABEL,

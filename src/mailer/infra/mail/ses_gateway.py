@@ -1,5 +1,6 @@
 from email import policy
 from email.message import EmailMessage
+from email.utils import formataddr
 from typing import Mapping, Protocol, TypedDict, cast, overload
 
 import boto3  # type: ignore[import-untyped]
@@ -240,15 +241,29 @@ class SesMailGateway:
 
 
 def build_ses_gateway(
-    region: str, configuration_set: str | None = None
+    region: str,
+    configuration_set: str | None = None,
+    access_key_id: str | None = None,
+    secret_access_key: str | None = None,
 ) -> SesMailGateway:
-    client = cast(SesClient, boto3.client("sesv2", region_name=region))
+    if access_key_id is not None and secret_access_key is not None:
+        client = cast(
+            SesClient,
+            boto3.client(
+                "sesv2",
+                region_name=region,
+                aws_access_key_id=access_key_id,
+                aws_secret_access_key=secret_access_key,
+            ),
+        )
+    else:
+        client = cast(SesClient, boto3.client("sesv2", region_name=region))
     return SesMailGateway(client, configuration_set)
 
 
 def raw_mime(message: OutgoingMessage) -> bytes:
     mime = EmailMessage(policy=policy.SMTP)
-    mime["From"] = str(message.from_address)
+    mime["From"] = formataddr((message.from_name, str(message.from_address)))
     mime["To"] = str(message.to)
     mime["Reply-To"] = str(message.reply_to)
     mime["Subject"] = message.subject

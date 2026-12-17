@@ -1,5 +1,7 @@
 [importlinter]
-root_package = mailer
+root_packages =
+    mailer
+    service
 include_external_packages = True
 exclude_type_checking_imports = True
 
@@ -74,4 +76,54 @@ forbidden_modules = csv
 ignore_imports =
     mailer.infra.files -> csv
     mailer.infra.files.* -> csv
+unmatched_ignore_imports_alerting = none
+
+[importlinter:contract:service-domain]
+name = Service domain has no outer layer dependencies
+type = forbidden
+source_modules = service.domain
+forbidden_modules =
+    service.application
+    service.infra
+    service.web
+
+[importlinter:contract:service-application]
+name = Service application depends only on domain
+type = forbidden
+source_modules = service.application
+forbidden_modules =
+    service.infra
+    service.web
+
+[importlinter:contract:service-web]
+name = Service web does not depend on infrastructure
+type = forbidden
+source_modules = service.web
+forbidden_modules = service.infra
+
+[importlinter:contract:service-infra]
+name = Service infrastructure depends only on domain
+type = forbidden
+source_modules = service.infra
+forbidden_modules =
+    service.application
+    service.web
+
+[importlinter:contract:service-sqlite3]
+name = sqlite3 is isolated to service database infrastructure
+type = forbidden
+source_modules = service
+forbidden_modules = sqlite3
+ignore_imports =
+    service.infra.db -> sqlite3
+    service.infra.repositories -> sqlite3
+unmatched_ignore_imports_alerting = none
+
+[importlinter:contract:service-boto3]
+name = Service never calls SES directly
+type = forbidden
+source_modules = service
+forbidden_modules =
+    boto3
+    botocore
 unmatched_ignore_imports_alerting = none
