@@ -139,3 +139,15 @@ def test_service_import_contract_canary(
 ) -> None:
     assert contract in CONTRACT_NAMES
     assert import_violation(importer, imported, contract)
+
+
+def test_composition_roots_may_import_infrastructure() -> None:
+    assert not import_violation(
+        "mailer.bootstrap", "mailer.infra.db.database", "composition"
+    )
+    assert not import_violation(
+        "mailer.desktop", "mailer.infra.db.database", "composition"
+    )
+    assert import_violation(
+        "mailer.resources", "mailer.infra.db.database", "composition"
+    )

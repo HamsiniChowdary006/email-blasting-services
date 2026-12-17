@@ -139,3 +139,6 @@ The full table, with SES console checks, needs-review handling and backup/restor
 - [`RUNBOOK.md`](RUNBOOK.md) — install, configure, SES setup, deploy, daily operations
 - [`HANDOVER.md`](HANDOVER.md) — what was built, what is proven, and what is not
 - [`AGENTS.md`](AGENTS.md) — rules for coding agents working in this repo
+- [`packaging/README.md`](packaging/README.md) — Windows desktop build, installer, checksums
+
+Run the desktop app from source with `python -m mailer.desktop`; it binds 127.0.0.1 on a random port, keeps its data in the per-user app-data folder, and opens the UI in the default browser.

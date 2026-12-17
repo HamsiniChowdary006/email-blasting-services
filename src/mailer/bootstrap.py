@@ -60,13 +60,14 @@ from mailer.infra.mail.configured_gateway import ConfiguredSesGateway
 from mailer.infra.mail.fake_gateway import FakeMailGateway
 from mailer.infra.mail.ses_gateway import SesMailGateway, build_ses_gateway
 from mailer.infra.system.clock import SystemClock
-from mailer.infra.system.file_secret_store import FileSecretStore
+from mailer.infra.system.dpapi_secret_store import build_secret_store
 from mailer.infra.system.license import DbLicenseProvider
 from mailer.infra.system.passwords import Argon2PasswordHasher
 from mailer.infra.system.rate_limiter import SingleProcessRateLimiter
 from mailer.infra.system.rng import SystemRng
 from mailer.infra.system.secrets import SystemSecretSource
 from mailer.infra.system.worker import Worker
+from mailer.resources import migrations_directory
 from mailer.runtime_config import (
     admin_config,
     auth_config,
@@ -76,7 +77,7 @@ from mailer.runtime_config import (
 )
 from mailer.web.app import AppDeps, create_app
 
-MIGRATIONS_DIRECTORY = Path(__file__).parent / "infra" / "db" / "migrations"
+MIGRATIONS_DIRECTORY = migrations_directory()
 
 
 def open_database(settings: Settings, clock: Clock | None = None) -> Database:
@@ -111,7 +112,7 @@ def user_config_service(
     settings: Settings, database: Database, clock: Clock | None = None
 ) -> UserConfigService:
     chosen_clock = clock if clock is not None else SystemClock()
-    store = FileSecretStore(secret_store_path(settings))
+    store = build_secret_store(secret_store_path(settings))
     repository = SqliteUserConfigRepository(database)
     audit = SqliteAuditRepository(database)
     deps = UserConfigDeps(repository, store, audit, database, chosen_clock)

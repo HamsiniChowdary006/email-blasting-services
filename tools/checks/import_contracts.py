@@ -86,9 +86,14 @@ def third_party_violation(importer: str, imported: str, contract: str) -> bool:
     )
 
 
+COMPOSITION_ROOTS = frozenset(
+    {"mailer.bootstrap", "mailer.desktop", "service.bootstrap"}
+)
+
+
 def composition_violation(importer: str, imported: str) -> bool:
     root = importer.split(".", maxsplit=1)[0]
-    if root not in ("mailer", "service") or importer == f"{root}.bootstrap":
+    if root not in ("mailer", "service") or importer in COMPOSITION_ROOTS:
         return False
     imports_infrastructure = package_import(imported, f"{root}.infra")
     imports_web = package_import(imported, f"{root}.web")
