@@ -3,7 +3,6 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass
 from datetime import datetime
-from pathlib import Path
 from typing import Protocol
 
 from fastapi import FastAPI, Request
@@ -14,9 +13,11 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from mailer.application.admin import AdminDeps
 from mailer.application.auth import AuthDeps
 from mailer.application.campaigns_types import CampaignDeps
+from mailer.application.ses_wizard import SesWizardService
 from mailer.application.status import StatusDeps
 from mailer.application.unsubscribing import UnsubscribeDeps
 from mailer.application.user_config import UserConfigService
+from mailer.resources import static_directory
 from mailer.web import messages
 from mailer.web.admin_routes import AdminRedirect, create_admin_router
 from mailer.web.auth_routes import (
@@ -33,6 +34,7 @@ from mailer.web.security import (
     SecurityHeadersMiddleware,
     apply_security_headers,
 )
+from mailer.web.ses_wizard_routes import create_ses_wizard_router
 from mailer.web.settings_routes import create_settings_router
 from mailer.web.unsubscribe_routes import create_unsubscribe_router
 
@@ -57,6 +59,7 @@ class AppDeps:
     admin: AdminDeps
     status: StatusDeps
     user_config: UserConfigService
+    ses_wizard: SesWizardService
     cookie_secure: bool
     database_ping: Callable[[], bool]
     worker_heartbeat: Callable[[], datetime | None] | None = None
@@ -75,6 +78,7 @@ def create_app(deps: AppDeps) -> FastAPI:
     app.include_router(create_dashboard_router(deps))
     app.include_router(create_campaign_router(deps))
     app.include_router(create_settings_router(deps))
+    app.include_router(create_ses_wizard_router(deps))
     app.include_router(create_admin_router(deps))
     app.include_router(
         create_unsubscribe_router(
@@ -83,7 +87,7 @@ def create_app(deps: AppDeps) -> FastAPI:
     )
     app.mount(
         "/static",
-        StaticFiles(directory=Path(__file__).parent / "static"),
+        StaticFiles(directory=static_directory()),
         name="static",
     )
     app.add_exception_handler(LoginRedirect, login_redirect_handler)

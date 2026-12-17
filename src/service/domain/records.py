@@ -1,0 +1,135 @@
+from dataclasses import dataclass, field
+from datetime import datetime
+from enum import Enum
+from typing import NewType
+
+AccountId = NewType("AccountId", int)
+DocumentId = NewType("DocumentId", int)
+
+
+class AccountStatus(Enum):
+    PENDING_EMAIL = "pending_email"
+    PENDING_REVIEW = "pending_review"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    SUSPENDED = "suspended"
+
+
+class RiskOutcome(Enum):
+    AUTO_APPROVE = "auto_approve"
+    AUTO_REJECT = "auto_reject"
+    GREY_ZONE = "grey_zone"
+
+
+class Impersonation(Enum):
+    CLEAR = "clear"
+    SUSPECT = "suspect"
+    BLOCKED = "blocked"
+
+
+class DocumentKind(Enum):
+    GOVERNMENT_ID = "government_id"
+    BUSINESS_REGISTRATION = "business_registration"
+    AUTHORISATION_PROOF = "authorisation_proof"
+    SAMPLE_EMAIL = "sample_email"
+
+
+REQUIRED_DOCUMENT_KINDS = frozenset(DocumentKind)
+
+
+@dataclass(frozen=True)
+class Account:
+    id: AccountId
+    name: str
+    business_name: str
+    business_email: str
+    sending_domain: str
+    intended_use: str
+    status: AccountStatus
+    email_verified: bool
+    domain_verified: bool
+    domain_proof_value: str
+    account_token_hash: str = field(repr=False)
+    risk_score: int | None = None
+    decision_reason: str = ""
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
+
+
+@dataclass(frozen=True)
+class NewAccount:
+    name: str
+    business_name: str
+    business_email: str
+    sending_domain: str
+    intended_use: str
+    domain_proof_value: str
+    account_token_hash: str = field(repr=False)
+
+
+@dataclass(frozen=True)
+class Signals:
+    email_otp_done: bool
+    domain_proof_done: bool
+    email_domain_matches: bool
+    disposable_email: bool
+    domain_age_days: int | None
+    live_website: bool | None
+    impersonation: Impersonation
+
+
+@dataclass(frozen=True)
+class RiskAssessment:
+    score: int
+    outcome: RiskOutcome
+    reasons: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class OtpChallenge:
+    account_id: AccountId
+    code_hash: str = field(repr=False)
+    attempts: int = 0
+    created_at: datetime | None = None
+    expires_at: datetime | None = None
+    consumed_at: datetime | None = None
+
+
+@dataclass(frozen=True)
+class DocumentMeta:
+    id: DocumentId
+    account_id: AccountId
+    kind: DocumentKind
+    filename: str
+    content_type: str
+    size_bytes: int
+    sha256: str
+    uploaded_at: datetime
+
+
+@dataclass(frozen=True)
+class AuditEvent:
+    id: int
+    account_id: AccountId | None
+    at: datetime
+    actor: str
+    action: str
+    detail: str
+
+
+@dataclass(frozen=True)
+class AuditRecord:
+    account_id: AccountId | None
+    at: datetime
+    actor: str
+    action: str
+    detail: str
+
+
+@dataclass(frozen=True)
+class LicenseClaims:
+    account_id: AccountId
+    sending_domain: str
+    issued_at: datetime
+    expires_at: datetime
+    token_id: str

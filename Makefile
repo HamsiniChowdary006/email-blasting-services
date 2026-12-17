@@ -2,7 +2,7 @@ PYTHON ?= python
 PYTHONPATH := src
 export PYTHONPATH
 
-.PHONY: check test-e2e test-manual mutate run
+.PHONY: check test-e2e test-manual mutate run run-service
 
 check:
 	$(PYTHON) -m ruff format --check src tests tools
@@ -24,3 +24,6 @@ mutate:
 
 run:
 	MAILER_LOAD_DOTENV=1 MAILER_GATEWAY=fake $(PYTHON) -m mailer
+
+run-service:
+	$(PYTHON) -m service

@@ -1,0 +1,164 @@
+import hashlib
+from dataclasses import dataclass
+
+from mailer.domain.errors import Err, Ok, Result
+from service.application.accounts import audit, failure, must_get
+from service.application.types import Failure, FailureKind, ReviewQueueItem, ServiceDeps
+from service.domain.records import (
+    REQUIRED_DOCUMENT_KINDS,
+    Account,
+    AccountId,
+    AccountStatus,
+    DocumentId,
+    DocumentKind,
+    DocumentMeta,
+)
+
+ALLOWED_CONTENT_TYPES = frozenset(
+    {"application/pdf", "image/png", "image/jpeg", "text/plain"}
+)
+
+
+@dataclass(frozen=True)
+class DocumentUpload:
+    kind: DocumentKind
+    filename: str
+    content_type: str
+    content: bytes
+
+
+def upload_document(
+    deps: ServiceDeps, account: Account, upload: DocumentUpload
+) -> Result[DocumentMeta, Failure]:
+    invalid = validate_upload(deps, account, upload)
+    if invalid is not None:
+        return invalid
+    now = deps.clock.now()
+    storage_key = deps.document_store.put(account.id, upload.kind, upload.content)
+    meta = DocumentMeta(
+        DocumentId(0),
+        account.id,
+        upload.kind,
+        safe_filename(upload.filename),
+        upload.content_type,
+        len(upload.content),
+        hashlib.sha256(upload.content).hexdigest(),
+        now,
+    )
+    document_id = deps.documents.add(meta, storage_key)
+    stored = DocumentMeta(
+        document_id,
+        meta.account_id,
+        meta.kind,
+        meta.filename,
+        meta.content_type,
+        meta.size_bytes,
+        meta.sha256,
+        meta.uploaded_at,
+    )
+    audit(
+        deps,
+        account,
+        "account",
+        "document_uploaded",
+        f"kind={upload.kind.value} sha256={meta.sha256[:12]}",
+    )
+    return Ok(stored)
+
+
+def validate_upload(
+    deps: ServiceDeps, account: Account, upload: DocumentUpload
+) -> Err[Failure] | None:
+    if account.status is not AccountStatus.PENDING_REVIEW:
+        return failure(
+            FailureKind.FORBIDDEN,
+            "not_in_review",
+            "Documents are accepted only during manual review.",
+        )
+    if upload.content_type not in ALLOWED_CONTENT_TYPES:
+        return failure(
+            FailureKind.VALIDATION, "bad_content_type", "Unsupported file type."
+        )
+    if not upload.content or len(upload.content) > deps.config.max_document_bytes:
+        return failure(FailureKind.VALIDATION, "bad_size", "Document size invalid.")
+    if not upload.filename.strip():
+        return failure(FailureKind.VALIDATION, "bad_filename", "Filename required.")
+    return None
+
+
+def safe_filename(filename: str) -> str:
+    cleaned = filename.replace("/", "_").replace("\\", "_").strip()
+    return cleaned[:120] or "document"
+
+
+def review_queue(deps: ServiceDeps) -> tuple[ReviewQueueItem, ...]:
+    accounts = deps.accounts.list_by_status(AccountStatus.PENDING_REVIEW)
+    return tuple(
+        ReviewQueueItem(account, deps.documents.list_for_account(account.id))
+        for account in accounts
+    )
+
+
+def missing_kinds(deps: ServiceDeps, account_id: AccountId) -> frozenset[DocumentKind]:
+    present = {doc.kind for doc in deps.documents.list_for_account(account_id)}
+    return REQUIRED_DOCUMENT_KINDS - present
+
+
+def decide_review(
+    deps: ServiceDeps, account_id: AccountId, approve: bool, note: str
+) -> Result[Account, Failure]:
+    account = deps.accounts.get(account_id)
+    if account is None:
+        return failure(FailureKind.NOT_FOUND, "account_not_found", "No such account.")
+    if account.status is not AccountStatus.PENDING_REVIEW:
+        return failure(FailureKind.CONFLICT, "not_in_review", "Not awaiting review.")
+    if approve and missing_kinds(deps, account_id):
+        missing = ",".join(
+            sorted(kind.value for kind in missing_kinds(deps, account_id))
+        )
+        return failure(
+            FailureKind.VALIDATION,
+            "documents_incomplete",
+            f"Missing documents: {missing}",
+        )
+    now = deps.clock.now()
+    status = AccountStatus.APPROVED if approve else AccountStatus.REJECTED
+    reason = f"manual_review:{note.strip()[:200]}"
+    deps.accounts.set_status(account.id, status, reason, now)
+    updated = must_get(deps, account.id)
+    action = "review_approved" if approve else "review_rejected"
+    audit(deps, updated, "admin", action, reason)
+    return Ok(updated)
+
+
+def suspend_account(
+    deps: ServiceDeps, account_id: AccountId, note: str
+) -> Result[Account, Failure]:
+    account = deps.accounts.get(account_id)
+    if account is None:
+        return failure(FailureKind.NOT_FOUND, "account_not_found", "No such account.")
+    if account.status is not AccountStatus.APPROVED:
+        return failure(FailureKind.CONFLICT, "not_approved", "Only approved suspend.")
+    now = deps.clock.now()
+    deps.accounts.set_status(
+        account.id, AccountStatus.SUSPENDED, f"suspended:{note.strip()[:200]}", now
+    )
+    deps.licenses.revoke_all_for_account(account.id, now)
+    updated = must_get(deps, account.id)
+    audit(deps, updated, "admin", "account_suspended", note.strip()[:200])
+    return Ok(updated)
+
+
+def reinstate_account(
+    deps: ServiceDeps, account_id: AccountId
+) -> Result[Account, Failure]:
+    account = deps.accounts.get(account_id)
+    if account is None:
+        return failure(FailureKind.NOT_FOUND, "account_not_found", "No such account.")
+    if account.status is not AccountStatus.SUSPENDED:
+        return failure(FailureKind.CONFLICT, "not_suspended", "Not suspended.")
+    now = deps.clock.now()
+    deps.accounts.set_status(account.id, AccountStatus.APPROVED, "reinstated", now)
+    updated = must_get(deps, account.id)
+    audit(deps, updated, "admin", "account_reinstated", "manual")
+    return Ok(updated)

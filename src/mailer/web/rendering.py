@@ -1,14 +1,14 @@
-from pathlib import Path
 from typing import Mapping
 
 from fastapi.responses import HTMLResponse
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from mailer.domain.ports import UserConfigProvider
+from mailer.resources import templates_directory
 from mailer.web import messages
 
 TEMPLATES = Environment(
-    loader=FileSystemLoader(Path(__file__).parent / "templates"),
+    loader=FileSystemLoader(templates_directory()),
     autoescape=select_autoescape(["html"]),
 )
 
@@ -17,6 +17,7 @@ DEFAULT_CONTEXT: Mapping[str, object] = {
     "status_link": messages.STATUS_LINK,
     "suppression_link": messages.SUPPRESSION_LINK,
     "settings_link": messages.SETTINGS_LINK,
+    "ses_setup_link": messages.SES_SETUP_LINK,
     "sign_out_button": messages.SIGN_OUT_BUTTON,
     "error_summary_heading": messages.ERROR_SUMMARY_HEADING,
     "step_one": messages.STEP_ONE,

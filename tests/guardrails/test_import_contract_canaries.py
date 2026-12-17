@@ -23,6 +23,15 @@ EXPECTED_CONTRACTS = {
     "sqlite3": ("mailer", {"sqlite3"}),
     "openpyxl": ("mailer", {"openpyxl"}),
     "csv": ("mailer", {"csv"}),
+    "service-domain": (
+        "service.domain",
+        {"service.application", "service.infra", "service.web"},
+    ),
+    "service-application": ("service.application", {"service.infra", "service.web"}),
+    "service-web": ("service.web", {"service.infra"}),
+    "service-infra": ("service.infra", {"service.application", "service.web"}),
+    "service-sqlite3": ("service", {"sqlite3"}),
+    "service-boto3": ("service", {"boto3", "botocore"}),
 }
 EXPECTED_IMPORT_ALLOWANCES = {
     "boto3": {
@@ -40,6 +49,10 @@ EXPECTED_IMPORT_ALLOWANCES = {
     "csv": {
         "mailer.infra.files -> csv",
         "mailer.infra.files.* -> csv",
+    },
+    "service-sqlite3": {
+        "service.infra.db -> sqlite3",
+        "service.infra.repositories -> sqlite3",
     },
 }
 
@@ -107,4 +120,34 @@ def test_import_contract_checker_uses_package_relative_module_names(
 
     assert module_name(PurePosixPath(sample.relative_to(tmp_path).as_posix())) == (
         "mailer.domain.sample"
+    )
+
+
+@pytest.mark.parametrize(
+    ("importer", "imported", "contract"),
+    [
+        ("service.domain.risk", "service.infra.db", "service-domain"),
+        ("service.application.accounts", "service.web.app", "service-application"),
+        ("service.web.app", "service.infra.db", "service-web"),
+        ("service.infra.db", "service.application.accounts", "service-infra"),
+        ("service.domain.risk", "sqlite3", "service-sqlite3"),
+        ("service.web.app", "boto3", "service-boto3"),
+    ],
+)
+def test_service_import_contract_canary(
+    importer: str, imported: str, contract: str
+) -> None:
+    assert contract in CONTRACT_NAMES
+    assert import_violation(importer, imported, contract)
+
+
+def test_composition_roots_may_import_infrastructure() -> None:
+    assert not import_violation(
+        "mailer.bootstrap", "mailer.infra.db.database", "composition"
+    )
+    assert not import_violation(
+        "mailer.desktop", "mailer.infra.db.database", "composition"
+    )
+    assert import_violation(
+        "mailer.resources", "mailer.infra.db.database", "composition"
     )

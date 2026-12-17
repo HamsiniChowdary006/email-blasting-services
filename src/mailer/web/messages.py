@@ -161,6 +161,7 @@ TOO_LARGE_BODY = (
 ERROR_SUMMARY_HEADING = "There is a problem"
 STATUS_LINK = "Status"
 SETTINGS_LINK = "Settings"
+SES_SETUP_LINK = "SES setup"
 SUPPRESSION_LINK = "Suppression list"
 STEP_ONE = "1 Template & list"
 STEP_TWO = "2 Review & schedule"

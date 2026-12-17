@@ -8,10 +8,14 @@ LAYER_FORBIDDEN = {
     "mailer.application": {"mailer.infra", "mailer.web"},
     "mailer.web": {"mailer.infra"},
     "mailer.infra": {"mailer.application", "mailer.web"},
+    "service.domain": {"service.application", "service.infra", "service.web"},
+    "service.application": {"service.infra", "service.web"},
+    "service.web": {"service.infra"},
+    "service.infra": {"service.application", "service.web"},
 }
 THIRD_PARTY_ALLOWED_PREFIXES = {
     "boto3": ("mailer.infra.mail.ses_gateway",),
-    "sqlite3": ("mailer.infra.db",),
+    "sqlite3": ("mailer.infra.db", "service.infra.db", "service.infra.repositories"),
     "openpyxl": ("mailer.infra.files",),
     "csv": ("mailer.infra.files",),
 }
@@ -31,6 +35,12 @@ CONTRACT_NAMES = (
     "openpyxl",
     "csv",
     "composition",
+    "service-domain",
+    "service-application",
+    "service-web",
+    "service-infra",
+    "service-sqlite3",
+    "service-boto3",
 )
 
 
@@ -46,10 +56,15 @@ def module_name(path: PurePosixPath) -> str:
 def import_violation(importer: str, imported: str, contract: str) -> bool:
     if contract == "composition":
         return composition_violation(importer, imported)
-    layer = f"mailer.{contract}"
+    layer = (
+        contract.replace("-", ".", 1)
+        if contract.startswith("service-")
+        else f"mailer.{contract}"
+    )
     if layer in LAYER_FORBIDDEN:
         return layer_violation(importer, imported, layer)
-    return third_party_violation(importer, imported, contract)
+    module = contract.removeprefix("service-")
+    return third_party_violation(importer, imported, module)
 
 
 def layer_violation(importer: str, imported: str, layer: str) -> bool:
@@ -71,15 +86,21 @@ def third_party_violation(importer: str, imported: str, contract: str) -> bool:
     )
 
 
+COMPOSITION_ROOTS = frozenset(
+    {"mailer.bootstrap", "mailer.desktop", "service.bootstrap"}
+)
+
+
 def composition_violation(importer: str, imported: str) -> bool:
-    if importer == "mailer.bootstrap":
+    root = importer.split(".", maxsplit=1)[0]
+    if root not in ("mailer", "service") or importer in COMPOSITION_ROOTS:
         return False
-    imports_infrastructure = package_import(imported, "mailer.infra")
-    imports_web = package_import(imported, "mailer.web")
+    imports_infrastructure = package_import(imported, f"{root}.infra")
+    imports_web = package_import(imported, f"{root}.web")
     internal_infrastructure = (
-        importer.startswith("mailer.infra.") and imports_infrastructure
+        importer.startswith(f"{root}.infra.") and imports_infrastructure
     )
-    internal_web = importer.startswith("mailer.web.") and imports_web
+    internal_web = importer.startswith(f"{root}.web.") and imports_web
     return (imports_infrastructure and not internal_infrastructure) or (
         imports_web and not internal_web
     )
@@ -90,11 +111,11 @@ def package_import(imported: str, package: str) -> bool:
 
 
 def check(root: Path) -> list[str]:
-    source_root = root / "src" / "mailer"
-    if not source_root.exists():
-        return []
+    source_roots = [root / "src" / "mailer", root / "src" / "service"]
     return [
         failure
+        for source_root in source_roots
+        if source_root.exists()
         for path in source_root.rglob("*.py")
         for line_number, imported in imports_in(path)
         for failure in import_failures(path, root, line_number, imported)

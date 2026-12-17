@@ -94,6 +94,8 @@ One honest limitation: on the fake gateway, sign-in codes are recorded inside th
 
 ## 5. SES setup (Client AWS)
 
+The app guides these same steps in the SES setup wizard at `/ses-setup`: it shows the DNS records with copy buttons, the production-access text with volume derived from the configured daily cap, the least-privilege IAM policy, live identity/DKIM/sandbox/quota checks once credentials are saved, and the simulator test. The console and DNS steps below still happen in the client's AWS account; the wizard verifies them against SES instead of trusting a checkbox.
+
 Do these steps in the client's AWS account, in the region chosen for `AWS_REGION`. Pick the region closest to the recipients' time zone that offers SES sending (for US recipients, `us-east-1` is the usual choice). Everything below happens in that one region.
 
 ### 5.1 Verify the sending subdomain identity
@@ -174,7 +176,7 @@ Prefer an IAM role attached to the server (EC2 instance role) so no keys exist. 
 }
 ```
 
-The app uses only these three calls: send one message, read identity verification/DKIM status, and read account production-access status. Put the access key in the deployment `.env` as `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` (section 3), or attach the policy to the server's role. Never reuse personal AWS keys.
+The app uses only these three calls: send one message, read identity verification/DKIM status, and read account production-access status. The wizard's generated policy also scopes `ses:GetEmailIdentity` to the sign-in and test inbox identities so it can verify them; it never creates identities or changes account settings. Put the access key in the deployment `.env` as `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` (section 3), or attach the policy to the server's role. Never reuse personal AWS keys.
 
 ## 6. Switch to SES and prove it
 

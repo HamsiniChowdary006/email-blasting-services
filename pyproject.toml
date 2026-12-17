@@ -32,6 +32,9 @@ dev = [
     "coverage==7.6.12",
     "pip-audit==2.8.0",
 ]
+build = [
+    "pyinstaller==6.21.0",
+]
 
 [tool.setuptools]
 package-dir = {"" = "src"}
@@ -73,6 +76,7 @@ ban-relative-imports = "all"
 
 [tool.ruff.lint.per-file-ignores]
 "src/mailer/config.py" = ["TID251"]
+"src/service/config.py" = ["TID251"]
 "src/mailer/infra/system/clock.py" = ["TID251"]
 "src/mailer/infra/system/rng.py" = ["TID251"]
 "tools/checks/env_files.py" = ["TID251"]

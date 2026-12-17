@@ -3,7 +3,23 @@ from pathlib import Path
 
 from tools.checks.common import relative_name
 
-PROVIDER_SEND_METHODS = {"send_email", "send_raw_email", "send_message"}
+SES_METHODS = {
+    "send_email",
+    "send_raw_email",
+    "send_message",
+    "send_bulk_email",
+    "get_email_identity",
+    "get_account",
+    "create_email_identity",
+    "delete_email_identity",
+    "list_email_identities",
+    "put_email_identity_mail_from_attributes",
+    "get_send_quota",
+    "verify_email_identity",
+    "verify_domain_identity",
+    "get_identity_verification_attributes",
+    "get_identity_dkim_attributes",
+}
 GATEWAY_VARIABLES = {"gateway", "mail_gateway"}
 
 
@@ -23,9 +39,7 @@ def inspect_call(node: ast.Call, filename: str) -> list[str]:
         return []
     method = node.func.attr
     failures: list[str] = []
-    if method in PROVIDER_SEND_METHODS and filename != (
-        "src/mailer/infra/mail/ses_gateway.py"
-    ):
+    if method in SES_METHODS and filename != ("src/mailer/infra/mail/ses_gateway.py"):
         failures.append(
             f"{filename}:{node.lineno}: Call SES only from "
             "infra/mail/ses_gateway.py instead."
