@@ -88,6 +88,7 @@ class SignupGrant:
     account_token: str = field(repr=False)
     txt_name: str = ""
     txt_value: str = ""
+    dev_code: str | None = None
 
 
 @dataclass(frozen=True)

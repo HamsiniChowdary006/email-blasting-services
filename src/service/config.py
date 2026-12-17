@@ -4,9 +4,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Mapping
 
+from mailer.domain.errors import Err
+from mailer.domain.values import email_address
 from service.application.types import ServiceConfig
 
-OTP_PROVIDERS = frozenset({"fake", "ses", "resend"})
+OTP_PROVIDERS = frozenset({"fake", "dev", "ses", "resend"})
+NON_DELIVERING_PROVIDERS = frozenset({"fake", "dev"})
+LOOPBACK_HOSTS = frozenset({"127.0.0.1", "::1", "localhost"})
 MIN_SECRET_LENGTH = 32
 MIN_ADMIN_TOKEN_LENGTH = 24
 MAX_PORT = 65535
@@ -22,7 +26,9 @@ class ServiceSettings:
     host: str
     port: int
     otp_provider: str
-    otp_provider_key_present: bool
+    otp_from_address: str
+    otp_region: str
+    otp_api_key: str = field(repr=False)
     config: ServiceConfig = field(repr=False)
 
 
@@ -36,25 +42,70 @@ def settings_from_mapping(values: Mapping[str, str]) -> ServiceSettings:
         issues.append("SERVICE_ADMIN_TOKEN: Use at least 24 characters.")
     provider = values.get("SERVICE_OTP_PROVIDER", "fake").strip().lower()
     if provider not in OTP_PROVIDERS:
-        issues.append("SERVICE_OTP_PROVIDER: Use fake, ses, or resend.")
+        issues.append("SERVICE_OTP_PROVIDER: Use fake, dev, ses, or resend.")
+    host = values.get("SERVICE_HOST", "127.0.0.1").strip()
     port = parse_port(values.get("SERVICE_PORT", "8100"), issues)
+    otp_issues(values, provider, host, issues)
     if issues:
         raise ServiceConfigurationError("; ".join(issues))
-    key_present = bool(
-        values.get("SERVICE_OTP_API_KEY", "") or values.get("AWS_ACCESS_KEY_ID", "")
-    )
     return ServiceSettings(
-        Path(values.get("SERVICE_DATABASE_PATH", "./data/service.db")),
-        values.get("SERVICE_HOST", "127.0.0.1"),
-        port,
-        provider,
-        key_present,
-        ServiceConfig(
+        database_path=Path(values.get("SERVICE_DATABASE_PATH", "./data/service.db")),
+        host=host,
+        port=port,
+        otp_provider=provider,
+        otp_from_address=values.get("SERVICE_OTP_FROM_ADDRESS", "").strip().lower(),
+        otp_region=otp_region(values),
+        otp_api_key=values.get("SERVICE_OTP_API_KEY", "").strip(),
+        config=ServiceConfig(
             app_secret=secret.encode(),
             admin_token_hash=hashlib.sha256(admin_token.encode()).hexdigest(),
             product_name=values.get("SERVICE_PRODUCT_NAME", "Claims Mailer"),
         ),
     )
+
+
+def otp_issues(
+    values: Mapping[str, str], provider: str, host: str, issues: list[str]
+) -> None:
+    if provider in NON_DELIVERING_PROVIDERS and host.lower() not in LOOPBACK_HOSTS:
+        issues.append(
+            "SERVICE_OTP_PROVIDER: fake and dev never deliver email and dev "
+            "exposes codes, so SERVICE_HOST must be loopback (127.0.0.1); "
+            "use ses or resend for a public bind."
+        )
+    if provider == "resend" and not values.get("SERVICE_OTP_API_KEY", "").strip():
+        issues.append("SERVICE_OTP_API_KEY: Set the Resend API key.")
+    if provider in ("ses", "resend"):
+        from_address_issues(values, issues)
+    if provider == "ses":
+        ses_issues(values, issues)
+
+
+def from_address_issues(values: Mapping[str, str], issues: list[str]) -> None:
+    raw = values.get("SERVICE_OTP_FROM_ADDRESS", "").strip()
+    if not raw:
+        issues.append(
+            "SERVICE_OTP_FROM_ADDRESS: Set the verified sender address for OTP email."
+        )
+    elif isinstance(email_address(raw), Err):
+        issues.append("SERVICE_OTP_FROM_ADDRESS: Use a valid email address.")
+
+
+def ses_issues(values: Mapping[str, str], issues: list[str]) -> None:
+    if not otp_region(values):
+        issues.append("SERVICE_OTP_REGION: Set the SES region, for example ap-south-1.")
+    has_key_id = bool(values.get("AWS_ACCESS_KEY_ID", "").strip())
+    has_secret = bool(values.get("AWS_SECRET_ACCESS_KEY", "").strip())
+    if has_key_id != has_secret:
+        issues.append(
+            "AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY: Set both, or "
+            "neither to use the IAM role."
+        )
+
+
+def otp_region(values: Mapping[str, str]) -> str:
+    region = values.get("SERVICE_OTP_REGION", "").strip()
+    return region or values.get("AWS_REGION", "").strip()
 
 
 def parse_port(raw: str, issues: list[str]) -> int:
@@ -75,8 +126,11 @@ def service_environment_fields() -> tuple[tuple[str, bool], ...]:
         ("SERVICE_DATABASE_PATH", False),
         ("SERVICE_HOST", False),
         ("SERVICE_PORT", False),
+        ("SERVICE_PRODUCT_NAME", False),
         ("SERVICE_OTP_PROVIDER", False),
         ("SERVICE_OTP_API_KEY", False),
+        ("SERVICE_OTP_FROM_ADDRESS", False),
+        ("SERVICE_OTP_REGION", False),
     )
 
 

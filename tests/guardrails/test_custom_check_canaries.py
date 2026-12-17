@@ -215,3 +215,16 @@ def test_single_send_site_allows_ses_calls_only_in_ses_gateway(
     )
 
     assert single_send_site.inspect_source(allowed, tmp_path) == []
+
+
+def test_single_send_site_covers_service_tree(tmp_path: Path) -> None:
+    allowed = tmp_path / "src" / "service" / "infra" / "otp_mail.py"
+    allowed.parent.mkdir(parents=True)
+    allowed.write_text("client.send_email(FromEmailAddress=sender)\n", encoding="utf-8")
+    rejected = tmp_path / "src" / "service" / "web" / "routes.py"
+    rejected.parent.mkdir(parents=True)
+    rejected.write_text(
+        "client.send_email(FromEmailAddress=sender)\n", encoding="utf-8"
+    )
+    assert single_send_site.inspect_source(allowed, tmp_path) == []
+    assert single_send_site.inspect_source(rejected, tmp_path)

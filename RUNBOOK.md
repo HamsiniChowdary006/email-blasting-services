@@ -392,3 +392,55 @@ Then check the Status page and dashboard before resuming any campaign. Note that
 2. `git pull`, then `.venv/bin/python -m pip install -e ".[dev]"`.
 3. `PYTHON=.venv/bin/python make check` — must be green.
 4. `sudo systemctl restart claims-mailer`, then check `/healthz` and the Status page. Migrations run at startup and take a pre-migration backup automatically.
+
+## 14. Account service OTP delivery
+
+The account and verification service (`make run-service`, `python -m service`)
+emails signup and login codes through the provider selected by
+`SERVICE_OTP_PROVIDER`. It refuses to start when the selected provider is
+incompletely configured, and the error names every missing variable.
+
+| Provider | Behaviour | Required settings |
+|----------|-----------|-------------------|
+| `dev` | Localhost testing only. No email is sent: the code is written to the service log (`DEV OTP for a***@example.com: 123456 ...`) and returned as `dev_code` in the signup and login-request API responses. | None beyond the service secret and admin token. `SERVICE_HOST` must stay loopback (`127.0.0.1`, `localhost` or `::1`, the default); the service refuses to start with `dev` (or `fake`) on any other bind, so it cannot be exposed publicly by accident. Never use it in production: anyone who can reach the API can read login codes. |
+| `fake` | Records codes in memory; used by the test suite. Same loopback-only startup guard as `dev`. | None. |
+| `resend` | Sends real email through the Resend HTTPS API. | `SERVICE_OTP_API_KEY` (Resend API key) and `SERVICE_OTP_FROM_ADDRESS` (sender on a domain verified in Resend, for example `codes@accounts.example.com`). |
+| `ses` | Sends real email through Amazon SES (SES v2 `SendEmail`) in our own AWS account. | `SERVICE_OTP_FROM_ADDRESS` (verified SES identity) and `SERVICE_OTP_REGION` (for example `ap-south-1`; `AWS_REGION` is accepted as a fallback). Credentials come from the standard AWS chain: set both `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, or neither to use the server IAM role. Setting only one is a startup error. |
+
+Example, localhost manual testing (PowerShell):
+
+```powershell
+$env:SERVICE_APP_SECRET = "test-secret-at-least-32-characters-long"
+$env:SERVICE_ADMIN_TOKEN = "test-admin-token-24-chars"
+$env:SERVICE_OTP_PROVIDER = "dev"
+$env:PYTHONPATH = "src"
+python -m service
+```
+
+Sign up in the desktop app, then read the 6-digit code from this terminal's
+`DEV OTP` log line and type it into the code screen.
+
+Example, production with Resend:
+
+```sh
+SERVICE_OTP_PROVIDER=resend
+SERVICE_OTP_API_KEY=re_replace_with_the_real_key
+SERVICE_OTP_FROM_ADDRESS=codes@accounts.example.com
+```
+
+Example, production with SES:
+
+```sh
+SERVICE_OTP_PROVIDER=ses
+SERVICE_OTP_FROM_ADDRESS=codes@accounts.example.com
+SERVICE_OTP_REGION=ap-south-1
+AWS_ACCESS_KEY_ID=replace-with-the-iam-key-id
+AWS_SECRET_ACCESS_KEY=replace-with-the-iam-secret
+```
+
+Before the first real send, the sender domain must be verified with the
+provider (Resend domain verification, or SES identity plus DKIM; SES sandbox
+accounts can only email verified recipients until production access is
+granted). A provider rejection is reported to the user only as "Code not
+delivered"; the audit log records the provider error code, never the code
+itself. Codes expire after 10 minutes (`otp_expiry_minutes`).

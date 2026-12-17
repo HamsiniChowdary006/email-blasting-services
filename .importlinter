@@ -120,10 +120,14 @@ ignore_imports =
 unmatched_ignore_imports_alerting = none
 
 [importlinter:contract:service-boto3]
-name = Service never calls SES directly
+name = boto3 is isolated to the service OTP mailer
 type = forbidden
 source_modules = service
 forbidden_modules =
     boto3
     botocore
+ignore_imports =
+    service.infra.otp_mail -> boto3
+    service.infra.otp_mail -> botocore
+    service.infra.otp_mail -> mailer.infra.mail.ses_gateway
 unmatched_ignore_imports_alerting = none

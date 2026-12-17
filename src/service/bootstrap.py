@@ -1,3 +1,4 @@
+import logging
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -9,13 +10,14 @@ from mailer.infra.system.secrets import SystemSecretSource
 from service.application.types import ServiceConfig, ServiceDeps
 from service.config import ServiceSettings, load_settings
 from service.domain.ports import DnsResolver, DomainIntel, OtpMailer
-from service.infra.adapters import (
-    FakeOtpMailer,
-    HttpDomainIntel,
-    StubOtpMailer,
-    UdpDnsResolver,
-)
+from service.infra.adapters import FakeOtpMailer, HttpDomainIntel, UdpDnsResolver
 from service.infra.db import ServiceDatabase
+from service.infra.otp_mail import (
+    DevOtpMailer,
+    OtpMailIdentity,
+    ResendOtpMailer,
+    build_ses_otp_mailer,
+)
 from service.infra.repositories import (
     SqliteAccountRepository,
     SqliteAuditRepository,
@@ -25,6 +27,8 @@ from service.infra.repositories import (
     SqliteOtpRepository,
 )
 from service.web.app import create_app
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -62,16 +66,29 @@ def build_service(
     return BuiltService(create_app(deps), deps, database)
 
 
+def otp_mailer_from_settings(settings: ServiceSettings) -> OtpMailer:
+    config = settings.config
+    if settings.otp_provider == "dev":
+        logger.warning(
+            "OTP provider is dev: codes are logged and returned in API "
+            "responses. Localhost testing only; never use in production."
+        )
+        return DevOtpMailer(config.otp_expiry_minutes)
+    identity = OtpMailIdentity(
+        settings.otp_from_address, config.product_name, config.otp_expiry_minutes
+    )
+    if settings.otp_provider == "resend":
+        return ResendOtpMailer(settings.otp_api_key, identity)
+    if settings.otp_provider == "ses":
+        return build_ses_otp_mailer(settings.otp_region, identity)
+    return FakeOtpMailer()
+
+
 def build_from_settings(settings: ServiceSettings) -> BuiltService:
-    mailer: OtpMailer
-    if settings.otp_provider == "fake":
-        mailer = FakeOtpMailer()
-    else:
-        mailer = StubOtpMailer(settings.otp_provider, settings.otp_provider_key_present)
     return build_service(
         settings.config,
         settings.database_path,
-        mailer,
+        otp_mailer_from_settings(settings),
         UdpDnsResolver(),
         HttpDomainIntel(),
     )
