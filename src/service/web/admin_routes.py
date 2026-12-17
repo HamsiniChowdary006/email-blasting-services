@@ -35,6 +35,8 @@ def register_login(router: APIRouter, deps: ServiceDeps) -> None:
         body = await parsing.json_body(request, LOGIN_FIELDS)
         if isinstance(body, Err):
             return parsing.failure_response(body.error)
+        if not admin_enabled(deps):
+            return parsing.failure_response(disabled_failure())
         if not deps.rate_limiter.allow(
             f"admin-login:{parsing.client_ip(request)}", 10, 900
         ):
@@ -49,7 +51,11 @@ def register_login(router: APIRouter, deps: ServiceDeps) -> None:
         cookie = make_admin_cookie(deps)
         response = JSONResponse({"csrf_token": csrf_token(deps, cookie)})
         response.set_cookie(
-            ADMIN_COOKIE, cookie, httponly=True, secure=True, samesite="strict"
+            ADMIN_COOKIE,
+            cookie,
+            httponly=True,
+            secure=deps.config.cookie_secure,
+            samesite="strict",
         )
         return response
 
@@ -163,7 +169,21 @@ def require_admin(
     return parsing.failure_response(failure) if failure is not None else None
 
 
+def admin_enabled(deps: ServiceDeps) -> bool:
+    return bool(deps.config.admin_token_hash.strip())
+
+
+def disabled_failure() -> Failure:
+    return Failure(FailureKind.UNAVAILABLE, "admin_disabled", "Admin is disabled.")
+
+
+def is_admin(deps: ServiceDeps, request: Request) -> bool:
+    return admin_failure(deps, request, csrf=False) is None
+
+
 def admin_failure(deps: ServiceDeps, request: Request, csrf: bool) -> Failure | None:
+    if not admin_enabled(deps):
+        return disabled_failure()
     cookie = request.cookies.get(ADMIN_COOKIE, "")
     if not valid_admin_cookie(deps, cookie):
         return Failure(FailureKind.UNAUTHORIZED, "admin_required", "Login first.")

@@ -433,3 +433,20 @@ only public surface.
 ### 18.7 Account OTP delivery (ADR-20)
 
 Signup and login codes are emailed by the account service through the `OtpMailer` port, selected by `SERVICE_OTP_PROVIDER`: `resend` (stdlib HTTPS), `ses` (boto3 SES v2 in our account), `dev` (localhost only; code logged and returned as `dev_code`, startup refuses a non-loopback bind) or `fake` (tests). Real providers fail closed at startup when key, sender or region is missing. OTP mail is transactional account mail, not campaign mail: it never passes through `application/sending.py`, carries no unsubscribe footer and is outside the daily cap; the `single_send_site` check allows SES calls only in the campaign gateway and in `service/infra/otp_mail.py`. Operator settings are in RUNBOOK section 14.
+
+### 18.8 Account service admin UI
+
+The owner admin surface lives in the account service, not the desktop
+app: server-rendered pages at `/admin` (dashboard), `/admin/ui/accounts`,
+`/admin/ui/review` and `/admin/ui/audit`, sharing the desktop design
+language (`app.css`) without redesigning product screens. Sign-in uses
+`SERVICE_ADMIN_TOKEN` (constant-time compare, rate-limited, fail-closed
+when unconfigured), an `HttpOnly`/`SameSite=Strict` session cookie and
+CSRF tokens on every form, including the pre-auth login form. Review,
+suspend and reinstate call the same application use cases as the JSON
+admin API, so document completeness, the no-pre-approval rule and audit
+logging cannot diverge between UI and API; UI sign-in/out are also
+audit-logged. A test-mode banner shows whenever the OTP provider is
+`dev` or `fake`. `SERVICE_COOKIE_SECURE=false` exists only for local
+HTTP testing and is refused on a non-loopback bind. Operator steps are
+in RUNBOOK section 15.

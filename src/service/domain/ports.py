@@ -14,6 +14,7 @@ from service.domain.records import (
     DocumentId,
     DocumentKind,
     DocumentMeta,
+    LicenseRecord,
     NewAccount,
     OtpChallenge,
 )
@@ -46,6 +47,8 @@ class AccountRepository(Protocol):
 
     def list_by_status(self, status: AccountStatus) -> tuple[Account, ...]: ...
 
+    def list_all(self) -> tuple[Account, ...]: ...
+
 
 class OtpRepository(Protocol):
     def create(self, challenge: OtpChallenge) -> None: ...
@@ -76,6 +79,8 @@ class AuditRepository(Protocol):
 
     def list_for_account(self, account_id: AccountId) -> tuple[AuditEvent, ...]: ...
 
+    def list_recent(self, limit: int) -> tuple[AuditEvent, ...]: ...
+
 
 class LicenseRepository(Protocol):
     def record_issued(
@@ -87,6 +92,8 @@ class LicenseRepository(Protocol):
     def revoke_all_for_account(self, account_id: AccountId, at: datetime) -> None: ...
 
     def is_revoked(self, token_id: str) -> bool: ...
+
+    def latest_for_account(self, account_id: AccountId) -> LicenseRecord | None: ...
 
 
 class OtpMailer(Protocol):

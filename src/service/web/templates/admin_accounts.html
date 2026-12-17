@@ -1,0 +1,40 @@
+{% extends "admin_base.html" %}
+{% block title %}Accounts{% endblock %}
+{% block content %}
+<h1>Accounts</h1>
+{% if rows %}
+<div class="table-scroll" tabindex="0"><table>
+<thead><tr><th scope="col">ID</th><th scope="col">Business</th><th scope="col">Email</th><th scope="col">Domain</th><th scope="col">Status</th><th scope="col">Verified</th><th scope="col">Risk</th><th scope="col">Licence</th><th scope="col">Action</th></tr></thead>
+<tbody>
+{% for row in rows %}
+<tr>
+<td class="count">{{ row.id }}</td>
+<td>{{ row.business_name }}<br>{{ row.name }}</td>
+<td>{{ row.business_email }}</td>
+<td>{{ row.sending_domain }}</td>
+<td><span class="badge {{ row.badge }}">{{ row.status }}</span>{% if row.decision_reason %}<br>{{ row.decision_reason }}{% endif %}</td>
+<td>email {{ row.email_verified }}<br>domain {{ row.domain_verified }}</td>
+<td class="count">{{ row.risk_score }}</td>
+<td>{{ row.licence_label }}</td>
+<td>
+{% if row.status == "approved" %}
+<form method="post" action="/admin/ui/accounts/{{ row.id }}/suspend">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<label for="suspend-note-{{ row.id }}">Suspend note</label>
+<input id="suspend-note-{{ row.id }}" name="note" type="text" required>
+<button class="button-danger" type="submit">Suspend</button>
+</form>
+{% elif row.status == "suspended" %}
+<form method="post" action="/admin/ui/accounts/{{ row.id }}/reinstate">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<button class="button-primary" type="submit">Reactivate</button>
+</form>
+{% elif row.status == "pending_review" %}
+<a href="/admin/ui/review">Review</a>
+{% endif %}
+</td>
+</tr>
+{% endfor %}
+</tbody></table></div>
+{% else %}<p>No accounts yet. Sign up in the desktop app, then refresh this page.</p>{% endif %}
+{% endblock %}

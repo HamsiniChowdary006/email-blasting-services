@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Admin{% endblock %} · {{ product_name }}</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="topbar admin-topbar">
+<a class="brand" href="/admin">{{ product_name }}</a>
+<span class="admin-label">Admin</span>
+{% if signed_in %}
+<nav class="menu" aria-label="Admin">
+<a href="/admin">Dashboard</a>
+<a href="/admin/ui/accounts">Accounts</a>
+<a href="/admin/ui/review">Review queue</a>
+<a href="/admin/ui/audit">Audit log</a>
+<form class="sign-out-form" method="post" action="/admin/ui/logout">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<button class="button-secondary" type="submit">Sign out</button>
+</form>
+</nav>
+{% endif %}
+</header>
+<main class="column">
+{% if test_mode %}
+<p class="banner banner-warning" role="status">Test mode: OTP provider is {{ otp_provider }} — no real email is sent{% if otp_provider == "dev" %}; codes appear in the service terminal and API responses{% endif %}. Do not use this setup in production.</p>
+{% endif %}
+{% if error %}
+<div class="error-summary" role="alert"><h2>Something needs attention</h2><p>{{ error }}</p></div>
+{% endif %}
+{% if notice %}
+<p class="notice" role="status">{{ notice }}</p>
+{% endif %}
+{% block content %}{% endblock %}
+</main>
+</body>
+</html>

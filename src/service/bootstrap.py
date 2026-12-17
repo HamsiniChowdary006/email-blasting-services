@@ -20,11 +20,13 @@ from service.infra.otp_mail import (
 )
 from service.infra.repositories import (
     SqliteAccountRepository,
-    SqliteAuditRepository,
     SqliteDocumentRepository,
     SqliteDocumentStore,
-    SqliteLicenseRepository,
     SqliteOtpRepository,
+)
+from service.infra.repositories_records import (
+    SqliteAuditRepository,
+    SqliteLicenseRepository,
 )
 from service.web.app import create_app
 

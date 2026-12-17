@@ -444,3 +444,32 @@ accounts can only email verified recipients until production access is
 granted). A provider rejection is reported to the user only as "Code not
 delivered"; the audit log records the provider error code, never the code
 itself. Codes expire after 10 minutes (`otp_expiry_minutes`).
+
+## 15. Account service admin UI
+
+The account service has a server-rendered admin area for the owner:
+dashboard, all accounts with verification/risk/licence state, the
+grey-zone review queue (document metadata, approve/reject with a
+required review note), suspend/reactivate, and the audit log. Every
+decision goes through the same use cases as the JSON admin API, so
+approval still needs all four documents and every action is
+audit-logged. Nobody is pre-approved, including the original client.
+
+- Sign in at `/admin` with the `SERVICE_ADMIN_TOKEN` value. The token
+  is compared in constant time, sign-in is rate-limited, the session
+  cookie is `HttpOnly`/`SameSite=Strict`, and every form carries a
+  CSRF token. With no admin token configured the service refuses to
+  start; if a deployment somehow has an empty token, `/admin` and the
+  JSON admin API refuse with "Admin is disabled".
+- Local testing (loopback, plain HTTP): also set
+  `SERVICE_COOKIE_SECURE=false`, otherwise the browser will not keep
+  the `Secure` session cookie over `http://127.0.0.1:8100`. Example:
+  `SERVICE_OTP_PROVIDER=dev`, `SERVICE_COOKIE_SECURE=false`, then open
+  `http://127.0.0.1:8100/admin`. A banner shows while the OTP provider
+  is `dev` or `fake` (test mode, no real email).
+- Production: serve the service over HTTPS, keep
+  `SERVICE_COOKIE_SECURE=true` (the default; `false` is refused on a
+  non-loopback bind), use a long random `SERVICE_ADMIN_TOKEN`, and use
+  `resend` or `ses` for OTP delivery. The JSON admin API
+  (`/admin/login`, `/admin/review-queue`, ...) is unchanged for
+  scripting.

@@ -127,6 +127,12 @@ class AuditRecord:
 
 
 @dataclass(frozen=True)
+class LicenseRecord:
+    expires_at: datetime
+    revoked_at: datetime | None
+
+
+@dataclass(frozen=True)
 class LicenseClaims:
     account_id: AccountId
     sending_domain: str

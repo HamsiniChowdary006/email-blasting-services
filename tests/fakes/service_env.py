@@ -13,11 +13,13 @@ from service.infra.adapters import FakeDnsResolver, FakeDomainIntel, FakeOtpMail
 from service.infra.db import ServiceDatabase
 from service.infra.repositories import (
     SqliteAccountRepository,
-    SqliteAuditRepository,
     SqliteDocumentRepository,
     SqliteDocumentStore,
-    SqliteLicenseRepository,
     SqliteOtpRepository,
+)
+from service.infra.repositories_records import (
+    SqliteAuditRepository,
+    SqliteLicenseRepository,
 )
 from service.web.app import create_app
 from tests.fakes.http_client import RunningServer
@@ -59,6 +61,7 @@ def make_service_env(
     config = ServiceConfig(
         app_secret=b"test-secret-that-is-long-enough-123456",
         admin_token_hash=hashlib.sha256(ADMIN_TOKEN.encode()).hexdigest(),
+        cookie_secure=False,
     )
     deps = ServiceDeps(
         accounts=SqliteAccountRepository(database),
@@ -119,7 +122,7 @@ class JsonClient:
 
 
 def running_client(env: ServiceEnv) -> RunningServer:
-    return RunningServer(create_app(env.deps, cookie_secure=False))
+    return RunningServer(create_app(env.deps))
 
 
 def bearer(token: object) -> dict[str, str]:
