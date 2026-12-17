@@ -99,8 +99,12 @@ def settings_from_mapping(values: Mapping[str, str]) -> Settings:
     return _build_settings(values, [])
 
 
+def process_environment() -> dict[str, str]:
+    return dict(os.environ)
+
+
 def load_settings() -> Settings:
-    environment = dict(os.environ)
+    environment = process_environment()
     if environment.get("MAILER_LOAD_DOTENV") != "1":
         return settings_from_mapping(environment)
     dotenv, dotenv_issues = read_dotenv(Path.cwd() / ".env")

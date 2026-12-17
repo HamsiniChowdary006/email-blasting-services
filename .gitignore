@@ -25,3 +25,6 @@ coverage.xml
 dist/
 htmlcov/
 test-results/
+*.dpapi
+*.dpapi.tmp
+packaging/output/

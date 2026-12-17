@@ -3,6 +3,7 @@ from pathlib import Path
 from tools.checks import (
     banned_calls,
     deps_allowlist,
+    desktop_packaging,
     limits,
     no_comments,
     no_safe_filter,
@@ -154,3 +155,37 @@ def test_limits_rejects_any_todo_complexity_and_parameter_overflow(
     assert any("complexity" in failure for failure in failures)
     assert any("unfinished work markers" in failure for failure in failures)
     assert any("Any" in failure for failure in failures)
+
+
+def test_deps_allowlist_covers_build_dependency_group(tmp_path: Path) -> None:
+    (tmp_path / "pyproject.toml").write_text(
+        "[project]\ndependencies = []\n"
+        "[project.optional-dependencies]\n"
+        'dev = []\nbuild = ["pyinstaller==6.21.0"]\n',
+        encoding="utf-8",
+    )
+    (tmp_path / "ALLOWED_DEPS.txt").write_text(
+        "runtime:\ndevelopment:\nbuild:\npyinstaller==6.21.0\n",
+        encoding="utf-8",
+    )
+    assert deps_allowlist.check(tmp_path) == []
+
+    (tmp_path / "ALLOWED_DEPS.txt").write_text(
+        "runtime:\ndevelopment:\nbuild:\n", encoding="utf-8"
+    )
+
+    assert deps_allowlist.check(tmp_path)
+
+
+def test_desktop_packaging_rejects_missing_bundle_data(tmp_path: Path) -> None:
+    spec = tmp_path / "packaging" / "claims-mailer.spec"
+    spec.parent.mkdir(parents=True)
+    spec.write_text(
+        "console = False\nexclude_binaries = True\nCOLLECT()\n", encoding="utf-8"
+    )
+
+    failures = desktop_packaging.check(tmp_path)
+
+    assert any("mailer/web/templates" in failure for failure in failures)
+    assert any("build-windows.yml" in failure for failure in failures)
+    assert any("claims-mailer.iss" in failure for failure in failures)

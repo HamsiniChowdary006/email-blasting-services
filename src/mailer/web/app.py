@@ -3,7 +3,6 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass
 from datetime import datetime
-from pathlib import Path
 from typing import Protocol
 
 from fastapi import FastAPI, Request
@@ -17,6 +16,7 @@ from mailer.application.campaigns_types import CampaignDeps
 from mailer.application.status import StatusDeps
 from mailer.application.unsubscribing import UnsubscribeDeps
 from mailer.application.user_config import UserConfigService
+from mailer.resources import static_directory
 from mailer.web import messages
 from mailer.web.admin_routes import AdminRedirect, create_admin_router
 from mailer.web.auth_routes import (
@@ -83,7 +83,7 @@ def create_app(deps: AppDeps) -> FastAPI:
     )
     app.mount(
         "/static",
-        StaticFiles(directory=Path(__file__).parent / "static"),
+        StaticFiles(directory=static_directory()),
         name="static",
     )
     app.add_exception_handler(LoginRedirect, login_redirect_handler)

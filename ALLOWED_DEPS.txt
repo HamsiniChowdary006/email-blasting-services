@@ -19,3 +19,5 @@ playwright==1.65.3
 mutmut==3.2.3
 coverage==7.6.12
 pip-audit==2.8.0
+build:
+pyinstaller==6.21.0
