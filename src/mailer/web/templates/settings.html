@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }}{% endblock %}
+{% macro field(row, type="text", help="", autocomplete="off") %}
+<label for="{{ row.name }}">{{ row.label }}</label>
+<input id="{{ row.name }}" name="{{ row.name }}" type="{{ type }}" autocomplete="{{ autocomplete }}" value="{{ row.value }}"{% if row.error %} aria-invalid="true" aria-describedby="{{ row.name }}-error"{% endif %}>
+{% if help %}
+<p class="field-help">{{ help }}</p>
+{% endif %}
+{% if row.error %}
+<p class="field-error" id="{{ row.name }}-error">{{ row.error }}</p>
+{% endif %}
+{% endmacro %}
+{% block content %}
+<h1>{{ heading }}</h1>
+<p>{{ intro }}</p>
+{% if notice %}
+<p class="notice" role="status">{{ notice }}</p>
+{% endif %}
+{% if not_configured %}
+<div class="banner banner-warning" role="alert">
+<p>{{ not_configured }}</p>
+</div>
+{% endif %}
+{% if errors %}
+<div class="error-summary" tabindex="-1" autofocus role="alert">
+<h2>{{ error_summary_heading }}</h2>
+<ul>
+{% for error in errors %}
+<li>{{ error }}</li>
+{% endfor %}
+</ul>
+</div>
+{% endif %}
+<form method="post" action="/settings">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<section class="card" aria-labelledby="business-heading">
+<h2 id="business-heading">{{ business_heading }}</h2>
+{{ field(fields.business_name, autocomplete="organization") }}
+{{ field(fields.business_domain, help=business_domain_help) }}
+<label for="postal_address">{{ fields.postal_address.label }}</label>
+<textarea id="postal_address" name="postal_address" rows="3" autocomplete="street-address"{% if fields.postal_address.error %} aria-invalid="true" aria-describedby="postal_address-error"{% endif %}>{{ fields.postal_address.value }}</textarea>
+{% if fields.postal_address.error %}
+<p class="field-error" id="postal_address-error">{{ fields.postal_address.error }}</p>
+{% endif %}
+</section>
+<section class="card" aria-labelledby="sender-heading">
+<h2 id="sender-heading">{{ sender_heading }}</h2>
+{{ field(fields.from_name) }}
+{{ field(fields.from_address, type="email") }}
+{{ field(fields.reply_to_address, type="email") }}
+</section>
+<section class="card" aria-labelledby="limit-heading">
+<h2 id="limit-heading">{{ limit_heading }}</h2>
+{{ field(fields.daily_cap, type="number", help=daily_cap_help) }}
+</section>
+<section class="card" aria-labelledby="ses-heading">
+<h2 id="ses-heading">{{ ses_heading }}</h2>
+<p>{{ ses_intro }}</p>
+{{ field(fields.ses_region) }}
+{{ field(fields.ses_access_key_id) }}
+{{ field(fields.ses_secret, type="password", help=ses_secret_help, autocomplete="new-password") }}
+<p class="field-help">{{ secret_state }}</p>
+<label for="remove_ses_secret"><input id="remove_ses_secret" name="remove_ses_secret" type="checkbox" value="1">{{ remove_secret_label }}</label>
+</section>
+<button class="button-primary" type="submit">{{ save_button }}</button>
+</form>
+{% endblock %}

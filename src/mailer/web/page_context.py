@@ -9,6 +9,7 @@ from mailer.application.auth import SessionUser, make_csrf_token
 from mailer.application.campaigns import current_draft
 from mailer.web import messages
 from mailer.web.auth_routes import CSRF_COOKIE, REDIRECT_STATUS, SESSION_COOKIE
+from mailer.web.rendering import business_name
 
 if TYPE_CHECKING:
     from mailer.web.app import AppDeps
@@ -31,7 +32,7 @@ def client_context(
 ) -> dict[str, object]:
     token = make_csrf_token(deps.auth, request.cookies.get(SESSION_COOKIE, ""))
     return {
-        "company_name": deps.company_name,
+        "company_name": business_name(deps.user_config),
         "signed_in": True,
         "admin_area": False,
         "csrf_token": token,
@@ -39,6 +40,7 @@ def client_context(
         "current_step": current_step,
         "step_two_enabled": current_draft(deps.campaigns) is not None,
         "suppression_link": messages.SUPPRESSION_LINK,
+        "settings_link": messages.SETTINGS_LINK,
     }
 
 
@@ -46,7 +48,7 @@ def admin_context(
     deps: "AppDeps", csrf_token: str, admin_signed_in: bool = False
 ) -> dict[str, object]:
     return {
-        "company_name": deps.company_name,
+        "company_name": business_name(deps.user_config),
         "signed_in": False,
         "admin_area": True,
         "admin_signed_in": admin_signed_in,

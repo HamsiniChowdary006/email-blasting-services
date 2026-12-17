@@ -28,6 +28,20 @@ def test_single_send_site_rejects_gateway_call_outside_use_case(
     assert single_send_site.inspect_source(sample, tmp_path)
 
 
+def test_single_send_site_allows_only_the_configured_gateway_delegate(
+    tmp_path: Path,
+) -> None:
+    allowed = tmp_path / "src" / "mailer" / "infra" / "mail" / "configured_gateway.py"
+    allowed.parent.mkdir(parents=True)
+    allowed.write_text("gateway.send(message)\n", encoding="utf-8")
+    rejected = tmp_path / "src" / "mailer" / "infra" / "db" / "repository.py"
+    rejected.parent.mkdir(parents=True)
+    rejected.write_text("gateway.send(message)\n", encoding="utf-8")
+
+    assert not single_send_site.inspect_source(allowed, tmp_path)
+    assert single_send_site.inspect_source(rejected, tmp_path)
+
+
 def test_single_send_site_rejects_ses_call_outside_adapter(
     tmp_path: Path,
 ) -> None:

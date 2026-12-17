@@ -34,6 +34,12 @@ from mailer.domain.records import (
 from mailer.domain.rendering import RenderedMessage as RenderedMessage
 from mailer.domain.states import RecipientStatus
 from mailer.domain.transactional import TransactionalMessage as TransactionalMessage
+from mailer.domain.user_config import (
+    SecretName,
+    SecretValue,
+    SesCredentials,
+    UserConfig,
+)
 from mailer.domain.values import (
     CampaignId,
     EmailAddress,
@@ -304,3 +310,25 @@ class ProviderEventRepository(Protocol):
     ) -> bool: ...
 
     def mark_processed(self, sns_message_id: SnsMessageId, now: datetime) -> None: ...
+
+
+class UserConfigRepository(Protocol):
+    def get(self) -> UserConfig | None: ...
+
+    def save(self, config: UserConfig, now: datetime) -> None: ...
+
+
+class SecretStore(Protocol):
+    def get(self, name: SecretName) -> SecretValue | None: ...
+
+    def set(self, name: SecretName, value: SecretValue) -> None: ...
+
+    def delete(self, name: SecretName) -> None: ...
+
+
+class UserConfigProvider(Protocol):
+    def current(self) -> UserConfig | None: ...
+
+
+class SesCredentialSource(Protocol):
+    def credentials(self) -> SesCredentials | None: ...

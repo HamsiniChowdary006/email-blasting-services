@@ -318,12 +318,26 @@ def sender_violations(
     return tuple(violations)
 
 
+def screen_template_text(
+    subject: str,
+    body: str,
+    verified_domain: str,
+    organizations: tuple[ProtectedOrganization, ...] = PROTECTED_ORGANIZATIONS,
+) -> tuple[ScreeningViolation, ...]:
+    domain = normalized_domain(verified_domain)
+    parts = (
+        field_violations(ScreeningField.SUBJECT, subject, domain, organizations),
+        field_violations(ScreeningField.BODY, body, domain, organizations),
+    )
+    return tuple(violation for part in parts for violation in part)
+
+
 def screen_message(
     request: ScreeningRequest,
     organizations: tuple[ProtectedOrganization, ...] = PROTECTED_ORGANIZATIONS,
 ) -> tuple[ScreeningViolation, ...]:
     verified_domain = normalized_domain(request.identity.verified_domain)
-    parts = (
+    identity_parts = (
         field_violations(
             ScreeningField.DISPLAY_NAME,
             request.identity.display_name,
@@ -331,11 +345,10 @@ def screen_message(
             organizations,
         ),
         sender_violations(request.identity, verified_domain, organizations),
-        field_violations(
-            ScreeningField.SUBJECT, request.subject, verified_domain, organizations
-        ),
-        field_violations(
-            ScreeningField.BODY, request.body, verified_domain, organizations
-        ),
     )
-    return tuple(violation for part in parts for violation in part)
+    identity_violations = tuple(
+        violation for part in identity_parts for violation in part
+    )
+    return identity_violations + screen_template_text(
+        request.subject, request.body, verified_domain, organizations
+    )

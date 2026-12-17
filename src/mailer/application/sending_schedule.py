@@ -13,12 +13,16 @@ from mailer.domain.records import CampaignStatus, Recipient
 from mailer.domain.schedule_types import PlanRequest, SchedulerConfig
 from mailer.domain.scheduler import local_window_time, plan_sends
 from mailer.domain.states import RecipientStatus
+from mailer.domain.user_config import scheduler_config_with_cap
 from mailer.domain.values import RecipientId
 
 
 def replan_overdue(deps: SendingDeps, force: bool = False) -> int:
     now = deps.runtime.clock.now()
-    config = deps.pacing.scheduler_config
+    user_config = deps.user_config.current()
+    if user_config is None:
+        return 0
+    config = scheduler_config_with_cap(deps.pacing.scheduler_config, user_config)
     today = now.astimezone(config.timezone).date()
     day_start, day_end = local_day_bounds(config, today)
     scheduled = scheduled_recipients(deps)

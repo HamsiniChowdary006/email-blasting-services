@@ -315,3 +315,18 @@ def test_schedule_after_time_passes_uses_the_remaining_window() -> None:
     assert all(
         row.send_at is not None and row.send_at >= env.clock.now() for row in rows
     )
+
+
+def test_schedule_without_user_config_fails_without_changes() -> None:
+    env = make_campaign_env()
+    uploaded = upload_list(env.deps, "list.csv", b"email\njane@example.com\n")
+    assert isinstance(uploaded, Ok)
+    env.user_config.config = None
+
+    result = schedule_campaign(env.deps, uploaded.value.campaign.id)
+
+    assert isinstance(result, Err)
+    assert result.error.kind is CampaignFailureKind.NOT_CONFIGURED
+    campaign = env.campaigns.get(uploaded.value.campaign.id)
+    assert campaign is not None
+    assert campaign.status is CampaignStatus.DRAFT

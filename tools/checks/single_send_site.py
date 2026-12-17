@@ -31,7 +31,11 @@ def inspect_call(node: ast.Call, filename: str) -> list[str]:
             "infra/mail/ses_gateway.py instead."
         )
     if method == "send" and is_gateway_call(node.func.value):
-        if filename != "src/mailer/application/sending.py":
+        allowed = (
+            "src/mailer/application/sending.py",
+            "src/mailer/infra/mail/configured_gateway.py",
+        )
+        if filename not in allowed:
             failures.append(
                 f"{filename}:{node.lineno}: Call MailGateway only from "
                 "application/sending.py instead."

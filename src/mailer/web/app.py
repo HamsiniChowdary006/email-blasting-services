@@ -16,6 +16,7 @@ from mailer.application.auth import AuthDeps
 from mailer.application.campaigns_types import CampaignDeps
 from mailer.application.status import StatusDeps
 from mailer.application.unsubscribing import UnsubscribeDeps
+from mailer.application.user_config import UserConfigService
 from mailer.web import messages
 from mailer.web.admin_routes import AdminRedirect, create_admin_router
 from mailer.web.auth_routes import (
@@ -26,12 +27,13 @@ from mailer.web.auth_routes import (
 )
 from mailer.web.campaign_routes import create_campaign_router
 from mailer.web.dashboard_routes import create_dashboard_router
-from mailer.web.rendering import render_page
+from mailer.web.rendering import business_name, render_page
 from mailer.web.security import (
     BodyLimitMiddleware,
     SecurityHeadersMiddleware,
     apply_security_headers,
 )
+from mailer.web.settings_routes import create_settings_router
 from mailer.web.unsubscribe_routes import create_unsubscribe_router
 
 HTTP_NOT_FOUND = 404
@@ -54,7 +56,7 @@ class AppDeps:
     campaigns: CampaignDeps
     admin: AdminDeps
     status: StatusDeps
-    company_name: str
+    user_config: UserConfigService
     cookie_secure: bool
     database_ping: Callable[[], bool]
     worker_heartbeat: Callable[[], datetime | None] | None = None
@@ -72,8 +74,13 @@ def create_app(deps: AppDeps) -> FastAPI:
     app.include_router(create_auth_router(deps))
     app.include_router(create_dashboard_router(deps))
     app.include_router(create_campaign_router(deps))
+    app.include_router(create_settings_router(deps))
     app.include_router(create_admin_router(deps))
-    app.include_router(create_unsubscribe_router(deps.unsubscribe, deps.company_name))
+    app.include_router(
+        create_unsubscribe_router(
+            deps.unsubscribe, lambda: business_name(deps.user_config)
+        )
+    )
     app.mount(
         "/static",
         StaticFiles(directory=Path(__file__).parent / "static"),
@@ -83,7 +90,9 @@ def create_app(deps: AppDeps) -> FastAPI:
     app.add_exception_handler(AdminRedirect, admin_redirect_handler)
     app.add_exception_handler(StarletteHTTPException, make_http_exception_handler(deps))
     app.add_exception_handler(Exception, make_last_resort_handler(deps))
-    app.add_middleware(BodyLimitMiddleware, company_name=deps.company_name)
+    app.add_middleware(
+        BodyLimitMiddleware, company_name=lambda: business_name(deps.user_config)
+    )
     app.add_middleware(SecurityHeadersMiddleware, cookie_secure=deps.cookie_secure)
     return app
 
@@ -158,7 +167,7 @@ def render_error(
     deps: AppDeps, status: int, message: str, reference_text: str
 ) -> Response:
     context: dict[str, object] = {
-        "company_name": deps.company_name,
+        "company_name": business_name(deps.user_config),
         "error_title": messages.ERROR_TITLE,
         "error_message": message,
         "reference_text": reference_text,

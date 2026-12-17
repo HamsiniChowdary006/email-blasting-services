@@ -167,6 +167,7 @@ def test_rendered_message_cannot_be_constructed_directly() -> None:
         RenderedMessage(
             EmailAddress("jane@example.com"),
             EmailAddress("sender@send.example.com"),
+            "",
             EmailAddress("reply@example.com"),
             "Subject",
             "Body without footer",

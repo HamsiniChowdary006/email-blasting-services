@@ -9,9 +9,10 @@ from mailer.application.campaigns_types import (
 )
 from mailer.application.sending_schedule import local_day_bounds
 from mailer.domain.records import Campaign, CampaignStatus, Recipient
-from mailer.domain.schedule_types import Plan, PlanRequest
+from mailer.domain.schedule_types import Plan, PlanRequest, SchedulerConfig
 from mailer.domain.scheduler import plan_sends
 from mailer.domain.states import RecipientStatus
+from mailer.domain.user_config import scheduler_config_with_cap
 from mailer.domain.values import CampaignId, RecipientId
 
 
@@ -36,6 +37,13 @@ def pending_recipients(
     return tuple(sorted(pending, key=lambda row: int(row.id)))
 
 
+def effective_scheduler_config(deps: CampaignDeps) -> SchedulerConfig:
+    config = deps.user_config.current()
+    if config is None:
+        return deps.scheduler_config
+    return scheduler_config_with_cap(deps.scheduler_config, config)
+
+
 def plan_for(
     deps: CampaignDeps, recipient_ids: Sequence[RecipientId], now: datetime
 ) -> Plan:
@@ -43,7 +51,7 @@ def plan_for(
     request = PlanRequest(
         tuple(recipient_ids), existing_load(deps, now), state.first_send_day, now
     )
-    return plan_sends(request, deps.scheduler_config, deps.rng)
+    return plan_sends(request, effective_scheduler_config(deps), deps.rng)
 
 
 def existing_load(deps: CampaignDeps, now: datetime) -> dict[date, int]:

@@ -2,6 +2,7 @@ from datetime import UTC, datetime
 
 from tests.fakes.messages import address
 from tests.fakes.system import FakeClock
+from tests.fakes.user_config import FakeUserConfigProvider
 
 from mailer.application.status import StatusDeps, StatusItem, status_report
 from mailer.domain.errors import Err, ErrorClass, Ok, Result, SendError
@@ -44,8 +45,7 @@ class StubIdentityChecker:
 def make_deps(checker: StubIdentityChecker) -> StatusDeps:
     return StatusDeps(
         identity=checker,
-        sender_address=SENDER,
-        configuration_ok=True,
+        user_config=FakeUserConfigProvider(),
         worker_heartbeat_age=lambda: 1.0,
         last_backup_at=lambda: NOW,
         clock=FakeClock(NOW),
@@ -129,10 +129,10 @@ def test_status_report_worker_states() -> None:
     checker = StubIdentityChecker()
     deps = make_deps(checker)
     unknown = StatusDeps(
-        deps.identity, deps.sender_address, True, lambda: None, lambda: NOW, deps.clock
+        deps.identity, deps.user_config, lambda: None, lambda: NOW, deps.clock
     )
     stale = StatusDeps(
-        deps.identity, deps.sender_address, True, lambda: 90.0, lambda: NOW, deps.clock
+        deps.identity, deps.user_config, lambda: 90.0, lambda: NOW, deps.clock
     )
 
     assert item(status_report(unknown), "worker_running").detail == "worker_unknown"
@@ -144,14 +144,16 @@ def test_status_report_worker_states() -> None:
 def test_status_report_missing_backup_and_configuration() -> None:
     checker = StubIdentityChecker()
     deps = make_deps(checker)
+    unconfigured = FakeUserConfigProvider()
+    unconfigured.config = None
     broken = StatusDeps(
-        deps.identity, deps.sender_address, False, lambda: 1.0, lambda: None, deps.clock
+        deps.identity, unconfigured, lambda: 1.0, lambda: None, deps.clock
     )
 
     items = status_report(broken)
 
     assert item(items, "configuration").ok is False
-    assert item(items, "configuration").detail == "invalid"
+    assert item(items, "configuration").detail == "not_configured"
     backup = item(items, "last_backup")
     assert backup.ok is False
     assert backup.detail == "no_backup"

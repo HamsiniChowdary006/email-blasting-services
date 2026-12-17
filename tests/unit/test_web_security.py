@@ -173,7 +173,7 @@ def run_body_limit(
     async def send(message: Message) -> None:
         sent.append(message)
 
-    middleware = BodyLimitMiddleware(app, company_name="Claims Co")
+    middleware = BodyLimitMiddleware(app, company_name=lambda: "Claims Co")
     scope: Scope = {
         "type": "http",
         "method": "POST",

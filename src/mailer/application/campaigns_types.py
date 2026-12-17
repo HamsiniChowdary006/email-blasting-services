@@ -18,11 +18,12 @@ from mailer.domain.ports import (
     SuppressionRepository,
     TemplateRepository,
     Transactions,
+    UserConfigProvider,
 )
 from mailer.domain.records import Campaign, Recipient
-from mailer.domain.rendering import RenderedMessage, RenderErrorKind, SenderIdentity
+from mailer.domain.rendering import RenderedMessage, RenderErrorKind
 from mailer.domain.schedule_types import SchedulerConfig
-from mailer.domain.screening import ScreeningIdentity, ScreeningViolation
+from mailer.domain.screening import ScreeningViolation
 from mailer.domain.states import RecipientStatus
 
 CAMPAIGN_SCAN_LIMIT = 1000
@@ -43,8 +44,7 @@ class CampaignDeps:
     clock: Clock
     rng: Rng
     scheduler_config: SchedulerConfig
-    sender: SenderIdentity
-    screening_identity: ScreeningIdentity
+    user_config: UserConfigProvider
     unsubscribe_secret: bytes = field(repr=False)
     public_base_url: str
     sending_deps: SendingDeps
@@ -71,6 +71,7 @@ class CampaignFailureKind(Enum):
     CAMPAIGN_CANCELLED = "campaign_cancelled"
     RENDER_FAILED = "render_failed"
     IMPERSONATION_BLOCKED = "impersonation_blocked"
+    NOT_CONFIGURED = "not_configured"
 
 
 @dataclass(frozen=True)
