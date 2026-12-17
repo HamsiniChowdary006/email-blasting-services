@@ -104,9 +104,6 @@
 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 <label for="login_email">{{ labels.business_email }}</label>
 <input id="login_email" name="business_email" type="email" autocomplete="email" required>
-<label for="account_id">{{ labels.account_id }}</label>
-<input id="account_id" name="account_id" inputmode="numeric" pattern="[0-9]*">
-<p class="field-help">{{ labels.account_id_help }}</p>
 <button class="button-primary" type="submit">{{ labels.send_login_code }}</button>
 </form>
 </section>

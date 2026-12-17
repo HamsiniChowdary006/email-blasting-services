@@ -246,30 +246,24 @@ def test_login_code_uses_stored_account_id() -> None:
     env = make_env()
     approved(env)
     env.clock.value = START + timedelta(hours=49)
-    result = env.gate.request_login_code("ada@acme.test", "")
+    result = env.gate.request_login_code("ada@acme.test")
     assert isinstance(result, Ok)
     verified = env.gate.verify_code("123456")
     assert isinstance(verified, Ok)
     assert verified.value.kind is GateKind.ACTIVE
 
 
-def test_login_code_accepts_entered_account_id_on_fresh_install() -> None:
+def test_login_with_email_and_code_on_fresh_install() -> None:
     env = make_env()
     env.service.profile = sample_profile(
         status=AccountStatus.APPROVED, email_verified=True, domain_verified=True
     )
-    result = env.gate.request_login_code("ada@acme.test", "7")
+    result = env.gate.request_login_code("ada@acme.test")
     assert isinstance(result, Ok)
     verified = env.gate.verify_code("123456")
     assert isinstance(verified, Ok)
     assert verified.value.kind is GateKind.ACTIVE
-
-
-def test_login_code_without_account_id_is_a_plain_error() -> None:
-    env = make_env()
-    result = env.gate.request_login_code("ada@acme.test", "")
-    assert isinstance(result, Err)
-    assert result.error.code == "account_id_required"
+    assert "verify_login_code:ada@acme.test" in env.service.calls
 
 
 def test_status_refresh_is_throttled_to_15_minutes() -> None:

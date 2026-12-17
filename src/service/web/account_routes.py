@@ -24,6 +24,7 @@ SIGNUP_FIELDS = frozenset(
 )
 EMAIL_FIELDS = frozenset({"email"})
 CODE_FIELDS = frozenset({"code"})
+LOGIN_VERIFY_FIELDS = frozenset({"email", "code"})
 EMPTY_FIELDS: frozenset[str] = frozenset()
 DOCUMENT_FIELDS = frozenset({"kind", "filename", "content_type", "content_base64"})
 LICENSE_FIELDS = frozenset({"license_token"})
@@ -77,6 +78,21 @@ def register_login_request(router: APIRouter, deps: ServiceDeps) -> None:
         if isinstance(result, Err):
             return parsing.failure_response(result.error)
         return JSONResponse({"status": "code_sent_if_account_exists"})
+
+
+def register_login_verify(router: APIRouter, deps: ServiceDeps) -> None:
+    @router.post("/accounts/login/verify")
+    async def login_verify(request: Request) -> JSONResponse:
+        body = await parsing.json_body(request, LOGIN_VERIFY_FIELDS)
+        if isinstance(body, Err):
+            return parsing.failure_response(body.error)
+        result = account_cases.verify_login_otp(
+            deps,
+            parsing.text_field(body.value, "email"),
+            parsing.text_field(body.value, "code"),
+            parsing.client_ip(request),
+        )
+        return respond(result)
 
 
 def register_verify_email(router: APIRouter, deps: ServiceDeps) -> None:
@@ -271,6 +287,7 @@ Registrar = Callable[[APIRouter, ServiceDeps], None]
 REGISTRARS: tuple[Registrar, ...] = (
     register_signup,
     register_login_request,
+    register_login_verify,
     register_verify_email,
     register_get_account,
     register_verify_domain,

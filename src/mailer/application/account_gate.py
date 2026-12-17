@@ -112,60 +112,44 @@ class AccountGateService:
         self.audit("account_signed_up", {})
         return Ok(self.state())
 
-    def request_login_code(
-        self, email: str, account_id_text: str
-    ) -> Result[None, AccountServiceError]:
+    def request_login_code(self, email: str) -> Result[None, AccountServiceError]:
         service = self.require_service()
         if isinstance(service, Err):
             return service
-        account_id = self.login_account_id(account_id_text)
-        if account_id <= 0:
-            return Err(
-                account_id_required_error(
-                    "Enter the account ID from your signup confirmation."
-                )
-            )
         result = service.value.request_login_code(email.strip().lower())
         if isinstance(result, Err):
             return result
         stored = self.snapshot() or StoredAccount()
-        self.save(
-            replace(
-                stored,
-                pending_account_id=account_id,
-                pending_email=email.strip().lower(),
-            )
-        )
+        self.save(replace(stored, pending_email=email.strip().lower()))
         return Ok(None)
-
-    def login_account_id(self, account_id_text: str) -> int:
-        text = account_id_text.strip()
-        if text.isdigit():
-            return int(text)
-        stored = self.snapshot()
-        if stored is not None and stored.profile is not None:
-            return stored.profile.account_id
-        if stored is not None:
-            return stored.pending_account_id
-        return 0
 
     def verify_code(self, code: str) -> Result[GateState, AccountServiceError]:
         service = self.require_service()
         if isinstance(service, Err):
             return service
-        account_id = self.login_account_id("")
-        if account_id <= 0:
-            return Err(
-                account_id_required_error(
-                    "Start by creating an account or requesting a login code."
-                )
-            )
-        result = service.value.verify_email_code(account_id, code.strip())
+        stored = self.snapshot()
+        result = self.verify_pending_code(service.value, stored, code.strip())
         if isinstance(result, Err):
             return result
         self.store_grant(result.value)
         self.audit("account_email_verified", {})
         return Ok(self.advance_verification())
+
+    def verify_pending_code(
+        self,
+        service: AccountService,
+        stored: StoredAccount | None,
+        code: str,
+    ) -> Result[AccountGrant, AccountServiceError]:
+        if stored is not None and stored.pending_email:
+            return service.verify_login_code(stored.pending_email, code)
+        if stored is not None and stored.pending_account_id > 0:
+            return service.verify_email_code(stored.pending_account_id, code)
+        return Err(
+            account_id_required_error(
+                "Start by creating an account or requesting a login code."
+            )
+        )
 
     def check_verification(self) -> Result[GateState, AccountServiceError]:
         service = self.require_service()
