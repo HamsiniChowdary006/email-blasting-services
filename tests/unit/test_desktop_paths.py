@@ -73,3 +73,10 @@ def test_desktop_settings_reject_unknown_gateway(tmp_path: Path) -> None:
 
     with pytest.raises(ProgrammerError, match="CLAIMS_MAILER_GATEWAY"):
         desktop_settings(paths, "x" * 32, "carrier-pigeon")
+
+
+def test_desktop_settings_default_to_placeholder_account_service(
+    tmp_path: Path,
+) -> None:
+    settings = desktop_settings(DesktopPaths.under(tmp_path), "x" * 32, "fake")
+    assert settings.account_service_url == "https://accounts.example.com"

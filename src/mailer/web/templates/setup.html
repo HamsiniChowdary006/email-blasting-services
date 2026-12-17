@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<h1>{{ heading }}</h1>
+<p>{{ intro }}</p>
+{% if error %}
+<div class="error-summary" tabindex="-1" autofocus role="alert">
+<h2>{{ error_summary_heading }}</h2>
+<p>{{ error }}</p>
+</div>
+{% endif %}
+{% if notice %}
+<p class="notice" role="status">{{ notice }}</p>
+{% endif %}
+<section class="card" aria-labelledby="account-state-heading">
+<h2 id="account-state-heading">{{ state_heading }}</h2>
+<p>{{ state_body }}</p>
+{% if account_id %}
+<p>{{ account_id_text }} <strong>{{ account_id }}</strong>{% if business_email %} for {{ business_email }}{% endif %}{% if sending_domain %} ({{ sending_domain }}){% endif %}.</p>
+{% endif %}
+{% if show_check %}
+<form method="post" action="/setup/check">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<button class="button-secondary" type="submit">{{ labels.check }}</button>
+</form>
+{% endif %}
+{% if show_continue %}
+<form method="post" action="/setup/continue">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<button class="button-primary" type="submit">{{ labels.continue_app }}</button>
+</form>
+<form method="post" action="/setup/sign-out">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<button class="button-secondary" type="submit">{{ labels.sign_out_account }}</button>
+</form>
+{% endif %}
+</section>
+{% if show_code %}
+<section class="card" aria-labelledby="code-heading">
+<h2 id="code-heading">{{ labels.code_heading }}</h2>
+<form method="post" action="/setup/verify">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<label for="code">{{ labels.code }}</label>
+<input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" required>
+<button class="button-primary" type="submit">{{ labels.verify }}</button>
+</form>
+</section>
+{% endif %}
+{% if show_domain_proof %}
+<section class="card" aria-labelledby="domain-proof-heading">
+<h2 id="domain-proof-heading">{{ labels.domain_proof_heading }}</h2>
+<p>{{ labels.domain_proof_intro }}</p>
+<p>{{ labels.txt_name }}: <code>{{ txt_name }}</code></p>
+<p>{{ labels.txt_value }}: <code>{{ txt_value }}</code></p>
+</section>
+{% endif %}
+{% if show_documents %}
+<section class="card" aria-labelledby="documents-heading">
+<h2 id="documents-heading">{{ labels.documents_heading }}</h2>
+<p>{{ labels.documents_intro }}</p>
+<ul>
+{% for document in documents %}
+<li>{{ document.label }}</li>
+{% endfor %}
+</ul>
+<form method="post" action="/setup/document" enctype="multipart/form-data">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<label for="kind">{{ labels.document_kind }}</label>
+<select id="kind" name="kind">
+{% for document in documents %}
+<option value="{{ document.kind }}">{{ document.label }}</option>
+{% endfor %}
+</select>
+<label for="document">{{ labels.document_file }}</label>
+<input id="document" name="document" type="file" required>
+<button class="button-primary" type="submit">{{ labels.upload_document }}</button>
+</form>
+</section>
+{% endif %}
+{% if show_signup %}
+<section class="card" aria-labelledby="signup-heading">
+<h2 id="signup-heading">{{ labels.signup_heading }}</h2>
+<form method="post" action="/setup/signup">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<label for="name">{{ labels.name }}</label>
+<input id="name" name="name" autocomplete="name" maxlength="120" required>
+<label for="business_name">{{ labels.business_name }}</label>
+<input id="business_name" name="business_name" autocomplete="organization" maxlength="120" required>
+<label for="business_email">{{ labels.business_email }}</label>
+<input id="business_email" name="business_email" type="email" autocomplete="email" required>
+<label for="sending_domain">{{ labels.sending_domain }}</label>
+<input id="sending_domain" name="sending_domain" autocomplete="off" required>
+<p class="field-help">{{ labels.sending_domain_help }}</p>
+<label for="intended_use">{{ labels.intended_use }}</label>
+<textarea id="intended_use" name="intended_use" rows="3" maxlength="500" required></textarea>
+<button class="button-primary" type="submit">{{ labels.create_account }}</button>
+</form>
+</section>
+{% endif %}
+{% if show_login %}
+<section class="card" aria-labelledby="login-heading">
+<h2 id="login-heading">{{ labels.login_heading }}</h2>
+<form method="post" action="/setup/login">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<label for="login_email">{{ labels.business_email }}</label>
+<input id="login_email" name="business_email" type="email" autocomplete="email" required>
+<label for="account_id">{{ labels.account_id }}</label>
+<input id="account_id" name="account_id" inputmode="numeric" pattern="[0-9]*">
+<p class="field-help">{{ labels.account_id_help }}</p>
+<button class="button-primary" type="submit">{{ labels.send_login_code }}</button>
+</form>
+</section>
+{% endif %}
+{% endblock %}

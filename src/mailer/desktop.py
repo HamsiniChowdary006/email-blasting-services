@@ -27,6 +27,7 @@ from mailer.infra.system.dpapi_secret_store import DataProtector, build_secret_s
 
 APP_DIRECTORY_NAME = "ClaimsMailer"
 HOST = "127.0.0.1"
+PLACEHOLDER_ACCOUNT_SERVICE_URL = "https://accounts.example.com"
 UNSUBSCRIBE_SECRET_NAME = SecretName("unsubscribe_secret")
 READY_TIMEOUT_SECONDS = 15.0
 HTTP_OK = 200
@@ -75,6 +76,7 @@ class DesktopOptions:
     gateway: str = "ses"
     platform_name: str | None = None
     protector: DataProtector | None = None
+    account_service_url: str = PLACEHOLDER_ACCOUNT_SERVICE_URL
 
 
 def app_data_root(
@@ -123,7 +125,10 @@ def ensure_unsubscribe_secret(paths: DesktopPaths, options: DesktopOptions) -> s
 
 
 def desktop_settings(
-    paths: DesktopPaths, unsubscribe_secret: str, gateway: str
+    paths: DesktopPaths,
+    unsubscribe_secret: str,
+    gateway: str,
+    account_service_url: str = PLACEHOLDER_ACCOUNT_SERVICE_URL,
 ) -> Settings:
     if gateway not in ("ses", "fake"):
         raise ProgrammerError("CLAIMS_MAILER_GATEWAY must be ses or fake.")
@@ -145,6 +150,7 @@ def desktop_settings(
         from_name="Your Business",
         business_domain="example.com",
         secret_store_path=str(paths.secret_store),
+        account_service_url=account_service_url,
     )
 
 
@@ -251,7 +257,10 @@ def launch_locked(
     lock: ProcessLock,
 ) -> DesktopHandle:
     settings = desktop_settings(
-        paths, ensure_unsubscribe_secret(paths, options), options.gateway
+        paths,
+        ensure_unsubscribe_secret(paths, options),
+        options.gateway,
+        options.account_service_url,
     )
     database = open_database(settings)
     listener = bind_local_socket()
@@ -300,7 +309,10 @@ def run_desktop(
         opener if opener is not None else opener_from_environment(chosen_environ)
     )
     options = DesktopOptions(
-        gateway=chosen_environ.get("CLAIMS_MAILER_GATEWAY", "ses").strip()
+        gateway=chosen_environ.get("CLAIMS_MAILER_GATEWAY", "ses").strip(),
+        account_service_url=chosen_environ.get(
+            "CLAIMS_MAILER_ACCOUNT_SERVICE_URL", PLACEHOLDER_ACCOUNT_SERVICE_URL
+        ).strip(),
     )
     try:
         handle = start_desktop(paths, chosen_opener, options)

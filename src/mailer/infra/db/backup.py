@@ -23,3 +23,12 @@ def backup_database(
     finally:
         target.close()
     return destination
+
+
+def last_backup_at(directory: Path) -> datetime | None:
+    if not directory.is_dir():
+        return None
+    stamps = [entry.stat().st_mtime for entry in directory.iterdir() if entry.is_file()]
+    if not stamps:
+        return None
+    return datetime.fromtimestamp(max(stamps), tz=UTC)

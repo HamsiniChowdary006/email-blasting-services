@@ -8,7 +8,21 @@ from tests.fakes.web_env import make_web_env
 STATE_CHANGING_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 CSRF_ALLOWLIST = frozenset({"/unsubscribe/{token}"})
 AUTH_ALLOWLIST = frozenset(
-    {"/login", "/login/verify", "/admin/login", "/unsubscribe/{token}", "/healthz"}
+    {
+        "/login",
+        "/login/verify",
+        "/admin/login",
+        "/unsubscribe/{token}",
+        "/healthz",
+        "/setup",
+        "/setup/signup",
+        "/setup/login",
+        "/setup/verify",
+        "/setup/check",
+        "/setup/document",
+        "/setup/continue",
+        "/setup/sign-out",
+    }
 )
 AUTH_MARKERS = frozenset({"require_client", "require_admin"})
 
@@ -91,6 +105,8 @@ def test_login_home_and_logout_routes_carry_the_expected_markers(
     assert "require_client" in dependency_names(home)
     assert {"require_client", "require_csrf"} <= dependency_names(logout)
     assert "require_csrf" in dependency_names(login)
+    setup_signup = api_route(env.app, "/setup/signup", "POST")
+    assert "require_csrf" in dependency_names(setup_signup)
     assert "require_csrf" in dependency_names(verify)
     assert "require_csrf" not in dependency_names(unsubscribe)
     assert "require_client" in dependency_names(step2)

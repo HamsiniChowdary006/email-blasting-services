@@ -126,6 +126,7 @@ def settings_context(
                 else ""
             ),
             "notice": messages.notice_text(notice_key),
+            "license_warning": license_warning(deps),
             "errors": [error_texts[error.field] for error in errors],
             "fields": field_rows(draft, error_texts),
         }
@@ -135,7 +136,36 @@ def settings_context(
 
 def current_draft(deps: "AppDeps") -> UserConfigDraft:
     config = deps.user_config.current()
-    return draft_from_config(config) if config is not None else EMPTY_DRAFT
+    if config is not None:
+        return draft_from_config(config)
+    profile = deps.account_gate.profile()
+    if profile is None:
+        return EMPTY_DRAFT
+    return UserConfigDraft(
+        business_name=profile.business_name,
+        business_domain=profile.sending_domain,
+        from_name=profile.business_name,
+        from_address=f"hello@send.{profile.sending_domain}",
+        reply_to_address=profile.business_email,
+        postal_address="",
+        daily_cap="500",
+        ses_region="us-east-1",
+        ses_access_key_id="",
+    )
+
+
+def license_warning(deps: "AppDeps") -> str:
+    profile = deps.account_gate.profile()
+    config = deps.user_config.current()
+    if profile is None or config is None:
+        return ""
+    if config.business_domain.value == profile.sending_domain:
+        return ""
+    return (
+        f"Sending is off: these settings use {config.business_domain.value}, "
+        f"but your licensed domain is {profile.sending_domain}. "
+        "Change the business domain to match your licence."
+    )
 
 
 def make_settings_page(

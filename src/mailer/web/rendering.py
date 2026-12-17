@@ -5,7 +5,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from mailer.domain.ports import UserConfigProvider
 from mailer.resources import templates_directory
-from mailer.web import messages
+from mailer.web import messages, messages_setup
 
 TEMPLATES = Environment(
     loader=FileSystemLoader(templates_directory()),
@@ -18,6 +18,7 @@ DEFAULT_CONTEXT: Mapping[str, object] = {
     "suppression_link": messages.SUPPRESSION_LINK,
     "settings_link": messages.SETTINGS_LINK,
     "ses_setup_link": messages.SES_SETUP_LINK,
+    "setup_link": messages_setup.SETUP_LINK,
     "sign_out_button": messages.SIGN_OUT_BUTTON,
     "error_summary_heading": messages.ERROR_SUMMARY_HEADING,
     "step_one": messages.STEP_ONE,

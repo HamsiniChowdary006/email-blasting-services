@@ -338,23 +338,38 @@ def record_wrong_code(
 def grant_session(
     deps: AuthDeps, user: User, challenge: OtpChallenge, now: datetime
 ) -> Result[SessionGrant, AuthFailure]:
+    with deps.transactions.transaction():
+        deps.otps.consume(challenge.id, now)
+    return Ok(create_session(deps, user, now, "login"))
+
+
+def grant_account_session(deps: AuthDeps, email: EmailAddress) -> SessionGrant:
+    now = deps.clock.now()
+    user_id = seed_client_user(deps.users, email, now)
+    user = deps.users.get_by_id(user_id)
+    if user is None:
+        raise ProgrammerError("Account user vanished after seeding.")
+    return create_session(deps, user, now, "account_login")
+
+
+def create_session(
+    deps: AuthDeps, user: User, now: datetime, action: str
+) -> SessionGrant:
     raw_session_id = encode_token(deps.secrets.token_bytes(SESSION_TOKEN_BYTES))
     expires_at = now + timedelta(hours=deps.config.session_absolute_hours)
     record = SessionRecord(
         session_id_hash(raw_session_id), user.id, now, now, expires_at
     )
     with deps.transactions.transaction():
-        deps.otps.consume(challenge.id, now)
         deps.users.set_locked_until(user.id, None)
         deps.sessions.create(record)
-        deps.audit.append(now, "client", "login", {"email": masked_email(user.email)})
-    grant = SessionGrant(
+        deps.audit.append(now, "client", action, {"email": masked_email(user.email)})
+    return SessionGrant(
         raw_session_id,
         SessionUser(user.id, user.email, user.role),
         make_csrf_token(deps, raw_session_id),
         expires_at,
     )
-    return Ok(grant)
 
 
 def session_failure(

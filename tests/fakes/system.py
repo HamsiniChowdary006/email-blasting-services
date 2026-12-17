@@ -34,3 +34,6 @@ class FakeLicenseProvider:
 
     def status(self) -> LicenseStatus:
         return self.value
+
+    def allows_sending_from(self, domain: str) -> bool:
+        return self.value is LicenseStatus.ACTIVE

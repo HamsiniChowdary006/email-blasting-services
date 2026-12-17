@@ -23,20 +23,22 @@ from mailer.application.sending import (
     startup_recovery,
     tick,
 )
-from mailer.application.sending_types import DEFAULT_TICK_LIMIT
-from mailer.application.ses_wizard import SesWizardDeps, SesWizardService
+from mailer.application.sending_types import DEFAULT_TICK_LIMIT, SendingAdapters
 from mailer.application.status import StatusDeps
 from mailer.application.unsubscribing import UnsubscribeDeps
-from mailer.application.user_config import UserConfigDeps, UserConfigService
+from mailer.bootstrap_support import account_gate as account_gate
 from mailer.bootstrap_support import (
     heartbeat_for,
-    last_backup_at,
     worker_heartbeat_age,
     zero_heartbeat_age,
 )
+from mailer.bootstrap_support import secret_store_path as secret_store_path
+from mailer.bootstrap_support import ses_wizard_service as ses_wizard_service
+from mailer.bootstrap_support import user_config_service as user_config_service
 from mailer.config import Settings
 from mailer.domain.import_types import ImportLimits
 from mailer.domain.ports import (
+    AccountService,
     Clock,
     IdentityChecker,
     MailGateway,
@@ -48,6 +50,7 @@ from mailer.domain.ports import (
 from mailer.domain.user_config import SesCredentials
 from mailer.infra.db.app_state_repository import SqliteAppStateRepository
 from mailer.infra.db.audit_repository import SqliteAuditRepository
+from mailer.infra.db.backup import last_backup_at
 from mailer.infra.db.campaign_repository import SqliteCampaignRepository
 from mailer.infra.db.database import Database
 from mailer.infra.db.import_skip_repository import SqliteImportSkipRepository
@@ -55,11 +58,9 @@ from mailer.infra.db.migrator import apply_migrations
 from mailer.infra.db.otp_repository import SqliteOtpChallengeRepository
 from mailer.infra.db.process_lock import ProcessLock
 from mailer.infra.db.recipient_repository import SqliteRecipientRepository
-from mailer.infra.db.ses_wizard_repository import SqliteSesWizardRepository
 from mailer.infra.db.session_repository import SqliteSessionRepository
 from mailer.infra.db.suppression_repository import SqliteSuppressionRepository
 from mailer.infra.db.template_repository import SqliteTemplateRepository
-from mailer.infra.db.user_config_repository import SqliteUserConfigRepository
 from mailer.infra.db.user_repository import SqliteUserRepository
 from mailer.infra.files.csv_export import CsvExporter
 from mailer.infra.files.csv_reader import CsvRecipientReader
@@ -68,8 +69,7 @@ from mailer.infra.mail.configured_gateway import ConfiguredSesGateway
 from mailer.infra.mail.fake_gateway import FakeMailGateway
 from mailer.infra.mail.ses_gateway import SesMailGateway, build_ses_gateway
 from mailer.infra.system.clock import SystemClock
-from mailer.infra.system.dpapi_secret_store import build_secret_store
-from mailer.infra.system.license import DbLicenseProvider
+from mailer.infra.system.license import DbLicenseProvider, GatedLicenseProvider
 from mailer.infra.system.passwords import Argon2PasswordHasher
 from mailer.infra.system.rate_limiter import SingleProcessRateLimiter
 from mailer.infra.system.rng import SystemRng
@@ -99,32 +99,16 @@ def open_database(settings: Settings, clock: Clock | None = None) -> Database:
 
 def seed_database(settings: Settings, database: Database, clock: Clock) -> None:
     now = clock.now()
-    users = SqliteUserRepository(database)
-    seed_client_user(users, settings.client_email, now)
-    seed_developer_user(users, settings.client_email, settings.admin_password_hash, now)
     templates = SqliteTemplateRepository(database)
     if templates.get() is None:
         templates.save(DEFAULT_TEMPLATE_SUBJECT, DEFAULT_TEMPLATE_BODY, now)
+    if settings.account_service_url:
+        return
+    users = SqliteUserRepository(database)
+    seed_client_user(users, settings.client_email, now)
+    seed_developer_user(users, settings.client_email, settings.admin_password_hash, now)
     service = user_config_service(settings, database, clock)
     service.seed(seed_user_config(settings), seed_ses_secret(settings))
-
-
-def secret_store_path(settings: Settings) -> Path:
-    if settings.secret_store_path:
-        return Path(settings.secret_store_path)
-    database_path = Path(settings.database_path)
-    return database_path.with_name(database_path.name + ".secrets.json")
-
-
-def user_config_service(
-    settings: Settings, database: Database, clock: Clock | None = None
-) -> UserConfigService:
-    chosen_clock = clock if clock is not None else SystemClock()
-    store = build_secret_store(secret_store_path(settings))
-    repository = SqliteUserConfigRepository(database)
-    audit = SqliteAuditRepository(database)
-    deps = UserConfigDeps(repository, store, audit, database, chosen_clock)
-    return UserConfigService(deps)
 
 
 def unsubscribe_deps(
@@ -141,12 +125,13 @@ def sending_deps(
     settings: Settings,
     database: Database,
     gateway: MailGateway,
-    clock: Clock | None = None,
-    rng: Rng | None = None,
+    adapters: SendingAdapters | None = None,
 ) -> SendingDeps:
+    chosen = adapters if adapters is not None else SendingAdapters()
+    clock = chosen.clock
     app_state = SqliteAppStateRepository(database)
     chosen_clock = clock if clock is not None else SystemClock()
-    chosen_rng = rng if rng is not None else SystemRng()
+    chosen_rng = chosen.rng if chosen.rng is not None else SystemRng()
     stores = SendingStores(
         database,
         SqliteCampaignRepository(database),
@@ -154,9 +139,13 @@ def sending_deps(
         SqliteSuppressionRepository(database),
         SqliteAuditRepository(database),
     )
-    runtime = SendingRuntime(
-        app_state, DbLicenseProvider(app_state), gateway, chosen_clock, chosen_rng
+    chosen_gate = (
+        chosen.gate
+        if chosen.gate is not None
+        else account_gate(settings, database, chosen_clock)
     )
+    provider = GatedLicenseProvider(DbLicenseProvider(app_state), chosen_gate)
+    runtime = SendingRuntime(app_state, provider, gateway, chosen_clock, chosen_rng)
     secret = settings.unsubscribe_secret.encode()
     message = SendingMessageConfig(secret, settings.public_base_url)
     pacing = SendingPacingConfig(
@@ -207,7 +196,7 @@ def build_worker(
     rng: Rng | None = None,
 ) -> Worker:
     chosen_clock = clock if clock is not None else SystemClock()
-    deps = sending_deps(settings, database, gateway, chosen_clock, rng)
+    deps = sending_deps(settings, database, gateway, SendingAdapters(chosen_clock, rng))
     return Worker(partial(_tick_once, deps), partial(_recover_once, deps), chosen_clock)
 
 
@@ -246,27 +235,8 @@ def status_deps(
 ) -> StatusDeps:
     identity = cast(IdentityChecker, gateway)
     service = user_config_service(settings, database, clock)
-    backup = partial(last_backup_at, settings)
+    backup = partial(last_backup_at, Path(settings.backup_directory))
     return StatusDeps(identity, service, heartbeat_age, backup, clock)
-
-
-def ses_wizard_service(
-    settings: Settings,
-    database: Database,
-    sending: SendingDeps,
-    clock: Clock,
-    setup: SesSetup,
-) -> SesWizardService:
-    deps = SesWizardDeps(
-        repository=SqliteSesWizardRepository(database),
-        setup=setup,
-        user_config=user_config_service(settings, database, clock),
-        sending=sending,
-        audit=SqliteAuditRepository(database),
-        transactions=database,
-        clock=clock,
-    )
-    return SesWizardService(deps)
 
 
 def auth_deps(settings: Settings, database: Database, runtime: AuthRuntime) -> AuthDeps:
@@ -311,6 +281,7 @@ class RuntimeAdapters:
     clock: Clock | None = None
     rng: Rng | None = None
     secrets: SecretSource | None = None
+    account_service: AccountService | None = None
 
 
 def _tick_once(deps: SendingDeps) -> None:
@@ -341,7 +312,10 @@ def build_app_runtime(
     if gateway is None:
         gateway = build_gateway(settings, database, clock)
     secrets = chosen.secrets if chosen.secrets is not None else SystemSecretSource()
-    sending = sending_deps(settings, database, gateway, clock, chosen.rng)
+    gate = account_gate(settings, database, clock, chosen.account_service)
+    sending = sending_deps(
+        settings, database, gateway, SendingAdapters(clock, chosen.rng, gate)
+    )
     worker = Worker(
         partial(_tick_once, sending), partial(_recover_once, sending), clock
     )
@@ -357,6 +331,7 @@ def build_app_runtime(
         ses_wizard=ses_wizard_service(
             settings, database, sending, clock, cast(SesSetup, gateway)
         ),
+        account_gate=gate,
         cookie_secure=settings.cookie_secure,
         database_ping=database.ping,
         worker_heartbeat=heartbeat_for(worker, clock, worker_enabled),

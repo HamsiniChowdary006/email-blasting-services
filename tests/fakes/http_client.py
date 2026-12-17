@@ -94,6 +94,39 @@ class HttpClient:
             response = error
         return HttpResponse(response.status, response.headers, response.read().decode())
 
+    def upload_document(
+        self, path: str, csrf: str, document: tuple[str, str, bytes]
+    ) -> HttpResponse:
+        kind, filename, content = document
+        boundary = "----mailer-test-boundary"
+        body = (
+            (
+                f"--{boundary}\r\n"
+                f'Content-Disposition: form-data; name="csrf_token"\r\n\r\n'
+                f"{csrf}\r\n"
+                f"--{boundary}\r\n"
+                f'Content-Disposition: form-data; name="kind"\r\n\r\n'
+                f"{kind}\r\n"
+                f"--{boundary}\r\n"
+                f'Content-Disposition: form-data; name="document"; '
+                f'filename="{filename}"\r\n'
+                f"Content-Type: application/pdf\r\n\r\n"
+            ).encode()
+            + content
+            + f"\r\n--{boundary}--\r\n".encode()
+        )
+        request = urllib.request.Request(
+            self.base_url + path,
+            data=body,
+            method="POST",
+            headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
+        )
+        try:
+            response = self.opener.open(request, timeout=5)
+        except HTTPError as error:
+            response = error
+        return HttpResponse(response.status, response.headers, response.read().decode())
+
     def cookie_value(self, name: str) -> str:
         for cookie in self.jar:
             if cookie.name == name:
