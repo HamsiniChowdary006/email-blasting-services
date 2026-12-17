@@ -1,0 +1,103 @@
+from datetime import datetime
+from typing import Protocol, Sequence
+
+from mailer.domain.errors import Result, SendError
+from mailer.domain.ports import Clock as Clock
+from mailer.domain.ports import RateLimiter as RateLimiter
+from mailer.domain.ports import SecretSource as SecretSource
+from service.domain.records import (
+    Account,
+    AccountId,
+    AccountStatus,
+    AuditEvent,
+    AuditRecord,
+    DocumentId,
+    DocumentKind,
+    DocumentMeta,
+    NewAccount,
+    OtpChallenge,
+)
+
+
+class AccountRepository(Protocol):
+    def create(self, account: NewAccount, now: datetime) -> AccountId: ...
+
+    def get(self, account_id: AccountId) -> Account | None: ...
+
+    def get_by_email(self, email: str) -> Account | None: ...
+
+    def verified_domain_owner(self, domain: str) -> Account | None: ...
+
+    def set_status(
+        self, account_id: AccountId, status: AccountStatus, reason: str, now: datetime
+    ) -> None: ...
+
+    def set_email_verified(self, account_id: AccountId, now: datetime) -> None: ...
+
+    def set_domain_verified(self, account_id: AccountId, now: datetime) -> None: ...
+
+    def set_risk(
+        self, account_id: AccountId, score: int, reason: str, now: datetime
+    ) -> None: ...
+
+    def set_account_token_hash(
+        self, account_id: AccountId, token_hash: str, now: datetime
+    ) -> None: ...
+
+    def list_by_status(self, status: AccountStatus) -> tuple[Account, ...]: ...
+
+
+class OtpRepository(Protocol):
+    def create(self, challenge: OtpChallenge) -> None: ...
+
+    def latest(self, account_id: AccountId) -> OtpChallenge | None: ...
+
+    def record_attempt(self, account_id: AccountId, attempts: int) -> None: ...
+
+    def consume(self, account_id: AccountId, at: datetime) -> None: ...
+
+
+class DocumentStore(Protocol):
+    def put(self, account_id: AccountId, kind: DocumentKind, content: bytes) -> str: ...
+
+    def get(self, storage_key: str) -> bytes | None: ...
+
+
+class DocumentRepository(Protocol):
+    def add(self, meta: DocumentMeta, storage_key: str) -> DocumentId: ...
+
+    def list_for_account(self, account_id: AccountId) -> tuple[DocumentMeta, ...]: ...
+
+    def storage_key(self, document_id: DocumentId) -> str | None: ...
+
+
+class AuditRepository(Protocol):
+    def append(self, record: AuditRecord) -> None: ...
+
+    def list_for_account(self, account_id: AccountId) -> tuple[AuditEvent, ...]: ...
+
+
+class LicenseRepository(Protocol):
+    def record_issued(
+        self, token_id: str, account_id: AccountId, expires_at: datetime
+    ) -> None: ...
+
+    def revoke(self, token_id: str, at: datetime) -> None: ...
+
+    def revoke_all_for_account(self, account_id: AccountId, at: datetime) -> None: ...
+
+    def is_revoked(self, token_id: str) -> bool: ...
+
+
+class OtpMailer(Protocol):
+    def deliver_otp(self, email: str, code: str) -> Result[None, SendError]: ...
+
+
+class DnsResolver(Protocol):
+    def txt_records(self, name: str) -> Sequence[str]: ...
+
+
+class DomainIntel(Protocol):
+    def domain_age_days(self, domain: str, now: datetime) -> int | None: ...
+
+    def live_website(self, domain: str) -> bool | None: ...

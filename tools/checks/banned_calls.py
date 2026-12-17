@@ -170,9 +170,14 @@ def inspect_source(path: Path, root: Path) -> list[str]:
     module = ast.parse(path.read_text(encoding="utf-8"))
     filename = relative_name(path, root)
     is_domain_or_application = filename.startswith(
-        ("src/mailer/domain/", "src/mailer/application/")
+        (
+            "src/mailer/domain/",
+            "src/mailer/application/",
+            "src/service/domain/",
+            "src/service/application/",
+        )
     )
-    is_config = filename == "src/mailer/config.py"
+    is_config = filename in ("src/mailer/config.py", "src/service/config.py")
     aliases = imported_aliases(module)
     failures = inspect_imports(module, filename)
     failures.extend(

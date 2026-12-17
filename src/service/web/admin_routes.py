@@ -1,0 +1,205 @@
+import hashlib
+import hmac
+from datetime import timedelta
+
+from fastapi import APIRouter, Request
+from fastapi.responses import JSONResponse
+
+from mailer.domain.errors import Err, Result
+from service.application import review
+from service.application.accounts import encode_token, token_hash
+from service.application.types import Failure, FailureKind, ServiceDeps
+from service.domain.records import AccountId
+from service.web import parsing, serializers
+
+ADMIN_COOKIE = "service_admin"
+ADMIN_SESSION_HOURS = 8
+LOGIN_FIELDS = frozenset({"admin_token"})
+REVIEW_FIELDS = frozenset({"decision", "note"})
+NOTE_FIELDS = frozenset({"note"})
+EMPTY_FIELDS: frozenset[str] = frozenset()
+COOKIE_PARTS = 3
+
+
+def admin_router(deps: ServiceDeps) -> APIRouter:
+    router = APIRouter()
+    register_login(router, deps)
+    register_queue(router, deps)
+    register_decisions(router, deps)
+    return router
+
+
+def register_login(router: APIRouter, deps: ServiceDeps) -> None:
+    @router.post("/admin/login")
+    async def admin_login(request: Request) -> JSONResponse:
+        body = await parsing.json_body(request, LOGIN_FIELDS)
+        if isinstance(body, Err):
+            return parsing.failure_response(body.error)
+        if not deps.rate_limiter.allow(
+            f"admin-login:{parsing.client_ip(request)}", 10, 900
+        ):
+            return parsing.failure_response(
+                Failure(FailureKind.RATE_LIMITED, "rate_limited", "Too many attempts.")
+            )
+        supplied = parsing.text_field(body.value, "admin_token")
+        if not hmac.compare_digest(token_hash(supplied), deps.config.admin_token_hash):
+            return parsing.failure_response(
+                Failure(FailureKind.UNAUTHORIZED, "bad_admin_token", "Bad token.")
+            )
+        cookie = make_admin_cookie(deps)
+        response = JSONResponse({"csrf_token": csrf_token(deps, cookie)})
+        response.set_cookie(
+            ADMIN_COOKIE, cookie, httponly=True, secure=True, samesite="strict"
+        )
+        return response
+
+
+def register_queue(router: APIRouter, deps: ServiceDeps) -> None:
+    @router.get("/admin/review-queue")
+    async def review_queue(request: Request) -> JSONResponse:
+        denied = require_admin(deps, request, csrf=False)
+        if denied is not None:
+            return denied
+        items = [
+            {
+                **serializers.account_json(item.account),
+                "documents": [serializers.document_json(doc) for doc in item.documents],
+                "missing_kinds": sorted(
+                    kind.value for kind in review.missing_kinds(deps, item.account.id)
+                ),
+            }
+            for item in review.review_queue(deps)
+        ]
+        return JSONResponse({"queue": items})
+
+    @router.get("/admin/accounts/{account_id}/documents")
+    async def account_documents(account_id: int, request: Request) -> JSONResponse:
+        denied = require_admin(deps, request, csrf=False)
+        if denied is not None:
+            return denied
+        documents = deps.documents.list_for_account(AccountId(account_id))
+        return JSONResponse(
+            {"documents": [serializers.document_json(doc) for doc in documents]}
+        )
+
+    @router.get("/admin/accounts/{account_id}/audit")
+    async def account_audit(account_id: int, request: Request) -> JSONResponse:
+        denied = require_admin(deps, request, csrf=False)
+        if denied is not None:
+            return denied
+        events = deps.audit.list_for_account(AccountId(account_id))
+        return JSONResponse(
+            {"audit": [serializers.audit_json(event) for event in events]}
+        )
+
+
+def register_decisions(router: APIRouter, deps: ServiceDeps) -> None:
+    register_review(router, deps)
+    register_suspend(router, deps)
+    register_reinstate(router, deps)
+
+
+def register_review(router: APIRouter, deps: ServiceDeps) -> None:
+    @router.post("/admin/accounts/{account_id}/review")
+    async def decide(account_id: int, request: Request) -> JSONResponse:
+        ready = await admin_body(deps, request, REVIEW_FIELDS)
+        if isinstance(ready, Err):
+            return parsing.failure_response(ready.error)
+        decision = parsing.text_field(ready.value, "decision")
+        if decision not in ("approve", "reject"):
+            return parsing.failure_response(
+                Failure(FailureKind.VALIDATION, "bad_decision", "Bad decision.")
+            )
+        result = review.decide_review(
+            deps,
+            AccountId(account_id),
+            decision == "approve",
+            parsing.text_field(ready.value, "note"),
+        )
+        if isinstance(result, Err):
+            return parsing.failure_response(result.error)
+        return JSONResponse(serializers.account_json(result.value))
+
+
+def register_suspend(router: APIRouter, deps: ServiceDeps) -> None:
+    @router.post("/admin/accounts/{account_id}/suspend")
+    async def suspend(account_id: int, request: Request) -> JSONResponse:
+        ready = await admin_body(deps, request, NOTE_FIELDS)
+        if isinstance(ready, Err):
+            return parsing.failure_response(ready.error)
+        result = review.suspend_account(
+            deps, AccountId(account_id), parsing.text_field(ready.value, "note")
+        )
+        if isinstance(result, Err):
+            return parsing.failure_response(result.error)
+        return JSONResponse(serializers.account_json(result.value))
+
+
+def register_reinstate(router: APIRouter, deps: ServiceDeps) -> None:
+    @router.post("/admin/accounts/{account_id}/reinstate")
+    async def reinstate(account_id: int, request: Request) -> JSONResponse:
+        ready = await admin_body(deps, request, EMPTY_FIELDS)
+        if isinstance(ready, Err):
+            return parsing.failure_response(ready.error)
+        result = review.reinstate_account(deps, AccountId(account_id))
+        if isinstance(result, Err):
+            return parsing.failure_response(result.error)
+        return JSONResponse(serializers.account_json(result.value))
+
+
+async def admin_body(
+    deps: ServiceDeps, request: Request, allowed: frozenset[str]
+) -> Result[dict[str, object], Failure]:
+    failure = admin_failure(deps, request, csrf=True)
+    if failure is not None:
+        return Err(failure)
+    return await parsing.json_body(request, allowed)
+
+
+def require_admin(
+    deps: ServiceDeps, request: Request, csrf: bool
+) -> JSONResponse | None:
+    failure = admin_failure(deps, request, csrf)
+    return parsing.failure_response(failure) if failure is not None else None
+
+
+def admin_failure(deps: ServiceDeps, request: Request, csrf: bool) -> Failure | None:
+    cookie = request.cookies.get(ADMIN_COOKIE, "")
+    if not valid_admin_cookie(deps, cookie):
+        return Failure(FailureKind.UNAUTHORIZED, "admin_required", "Login first.")
+    if csrf and not hmac.compare_digest(
+        csrf_token(deps, cookie), request.headers.get("x-csrf-token", "")
+    ):
+        return Failure(FailureKind.FORBIDDEN, "csrf_failed", "CSRF check failed.")
+    return None
+
+
+def make_admin_cookie(deps: ServiceDeps) -> str:
+    expires = deps.clock.now() + timedelta(hours=ADMIN_SESSION_HOURS)
+    nonce = encode_token(deps.secrets.token_bytes(16))
+    payload = f"{int(expires.timestamp())}.{nonce}"
+    return f"{payload}.{admin_signature(deps, payload)}"
+
+
+def valid_admin_cookie(deps: ServiceDeps, cookie: str) -> bool:
+    parts = cookie.split(".")
+    if len(parts) != COOKIE_PARTS:
+        return False
+    payload = f"{parts[0]}.{parts[1]}"
+    if not hmac.compare_digest(admin_signature(deps, payload), parts[2]):
+        return False
+    try:
+        expires = int(parts[0])
+    except ValueError:
+        return False
+    return int(deps.clock.now().timestamp()) < expires
+
+
+def csrf_token(deps: ServiceDeps, cookie: str) -> str:
+    key = hashlib.sha256(b"account-service:csrf:" + deps.config.app_secret).digest()
+    return hmac.new(key, cookie.encode(), hashlib.sha256).hexdigest()
+
+
+def admin_signature(deps: ServiceDeps, payload: str) -> str:
+    key = hashlib.sha256(b"account-service:admin:" + deps.config.app_secret).digest()
+    return hmac.new(key, payload.encode(), hashlib.sha256).hexdigest()
