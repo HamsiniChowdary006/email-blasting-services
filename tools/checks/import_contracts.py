@@ -97,6 +97,7 @@ COMPOSITION_ROOTS = frozenset(
         "mailer.bootstrap_support",
         "mailer.desktop",
         "service.bootstrap",
+        "service.seed_demo",
     }
 )
 

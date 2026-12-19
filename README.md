@@ -156,6 +156,33 @@ provider is `dev`/`fake`. `SERVICE_COOKIE_SECURE=false` is required for
 local HTTP and is refused on any non-loopback bind; in production serve over
 HTTPS and keep the default `true`.
 
+### Demo account (skip registration on localhost)
+
+To test every feature without DNS proof or document review, seed a local
+demo account directly into your local service database. This is
+developer-only: it refuses to run unless `SERVICE_ALLOW_DEMO_SEED=true`,
+the OTP provider is `dev`/`fake`, and the host is loopback — it cannot be
+triggered remotely or with `resend`/`ses`. In terminal 1, with the same
+environment variables as above plus the flag, run once (safe to re-run):
+
+```powershell
+$env:SERVICE_ALLOW_DEMO_SEED = "true"
+python -m service.seed_demo
+```
+
+Then start the service (`SERVICE_OTP_PROVIDER=dev`) and the desktop app,
+choose **Already have an account?**, enter `demo@demo.example.com`, request
+a login code, and read the code from the service terminal's `DEV OTP` line.
+The account is already approved and licensed, so sending is unlocked (use
+the `fake` gateway locally). For sample data, create a template, then
+import a small CSV such as:
+
+```csv
+email,first_name
+asha@example.com,Asha
+ravi@example.com,Ravi
+```
+
 ### First-run journey
 
 1. **Set up your account** — create an account (name, business name,
