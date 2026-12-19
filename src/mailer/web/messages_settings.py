@@ -35,7 +35,7 @@ SETTINGS_ERROR_TEXTS = {
     ("postal_address", "too_long"): "Keep the postal address under 500 characters.",
     ("daily_cap", "required"): "Enter how many emails may go out per day.",
     ("daily_cap", "invalid_format"): "Enter a whole number, like 250.",
-    ("daily_cap", "out_of_range"): "Use a limit between 1 and 500 emails per day.",
+    ("daily_cap", "out_of_range"): "Use a limit between 1 and 300 emails per day.",
     ("ses_region", "required"): "Enter your Amazon SES region, like us-east-1.",
     ("ses_region", "invalid_format"): "Enter a region like us-east-1 or ap-south-1.",
     ("ses_access_key_id", "required"): (

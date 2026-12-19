@@ -2,7 +2,12 @@ import sqlite3
 from datetime import datetime
 
 from mailer.domain.errors import Err, ProgrammerError
-from mailer.domain.user_config import UserConfig, UserConfigDraft, parse_user_config
+from mailer.domain.user_config import (
+    MAX_DAILY_CAP,
+    UserConfig,
+    UserConfigDraft,
+    parse_user_config,
+)
 from mailer.infra.db.database import Database
 from mailer.infra.db.repository_support import utc_timestamp
 
@@ -61,7 +66,7 @@ def config_from_row(row: sqlite3.Row) -> UserConfig:
         from_address=str(row["from_address"]),
         reply_to_address=str(row["reply_to_address"]),
         postal_address=str(row["postal_address"]),
-        daily_cap=str(int(row["daily_cap"])),
+        daily_cap=str(min(int(row["daily_cap"]), MAX_DAILY_CAP)),
         ses_region=str(row["ses_region"]),
         ses_access_key_id=str(row["ses_access_key_id"]),
     )

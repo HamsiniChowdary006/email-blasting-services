@@ -20,7 +20,7 @@ def sample_draft(**overrides: str) -> UserConfigDraft:
         "from_address": "sender@send.example.com",
         "reply_to_address": "reply@example.com",
         "postal_address": "1 Main Street, Springfield, IL 62701",
-        "daily_cap": "500",
+        "daily_cap": "300",
         "ses_region": "us-east-1",
         "ses_access_key_id": "",
     }

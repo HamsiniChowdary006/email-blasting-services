@@ -72,6 +72,7 @@ class CampaignFailureKind(Enum):
     RENDER_FAILED = "render_failed"
     IMPERSONATION_BLOCKED = "impersonation_blocked"
     NOT_CONFIGURED = "not_configured"
+    NOT_APPROVED = "not_approved"
 
 
 @dataclass(frozen=True)

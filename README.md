@@ -1,6 +1,6 @@
 # Claims Mailer
 
-Sends up to 500 individual, personalized emails per day for one client through Amazon SES, paced across the working day in randomized batches so the mail resembles normal human sending. Compliance is built in: every message carries a system-owned footer and one-click unsubscribe headers that the client cannot edit or remove, and an unsubscribed address is never emailed again.
+Sends up to 300 individual, personalized emails per day for one client through Amazon SES, paced across the working day in randomized batches so the mail resembles normal human sending. Compliance is built in: every message carries a system-owned footer and one-click unsubscribe headers that the client cannot edit or remove, and an unsubscribed address is never emailed again.
 
 > **Note:** this is a private, single-client application, delivered once and designed to run without developer intervention. Real SES sending is pending the client's AWS setup (identity, DNS, production access); until then the app runs fully against a fake mail gateway that records mail locally and sends nothing.
 
@@ -9,7 +9,7 @@ Sends up to 500 individual, personalized emails per day for one client through A
 | | |
 |---|---|
 | **What it does** | Three-step flow: edit a template, upload a CSV/XLSX recipient list (max 500), review and schedule |
-| **Sending cap** | 500 emails/day across all campaigns, paced 08:00–18:00 Mon–Fri, with a new-domain warm-up ramp (50 → 500) |
+| **Sending cap** | 300 emails/day across all campaigns, paced 08:00–18:00 Mon–Fri, with a new-domain warm-up ramp (50 → 300) |
 | **Compliance** | Unsubscribe link + one-click headers + postal address on every message; suppression checked at upload and again at send time |
 | **Stack** | Python 3.12, FastAPI + Jinja2 (no external web assets), SQLite, boto3/SES, openpyxl, argon2, pyotp |
 | **Shape** | One process (web server + background sending worker), one SQLite file, one health endpoint |
@@ -101,7 +101,7 @@ These hold by construction and are covered by tests that fail if they break:
 
 - No email is sent twice.
 - A suppressed address is never emailed (checked at upload and again at send time).
-- Never more than the daily cap (500, with warm-up ramp).
+- Never more than the daily cap (300, with warm-up ramp).
 - Every marketing message contains the unsubscribe link, the one-click unsubscribe headers and the postal address.
 - After a crash, uncertain sends become "needs review" for a human decision — never an automatic resend.
 - After downtime, remaining sends are re-planned — never sent in a burst.
@@ -113,7 +113,7 @@ These hold by construction and are covered by tests that fail if they break:
 - **Bounces and complaints are manual in v1.** Automatic SNS handling (F-12) and the auto-pause guard (F-13) are v1.1. Until then, the SES console check after every campaign in `RUNBOOK.md` section 8.2 is a required procedure, and early campaigns stay small.
 - **SPF/DMARC are verified by DNS procedure, not in-app.** The Status page checks DKIM through SES.
 - **No inbox-placement guarantee.** Pacing, authentication and suppression maximize the chance of inbox delivery; promotional mail may still land in Gmail's Promotions tab.
-- **Single process by design.** One server, one database file, a file lock against double-starts. Sized for 500 emails a day; not multi-tenant or clustered.
+- **Single process by design.** One server, one database file, a file lock against double-starts. Sized for 300 emails a day; not multi-tenant or clustered.
 
 v1.1 scope (after the first real campaign): SNS bounce/complaint handling, auto-pause guard, daily backups, diagnostics export, admin TOTP, mutation testing and a final security audit.
 

@@ -195,6 +195,10 @@ NOTICE_ERRORS = {
     "schedule_failed": (
         "The campaign could not be scheduled. Check the list and try again."
     ),
+    "sending_locked": (
+        "Sending stays locked until your account verification is approved. "
+        "Your list is saved as a draft; schedule it after approval."
+    ),
     "not_cancellable": "That campaign can't be cancelled now.",
     "resolve_failed": (
         "That item could not be updated. Reload the dashboard and try again."
@@ -378,7 +382,7 @@ BUSINESS_DOMAIN_HELP = (
     "For example example.com. Your from address must use this domain."
 )
 DAILY_CAP_HELP = (
-    "At most 500 per day. A new domain still warms up gradually below this limit."
+    "At most 300 per day. A new domain still warms up gradually below this limit."
 )
 SES_SECRET_HELP = "Leave blank to keep the secret already saved."
 SES_SECRET_STORED = "A secret is saved on this computer."

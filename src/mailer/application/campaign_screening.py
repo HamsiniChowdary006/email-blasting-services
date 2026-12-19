@@ -3,6 +3,7 @@ from mailer.application.campaigns_types import (
     CampaignFailure,
     CampaignFailureKind,
 )
+from mailer.domain.ports import LicenseStatus
 from mailer.domain.records import Campaign
 from mailer.domain.screening import (
     ScreeningRequest,
@@ -27,8 +28,14 @@ def screening_violations(
 def queue_preflight_failure(
     deps: CampaignDeps, campaign: Campaign
 ) -> CampaignFailure | None:
-    if deps.user_config.current() is None:
+    config = deps.user_config.current()
+    if config is None:
         return CampaignFailure(CampaignFailureKind.NOT_CONFIGURED)
+    provider = deps.sending_deps.runtime.license_provider
+    if provider.status() is LicenseStatus.SUSPENDED or not (
+        provider.allows_sending_from(config.business_domain.value)
+    ):
+        return CampaignFailure(CampaignFailureKind.NOT_APPROVED)
     violations = screening_violations(
         deps, campaign.subject_snapshot, campaign.body_snapshot
     )

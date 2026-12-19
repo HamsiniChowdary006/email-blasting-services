@@ -36,6 +36,7 @@ from mailer.bootstrap_support import secret_store_path as secret_store_path
 from mailer.bootstrap_support import ses_wizard_service as ses_wizard_service
 from mailer.bootstrap_support import user_config_service as user_config_service
 from mailer.config import Settings
+from mailer.domain.guard import GuardConfig
 from mailer.domain.import_types import ImportLimits
 from mailer.domain.ports import (
     AccountService,
@@ -154,6 +155,11 @@ def sending_deps(
         settings.retry_backoff_minutes,
         settings.lateness_grace_minutes,
         DEFAULT_TICK_LIMIT,
+        GuardConfig(
+            settings.guard_min_sample,
+            settings.guard_bounce_rate,
+            settings.guard_complaint_rate,
+        ),
     )
     service = user_config_service(settings, database, clock)
     return SendingDeps(stores, runtime, message, pacing, service)

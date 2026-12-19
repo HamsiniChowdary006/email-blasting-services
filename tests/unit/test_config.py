@@ -45,7 +45,7 @@ def test_complete_mapping_builds_settings_with_architecture_defaults() -> None:
         "sns_topic_arn": "arn:aws:sns:us-east-1:123456789012:events",
         "aws_region": "us-east-1",
         "database_path": "./data/claims-mailer.db",
-        "daily_cap": 500,
+        "daily_cap": 300,
         "campaign_max": 500,
         "window_start": time(8),
         "window_end": time(18),
@@ -54,7 +54,7 @@ def test_complete_mapping_builds_settings_with_architecture_defaults() -> None:
         "max_batch": 150,
         "min_gap_seconds": 20,
         "max_per_hour": 75,
-        "ramp_caps": (50, 100, 150, 200, 300, 400, 500),
+        "ramp_caps": (50, 100, 150, 200, 250, 300),
         "ramp_enabled": True,
         "retry_attempts": 3,
         "retry_backoff_minutes": (2, 10, 30),
@@ -355,7 +355,7 @@ def test_user_config_seed_settings_parse_and_hide_secret() -> None:
 @pytest.mark.parametrize(
     ("variable", "value"),
     [
-        ("DAILY_CAP", "501"),
+        ("DAILY_CAP", "301"),
         ("BUSINESS_DOMAIN", "other.example.org"),
         ("AWS_SECRET_ACCESS_KEY", "canary-secret-value-1234567890"),
         ("AWS_ACCESS_KEY_ID", "not-a-key"),
@@ -365,7 +365,7 @@ def test_invalid_user_config_seed_names_the_setting(variable: str, value: str) -
     values = valid_mapping()
     values[variable] = value
     if variable == "DAILY_CAP":
-        values["RAMP_CAPS"] = "50,500"
+        values["RAMP_CAPS"] = "50,300"
 
     with pytest.raises(ConfigurationError) as raised:
         settings_from_mapping(values)

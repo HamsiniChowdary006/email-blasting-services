@@ -79,8 +79,8 @@ def test_wizard_flow_persists_resume_point_and_runs_simulator(
         assert location.startswith("/ses-setup/4")
 
         page = client.request("GET", "/ses-setup/4")
-        assert "500 messages per day" in page.body
-        assert "11,000 messages per month" in page.body
+        assert "300 messages per day" in page.body
+        assert "6,600 messages per month" in page.body
         location = post_step(
             client,
             page.body,

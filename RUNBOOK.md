@@ -2,7 +2,7 @@
 
 How to install, configure, deploy and operate Claims Mailer. Written so a careful non-expert can follow it step by step. Product behavior is in `docs/PRD.md`; design detail is in `docs/ARCHITECTURE.md`; this file is the operator's path.
 
-Claims Mailer is one Python process (web server plus a background sending worker) with one SQLite database file. It sends at most 500 individual emails a day through Amazon SES, paced across the working day.
+Claims Mailer is one Python process (web server plus a background sending worker) with one SQLite database file. It sends at most 300 individual emails a day through Amazon SES, paced across the working day.
 
 ## Who does what
 
@@ -61,7 +61,7 @@ Edit `.env`. Every variable is explained below; the file itself also carries sho
 
 ### Optional settings (defaults shown in `.env.example`)
 
-Leave these commented out unless you have a reason to change them: daily cap and campaign maximum (500), sending window (08:00–18:00) and days (Mon–Fri), batch sizes, minimum gap, hourly cap, the new-domain warm-up ramp (keep `RAMP_ENABLED=true` for a new sending domain), retry counts, sign-in code rules, session lifetimes, and backup settings.
+Leave these commented out unless you have a reason to change them: daily cap (300) and campaign maximum (500), sending window (08:00–18:00) and days (Mon–Fri), batch sizes, minimum gap, hourly cap, the new-domain warm-up ramp (keep `RAMP_ENABLED=true` for a new sending domain), retry counts, sign-in code rules, session lifetimes, and backup settings.
 
 Three optional settings matter operationally:
 
@@ -146,7 +146,7 @@ SES console → **Account dashboard** → **Request production access**. AWS rev
 - **Website URL:** the client's public website.
 - **Use case description** (adapt this text):
 
-  > We send individualized business outreach email to our own prospect and customer list, at most 500 messages per day, paced across business hours. Every message is sent individually (no CC/BCC lists) and contains a one-click unsubscribe link and our postal address. Addresses that unsubscribe, hard-bounce, or complain are added to a permanent suppression list and are never emailed again; suppression is checked both when a list is uploaded and again at send time. We monitor bounce and complaint rates after every campaign and pause sending if bounce rate reaches 5% or complaint rate reaches 0.1%. New sending domains start with a warm-up ramp (50 messages on the first sending day, rising to 500). Recipients who did not opt in are business contacts; every message identifies our company and offers immediate opt-out.
+  > We send individualized business outreach email to our own prospect and customer list, at most 300 messages per day, paced across business hours. Every message is sent individually (no CC/BCC lists) and contains a one-click unsubscribe link and our postal address. Addresses that unsubscribe, hard-bounce, or complain are added to a permanent suppression list and are never emailed again; suppression is checked both when a list is uploaded and again at send time. We monitor bounce and complaint rates after every campaign and pause sending if bounce rate reaches 5% or complaint rate reaches 0.1%. New sending domains start with a warm-up ramp (50 messages on the first sending day, rising to 300). Recipients who did not opt in are business contacts; every message identifies our company and offers immediate opt-out.
 
 - **Compliance:** confirm you only mail people with a lawful basis, honor opt-outs immediately, and handle bounces/complaints as described.
 
@@ -204,6 +204,20 @@ With the app running on SES (`MAILER_LOAD_DOTENV=1 .venv/bin/python -m mailer`, 
 8. Upload the same CSV again: the unsubscribed test address must be reported as skipped (suppressed).
 
 Only after every step passes should a real list be scheduled. Keep the first real campaigns small and the ramp on.
+
+### 6.3 One real send to your own inbox (smoke test)
+
+The simulator proves the gateway; it does not prove real delivery. Before the first real campaign, run exactly one real send to an inbox you own. This needs the account owner's AWS credentials and a verified sending identity; it cannot be run from CI or by anyone without those credentials.
+
+Preconditions: section 6.1 and 6.2 pass; the account verification is approved (sending stays locked until then, including this test); the sending identity is verified with DKIM signing. In the SES sandbox you may only send to verified recipient addresses, so verify your own test inbox as an identity first, or request production access (section 5) before this step.
+
+1. Upload a CSV containing only your own verified test inbox address. No other recipients.
+2. Use a plain subject such as `Claims Mailer smoke test` and schedule the campaign.
+3. Confirm the dashboard shows the message as sent, then confirm it arrived in your inbox (check spam/promotions too) with the unsubscribe link and postal address in the footer.
+4. In the SES console, confirm the send appears in **Sending statistics** and the bounce/complaint rates stay at zero.
+5. Click the unsubscribe link, confirm, and check the address appears on the Suppression list page. Re-uploading the same CSV must report it as skipped (suppressed).
+
+Record the date, sending domain, and result in the delivery notes. Only after this passes should a real recipient list be scheduled, starting small with the ramp on.
 
 ## 7. Deploy
 
@@ -307,7 +321,7 @@ After **every** campaign, and daily while a campaign is sending:
 2. Note the bounce rate and complaint rate for the sending identity.
 3. Act on these thresholds:
    - Bounce rate above 2%: investigate list quality before the next campaign.
-   - Bounce rate at 5% or complaint rate at 0.1%: press **Pause sending** on the dashboard, clean the list (remove stale and role addresses), and resume only with a smaller, cleaner list. These are the app's guard thresholds; the automatic guard itself arrives in v1.1 (F-13), so in v1 a human performs it.
+   - Bounce rate at 5% or complaint rate at 0.1%: press **Pause sending** on the dashboard, clean the list (remove stale and role addresses), and resume only with a smaller, cleaner list. These are the app's guard thresholds: the automatic guard (F-13, ADR-21) pauses sending itself when recorded outcomes cross them after 50 outcomes, but bounce/complaint events are not ingested automatically until v1.1 (F-12), so this console check remains required and a human pauses when the console shows a breach the app has not recorded.
    - AWS can pause the account's sending at sustained higher rates (around 10% bounces / 0.5% complaints). Stay well below them.
 
 Hard-bounced and complaining addresses from the console should be treated as dead: do not re-upload lists containing them. Automatic suppression of provider events arrives with v1.1 (F-12).

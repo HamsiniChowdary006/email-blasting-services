@@ -4,6 +4,7 @@ from typing import Callable
 
 from tools.checks import (
     banned_calls,
+    daily_cap,
     deps_allowlist,
     desktop_packaging,
     download_site,
@@ -29,6 +30,7 @@ CHECKS: tuple[Callable[[Path], list[str]], ...] = (
     download_site.check,
     env_files.check,
     limits.check,
+    daily_cap.check,
 )
 
 

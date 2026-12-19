@@ -11,7 +11,7 @@ HTTP_OK = 200
 HTTP_REDIRECT = 303
 HTTP_FORBIDDEN = 403
 SAVED_CAP = 125
-SEEDED_CAP = 500
+SEEDED_CAP = 300
 
 
 def settings_form(token: str, **overrides: str) -> dict[str, str]:
@@ -90,7 +90,7 @@ def test_settings_validation_errors_keep_previous_config(tmp_path: Path) -> None
         )
 
     assert rejected.status == HTTP_OK
-    assert "500" in rejected.body
+    assert "300" in rejected.body
     current = env.app_deps.user_config.current()
     assert current is not None
     assert current.business_name == "Claims Co"

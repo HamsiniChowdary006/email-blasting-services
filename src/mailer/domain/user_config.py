@@ -18,7 +18,7 @@ from mailer.domain.values import (
 SecretName = NewType("SecretName", str)
 SES_SECRET_NAME = SecretName("ses_secret_access_key")
 
-MAX_DAILY_CAP = 500
+MAX_DAILY_CAP = 300
 MAX_NAME_LENGTH = 120
 MAX_POSTAL_ADDRESS_LENGTH = 500
 MIN_SECRET_LENGTH = 8
@@ -50,7 +50,7 @@ class DailyCap:
 
     def __post_init__(self) -> None:
         if not 1 <= self.value <= MAX_DAILY_CAP:
-            raise ProgrammerError("DailyCap must be between 1 and 500.")
+            raise ProgrammerError(f"DailyCap must be between 1 and {MAX_DAILY_CAP}.")
 
 
 @dataclass(frozen=True)

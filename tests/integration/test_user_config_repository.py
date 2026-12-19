@@ -14,7 +14,7 @@ from mailer.infra.db.user_config_repository import SqliteUserConfigRepository
 
 NOW = datetime(2026, 12, 16, 12, tzinfo=UTC)
 MIGRATIONS = Path("src/mailer/infra/db/migrations")
-SEEDED_CAP = 500
+SEEDED_CAP = 300
 EDITED_CAP = 42
 
 
@@ -80,8 +80,8 @@ def test_environment_seeds_first_run_then_database_wins(tmp_path: Path) -> None:
             "AWS_REGION": "eu-west-1",
             "DATABASE_PATH": str(tmp_path / "mailer.db"),
             "BACKUP_DIRECTORY": str(tmp_path / "backups"),
-            "DAILY_CAP": "499",
-            "RAMP_CAPS": "50,100,499",
+            "DAILY_CAP": "299",
+            "RAMP_CAPS": "50,100,299",
         }
     )
     reopened = open_database(changed_env, FakeClock(NOW))

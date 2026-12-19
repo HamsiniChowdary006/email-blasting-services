@@ -51,7 +51,7 @@ class Settings:
     aws_region: str
     database_path: str
     backup_directory: str = "./data/backups"
-    daily_cap: int = 500
+    daily_cap: int = 300
     campaign_max: int = 500
     window_start: time = time(8)
     window_end: time = time(18)
@@ -60,7 +60,7 @@ class Settings:
     max_batch: int = 150
     min_gap_seconds: int = 20
     max_per_hour: int = 75
-    ramp_caps: tuple[int, ...] = (50, 100, 150, 200, 300, 400, 500)
+    ramp_caps: tuple[int, ...] = (50, 100, 150, 200, 250, 300)
     ramp_enabled: bool = True
     retry_attempts: int = 3
     retry_backoff_minutes: tuple[int, ...] = (2, 10, 30)
@@ -134,7 +134,7 @@ def _build_settings(
     database_path = required_text(values, "DATABASE_PATH", issues)
     backup_directory = values.get("BACKUP_DIRECTORY", "./data/backups").strip()
     validate_required_values(values, issues)
-    daily_cap = positive_integer(values, "DAILY_CAP", 500, issues)
+    daily_cap = positive_integer(values, "DAILY_CAP", 300, issues)
     campaign_max = positive_integer(values, "CAMPAIGN_MAX", 500, issues)
     window_start = clock_time(values, "WINDOW_START", time(8), issues)
     window_end = clock_time(values, "WINDOW_END", time(18), issues)
@@ -144,7 +144,7 @@ def _build_settings(
     min_gap_seconds = positive_integer(values, "MIN_GAP_SECONDS", 20, issues)
     max_per_hour = positive_integer(values, "MAX_PER_HOUR", 75, issues)
     ramp_caps = positive_integer_list(
-        values, "RAMP_CAPS", (50, 100, 150, 200, 300, 400, 500), issues
+        values, "RAMP_CAPS", (50, 100, 150, 200, 250, 300), issues
     )
     ramp_enabled = boolean_value(values, "RAMP_ENABLED", True, issues)
     retry_attempts = positive_integer(values, "RETRY_ATTEMPTS", 3, issues)
@@ -330,7 +330,7 @@ def seed_issue(variable: str, field_name: str) -> str:
             "its subdomains."
         )
     if field_name == "daily_cap":
-        return "DAILY_CAP: Use a whole number from 1 to 500."
+        return "DAILY_CAP: Use a whole number from 1 to 300."
     return f"{variable}: Use a valid value for the sending settings."
 
 
