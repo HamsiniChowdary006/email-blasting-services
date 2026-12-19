@@ -1,12 +1,17 @@
 from dataclasses import dataclass, replace
-from datetime import datetime
 
 from mailer.application.sending import SendingDeps, send_transactional
+from mailer.application.ses_wizard_simulator import (
+    mark_simulator_done,
+    simulator_body,
+    simulator_done,
+)
 from mailer.application.user_config import UserConfigService
 from mailer.domain.errors import Err, ErrorClass, Ok, Result, SendError
 from mailer.domain.ports import (
     AuditRepository,
     Clock,
+    LicenseStatus,
     SesSetup,
     SesWizardRepository,
     Transactions,
@@ -44,6 +49,12 @@ from mailer.domain.values import EmailAddress, ProviderMessageId, email_address
 
 FIRST_STEP = 1
 LAST_STEP = 6
+NOT_APPROVED = SendError(
+    ErrorClass.CONFIGURATION,
+    "VerificationNotApproved",
+    "Sending stays locked until your account verification is approved. "
+    "Finish verification first, then run this test.",
+)
 NOT_CONFIGURED = SendError(
     ErrorClass.CONFIGURATION,
     "SesNotConfigured",
@@ -271,6 +282,12 @@ class SesWizardService:
         if config is None:
             self.record_simulator_error(state, NOT_CONFIGURED)
             return Err(NOT_CONFIGURED)
+        provider = self._deps.sending.runtime.license_provider
+        if provider.status() is LicenseStatus.SUSPENDED or not (
+            provider.allows_sending_from(config.business_domain.value)
+        ):
+            self.record_simulator_error(state, NOT_APPROVED)
+            return Err(NOT_APPROVED)
         for kind in SimulatorKind:
             if simulator_done(state, kind):
                 continue
@@ -356,33 +373,3 @@ def valid_website_url(value: str) -> bool:
             host = value[len(prefix) :].split("/")[0]
             return "." in host and " " not in value
     return False
-
-
-def simulator_done(state: SesWizardState, kind: SimulatorKind) -> bool:
-    done = {
-        SimulatorKind.SUCCESS: state.simulator_success_at,
-        SimulatorKind.BOUNCE: state.simulator_bounce_at,
-        SimulatorKind.COMPLAINT: state.simulator_complaint_at,
-    }
-    return done[kind] is not None
-
-
-def mark_simulator_done(
-    state: SesWizardState, kind: SimulatorKind, now: datetime
-) -> SesWizardState:
-    if kind is SimulatorKind.SUCCESS:
-        return replace(state, simulator_success_at=now, simulator_error_code="")
-    if kind is SimulatorKind.BOUNCE:
-        return replace(state, simulator_bounce_at=now, simulator_error_code="")
-    return replace(state, simulator_complaint_at=now, simulator_error_code="")
-
-
-def simulator_body(config: UserConfig, kind: SimulatorKind) -> str:
-    return (
-        f"This is an Amazon SES setup test from {config.business_name}. "
-        f"It was sent to the SES mailbox simulator ({kind.value}) to prove "
-        "sending works before the first real campaign. Simulator mail does "
-        "not reach a real inbox and does not count toward sending quota or "
-        f"bounce and complaint rates.\n\n{config.business_name}\n"
-        f"{config.postal_address}\n"
-    )

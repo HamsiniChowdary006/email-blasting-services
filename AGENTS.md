@@ -4,7 +4,7 @@ Rules for any AI coding agent working in this repository. You have no memory of 
 
 ## What this is
 
-Claims Mailer: a standard desktop product (Windows .exe, downloadable only from our domain) that lets verified businesses send up to 500 individual emails a day through their own AWS SES, paced across the day, with compliance built in (ADR-13). Correctness and verification matter more than speed or features. The earlier single-client hosted model is superseded; see PRD v3.
+Claims Mailer: a standard desktop product (Windows .exe, downloadable only from our domain) that lets verified businesses send up to 300 individual emails a day through their own AWS SES, paced across the day, with compliance built in (ADR-13). Correctness and verification matter more than speed or features. The earlier single-client hosted model is superseded; see PRD v3.
 
 Read before coding: `docs/PRD.md`, `docs/ARCHITECTURE.md`, `docs/UI_UX.md`. They are authoritative. If code and docs disagree, stop and report it; do not pick silently.
 

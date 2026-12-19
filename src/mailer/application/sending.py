@@ -1,5 +1,7 @@
 from datetime import date, datetime
 
+from mailer.application.sending_completion import complete_campaigns
+from mailer.application.sending_guard import trip_guard_if_needed
 from mailer.application.sending_schedule import (
     local_day_bounds,
     retry_send_at,
@@ -8,8 +10,6 @@ from mailer.application.sending_schedule import (
     replan_overdue as replan_overdue,
 )
 from mailer.application.sending_types import (
-    ACTIVE_STATUSES,
-    CAMPAIGN_SCAN_LIMIT,
     CLAIM_COUNT_END_NUDGE,
     HOURLY_WINDOW,
     IDLE_DAILY_CAP,
@@ -45,7 +45,6 @@ from mailer.domain.records import (
     AttemptOutcome,
     AttemptResult,
     Campaign,
-    CampaignStatus,
     ClaimedRecipient,
     ClaimOutcome,
     ClaimRequest,
@@ -98,6 +97,8 @@ def tick(deps: SendingDeps) -> TickReport:
         user_config.business_domain.value
     ):
         return TickReport(idle_reason=IDLE_LICENSE_DOMAIN_MISMATCH)
+    if trip_guard_if_needed(deps, now):
+        return TickReport(idle_reason=IDLE_PAUSED_BY_GUARD)
     first_send_day = ensure_first_send_day(deps, state, now)
     replanned = replan_overdue(deps)
     config = scheduler_config_with_cap(deps.pacing.scheduler_config, user_config)
@@ -112,6 +113,7 @@ def tick(deps: SendingDeps) -> TickReport:
     )
     counts = process_claimed(deps, outcome, now, user_config)
     complete_campaigns(deps)
+    guard_tripped = trip_guard_if_needed(deps, now)
     return TickReport(
         claimed=len(outcome.claimed),
         sent=counts.sent,
@@ -121,6 +123,7 @@ def tick(deps: SendingDeps) -> TickReport:
         replanned=replanned,
         released=counts.released,
         idle_reason=counts.stopped_reason
+        or (IDLE_PAUSED_BY_GUARD if guard_tripped else None)
         or daily_cap_reason(deps, outcome, day_start, day_end, cap),
     )
 
@@ -383,17 +386,3 @@ def campaign_for(deps: SendingDeps, recipient: Recipient) -> Campaign:
     if campaign is None:
         raise ProgrammerError("Claimed recipient campaign is missing.")
     return campaign
-
-
-def complete_campaigns(deps: SendingDeps) -> None:
-    for campaign in deps.stores.campaigns.list_recent(CAMPAIGN_SCAN_LIMIT):
-        if campaign.status is CampaignStatus.SCHEDULED and campaign_is_finished(
-            deps, campaign
-        ):
-            deps.stores.campaigns.set_status(campaign.id, CampaignStatus.COMPLETED)
-
-
-def campaign_is_finished(deps: SendingDeps, campaign: Campaign) -> bool:
-    counts = deps.stores.recipients.count_by_status(campaign.id)
-    active = sum(counts.get(status, 0) for status in ACTIVE_STATUSES)
-    return active == 0 and sum(counts.values()) > 0

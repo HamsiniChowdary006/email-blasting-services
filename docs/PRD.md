@@ -4,7 +4,7 @@ Status: v3, desktop pivot (accepted 2026-12-16, ADR-13). Companion docs: `ARCHIT
 
 ## 1. Summary
 
-A standard product anyone can use: a Windows desktop application, downloadable only from our domain, that lets a verified business send up to 500 individual, personalized emails per day from its own domain through its own AWS SES account, spread across the working day so the mail looks like normal human sending. Accounts are verified automatically (with manual document review for grey-zone cases) so scammers cannot use it, and users are restricted from impersonating any government or private organization. Users never see the codebase; the repository is private before any download goes live. Deliverable before 24 December 2026.
+A standard product anyone can use: a Windows desktop application, downloadable only from our domain, that lets a verified business send up to 300 individual, personalized emails per day from its own domain through its own AWS SES account, spread across the working day so the mail looks like normal human sending. Accounts are verified automatically (with manual document review for grey-zone cases) so scammers cannot use it, and users are restricted from impersonating any government or private organization. Users never see the codebase; the repository is private before any download goes live. Deliverable before 24 December 2026.
 
 Superseded (v2): a private application for one client, delivered once as a hosted service. That model, its one-time-sale delivery constraint and its client-specific context below are history, not current requirements, except where a section is explicitly carried forward.
 
@@ -15,9 +15,9 @@ The first delivery is the smallest app that can safely send real mail. Everythin
 | Tier | Features |
 |------|----------|
 | v1 (build now) | F-01 login, F-02 template, F-03 upload, F-04 review and schedule, F-05 paced delivery, F-15 cap and ramp, F-06 unsubscribe, F-07 suppression list view, F-08 pause and resume, F-09 needs-review, F-10 admin suspend (password only), retries |
-| v1.1 (after first real send) | F-12 bounce and complaint handling, F-13 auto-pause guard, F-11 diagnostics export, F-14 daily backups, TOTP for admin, security addendum, mutation testing, final audit |
+| v1.1 (after first real send) | F-12 bounce and complaint handling, F-11 diagnostics export, F-14 daily backups, TOTP for admin, security addendum, mutation testing, final audit |
 
-Consequence of deferring F-12 and F-13: bounces and complaints are not processed by the app in v1. Until v1.1 ships, the developer checks the SES console bounce and complaint rates after every campaign, keeps the ramp on (D3), and keeps early campaigns small. The `/events/ses` route does not exist in v1.
+Consequence of deferring F-12: bounce and complaint events are not ingested automatically in v1, so the developer checks the SES console bounce and complaint rates after every campaign, keeps the ramp on (D3), and keeps early campaigns small. The `/events/ses` route does not exist in v1. The F-13 auto-pause guard was pulled into v1 on 2026-12-19 (ADR-21) and acts on recorded outcomes.
 
 ## 2. User and context
 
@@ -57,7 +57,7 @@ IDs are used by tests and the feature map. Defaults and numbers live in `ARCHITE
 
 ### Sending behavior
 - **F-05 Paced delivery.** Each day's recipients are split into batches of random size; each batch gets a share of the sending window proportional to its size; emails inside a batch go out at random moments inside that share. The exact rules are in `ARCHITECTURE.md` section 6.
-- **F-15 Daily cap and ramp.** At most 500 emails per day across all campaigns. If a campaign does not fit today, the rest rolls to the next sending day automatically. A new sending domain needs a warm-up, so the daily cap ramps up over the first sending days (developer-configurable, can be turned off).
+- **F-15 Daily cap and ramp.** At most 300 emails per day across all campaigns. If a campaign does not fit today, the rest rolls to the next sending day automatically. A new sending domain needs a warm-up, so the daily cap ramps up over the first sending days (developer-configurable, can be turned off).
 - **F-08 Pause and resume.** The client can pause everything and resume. Resuming never sends in a burst; the remainder is re-planned.
 - **F-09 Needs-review resolution.** If the app cannot be sure whether a send happened (crash mid-send), the recipient is parked as "needs review". The client resolves each as "it was sent" or "send again". The app never guesses.
 - **Retries.** Temporary failures retry a limited number of times with backoff. Permanent failures are recorded, not retried.
@@ -66,7 +66,7 @@ IDs are used by tests and the feature map. Defaults and numbers live in `ARCHITE
 - **F-06 Unsubscribe.** Every email has a visible unsubscribe link and standard one-click unsubscribe headers. The recipient's page confirms in one step, no login. Unsubscribed addresses are never emailed again, in any campaign, ever. Suppression is checked at upload and again at the moment of sending.
 - **F-07 Suppression list view.** The client can view and export the suppression list. Removing an address is not possible in the app (re-adding requires the developer), to prevent accidental re-mailing.
 - **F-12 Automatic bounce and complaint handling [v1.1].** Hard bounces and spam complaints reported by the mail provider are added to the suppression list automatically.
-- **F-13 Auto-pause guard [v1.1].** If bounce or complaint rates cross thresholds after a minimum number of sends, sending pauses itself and shows a banner explaining why. Only the client's explicit resume continues it.
+- **F-13 Auto-pause guard.** If recorded bounce or complaint rates cross thresholds (bounce above 5%, complaint above 0.1%, after at least 50 outcomes in a rolling 7-day window), sending pauses itself, shows a banner explaining why, and writes an audit entry. Only the client's explicit resume continues it, and the window restarts at that resume (ADR-21).
 
 ### Resilience
 - **F-14 Backups [v1.1].** The database is backed up automatically each day with a fixed retention; a restore procedure is documented in `RUNBOOK.md`. In v1 the automatic pre-migration backup and a documented manual copy of the database file are the only protection.
@@ -105,7 +105,7 @@ Out of scope by 24 December 2026: payments and subscriptions, silent auto-update
 |---|----------|---------------------|
 | D1 | Time zone for the 8am-6pm window | Required setting; the app refuses to start without it |
 | D2 | Postal address and company name for the footer | Required settings; same rule |
-| D3 | Ramp-up on a new domain (recommended) or full 500 from day one | Developer setting; default is ramp on |
+| D3 | Ramp-up on a new domain (recommended) or full 300 from day one | Developer setting; default is ramp on |
 | D4 | Hosting location and license check mechanism | Isolated behind the license interface; not needed to build |
 | D5 | Sending subdomain name | Setting |
 | D6 | Whether sending days are Monday to Friday only | Setting; default weekdays |
@@ -136,7 +136,7 @@ Out of scope by 24 December 2026: payments and subscriptions, silent auto-update
 
 | Risk | Mitigation |
 |------|-----------|
-| Cold-lead complaints damage the new domain's reputation | Ramp, pacing, unsubscribe, plain content. Auto-pause and automatic suppression of bounces arrive in v1.1; until then the developer watches SES rates manually and keeps early campaigns small |
+| Cold-lead complaints damage the new domain's reputation | Ramp, pacing, unsubscribe, plain content. The auto-pause guard (F-13) acts on recorded outcomes; automatic suppression of bounces arrives in v1.1, so until then the developer also watches SES rates manually and keeps early campaigns small |
 | Unprocessed bounces push SES reputation down in v1 | Small first campaigns, validated lists, manual SES console check after each campaign, v1.1 follows immediately after the first send |
 | AWS declines or delays production access | Handover checklist lists the SES request text; sending is blocked with a clear message until approved |
 | Provider API or policy changes after delivery | Out of scope for "no fixes"; stated in the handover document |

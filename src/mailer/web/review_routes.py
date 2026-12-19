@@ -126,6 +126,8 @@ def step2_failure_path(kind: CampaignFailureKind) -> str:
         return "/step1?notice=empty_list"
     if kind is CampaignFailureKind.NOT_DRAFT:
         return "/?notice=scheduled"
+    if kind is CampaignFailureKind.NOT_APPROVED:
+        return "/?notice=sending_locked"
     return "/step1?notice=schedule_failed"
 
 

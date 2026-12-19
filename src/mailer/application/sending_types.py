@@ -1,6 +1,7 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import timedelta
 
+from mailer.domain.guard import GuardConfig
 from mailer.domain.ports import (
     AppStateRepository,
     AuditRepository,
@@ -71,6 +72,7 @@ class SendingPacingConfig:
     retry_backoff_minutes: tuple[int, ...]
     lateness_grace_minutes: int
     tick_limit: int
+    guard: GuardConfig = field(default_factory=GuardConfig)
 
 
 @dataclass(frozen=True)

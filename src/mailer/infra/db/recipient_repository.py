@@ -126,6 +126,19 @@ class SqliteRecipientRepository:
         ).fetchone()
         return int(row["count"])
 
+    def outcome_counts_between(
+        self, start: datetime, end: datetime
+    ) -> dict[RecipientStatus, int]:
+        rows = self.database.connection.execute(
+            (
+                "SELECT status, COUNT(*) AS count FROM recipients WHERE status IN "
+                "('sent','bounced','complained') AND claimed_at >= ? "
+                "AND claimed_at < ? GROUP BY status"
+            ),
+            (utc_timestamp(start), utc_timestamp(end)),
+        ).fetchall()
+        return {RecipientStatus(str(r["status"])): int(r["count"]) for r in rows}
+
     def transition(self, request: TransitionRequest) -> bool:
         valid_transition(request.expected_from, request.to)
         with self.database.transaction():

@@ -116,6 +116,24 @@ class FakeRecipientRepository:
             for row in self.recipients.values()
         )
 
+    def outcome_counts_between(
+        self, start: datetime, end: datetime
+    ) -> dict[RecipientStatus, int]:
+        counts: dict[RecipientStatus, int] = {}
+        for row in self.recipients.values():
+            if (
+                row.status
+                in (
+                    RecipientStatus.SENT,
+                    RecipientStatus.BOUNCED,
+                    RecipientStatus.COMPLAINED,
+                )
+                and row.claimed_at is not None
+                and start <= row.claimed_at < end
+            ):
+                counts[row.status] = counts.get(row.status, 0) + 1
+        return counts
+
     def transition(self, request: TransitionRequest) -> bool:
         row = self.recipients.get(request.recipient_id)
         if row is None or row.status != request.expected_from:

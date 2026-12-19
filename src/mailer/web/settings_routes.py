@@ -20,7 +20,7 @@ from mailer.web.rendering import render_page
 if TYPE_CHECKING:
     from mailer.web.app import AppDeps
 
-EMPTY_DRAFT = UserConfigDraft("", "", "", "", "", "", "500", "us-east-1", "")
+EMPTY_DRAFT = UserConfigDraft("", "", "", "", "", "", "300", "us-east-1", "")
 
 
 @dataclass
@@ -148,7 +148,7 @@ def current_draft(deps: "AppDeps") -> UserConfigDraft:
         from_address=f"hello@send.{profile.sending_domain}",
         reply_to_address=profile.business_email,
         postal_address="",
-        daily_cap="500",
+        daily_cap="300",
         ses_region="us-east-1",
         ses_access_key_id="",
     )

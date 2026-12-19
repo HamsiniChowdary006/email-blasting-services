@@ -189,7 +189,7 @@ def test_sender_identity_uses_configured_values() -> None:
 
 def test_scheduler_config_with_cap_preserves_ramp_and_pacing() -> None:
     base: SchedulerConfig = scheduler_config(
-        daily_cap=500, ramp_enabled=True, ramp_caps=(50, 100, 500)
+        daily_cap=300, ramp_enabled=True, ramp_caps=(50, 100, 300)
     )
 
     effective = scheduler_config_with_cap(base, sample_user_config(daily_cap="80"))

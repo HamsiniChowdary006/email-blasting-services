@@ -29,7 +29,7 @@ One process holds the web server and one background worker thread. One SQLite fi
 
 Python 3.12, FastAPI with synchronous routes, Jinja2 templates with a small local polling script (`web/static/app.js`) that refreshes the dashboard live region every 15 seconds (no external assets), SQLite via the standard library (hand-written parameterized SQL in repository classes), boto3 (SES v2). Allowed runtime dependencies: fastapi, uvicorn, jinja2, python-multipart, boto3, openpyxl, argon2-cffi, pyotp, cryptography. Dev: pytest, hypothesis, ruff, mypy, import-linter, playwright, mutmut, coverage, pip-audit. Anything else needs an ADR and an update to `ALLOWED_DEPS.txt`, which a check enforces.
 
-Why this shape: fewer dependencies and no ORM means fewer breakages years later; sync code is easier to reason about for crash-safety; SQLite needs no maintenance at 500 emails a day.
+Why this shape: fewer dependencies and no ORM means fewer breakages years later; sync code is easier to reason about for crash-safety; SQLite needs no maintenance at 300 emails a day.
 
 ## 4. Layers and dependency rules
 
@@ -154,7 +154,7 @@ Worker (P7b): `infra/system/worker.py` runs one tick every 5 seconds on a daemon
 - **Unsubscribe token:** URL-safe encoding of the normalized email and campaign id plus an HMAC-SHA256 tag keyed by `UNSUBSCRIBE_SECRET`, compared in constant time. No expiry (unsubscribe links must work forever). `GET` shows a confirm page and changes nothing (mail scanners prefetch links); `POST` unsubscribes and is idempotent and also serves the one-click header.
 - **Suppression** is a table keyed by normalized email, reasons: unsubscribed, hard_bounce, complaint, manual. Rows are never deleted by the app.
 - **Events webhook:** `POST /events/ses` verifies the SNS signature (certificate host must match the SNS domain pattern, topic ARN must match config), handles subscription confirmation, deduplicates by SNS message id, then applies suppression and state changes. Unverifiable messages get a 4xx and are logged.
-- **Auto-pause guard:** after at least MIN_SAMPLE sends in the rolling window, if bounce rate or complaint rate crosses its threshold, set the paused-by-guard flag. Only an explicit client resume clears it.
+- **Auto-pause guard (ADR-21):** the worker evaluates recorded sent/bounced/complained outcomes over a rolling 7-day window before claiming and after each batch. After at least MIN_SAMPLE (50) outcomes, a complaint rate above 0.1% or a bounce rate above 5% sets the paused-by-guard flag, shows the dashboard banner, and appends a `sending_auto_paused_guard` audit entry with counts and rates. Only an explicit client resume clears it, and the window restarts at that resume. Event ingestion (F-12) remains v1.1, so the guard sees only outcomes recorded in the app until then.
 
 ## 10. Data model (SQLite, WAL mode, UTC ISO-8601 timestamps)
 
@@ -225,13 +225,13 @@ All settings come from environment variables, parsed into one typed immutable ob
 
 | Setting | Default |
 |---------|---------|
-| Daily cap / campaign max | 500 / 500 |
+| Daily cap / campaign max | 300 / 500 |
 | Window | 08:00 to 18:00 local |
 | Sending days | Monday to Friday |
 | Batch size | 20 to 150 |
 | Minimum gap | 20 seconds |
 | Max per rolling hour | 75 |
-| Ramp (cap by sending-day index) | 50, 100, 150, 200, 300, 400, then 500; can be disabled |
+| Ramp (cap by sending-day index) | 50, 100, 150, 200, 250, then 300; can be disabled |
 | Retry attempts / backoff | 3 / 2, 10, 30 minutes |
 | Lateness grace | 30 minutes |
 | OTP | 6 digits, 10 minute expiry, 5 attempts, 15 minute lockout |

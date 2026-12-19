@@ -148,7 +148,7 @@ def save_settings(client: HttpClient, domain: str, business: str) -> None:
             "from_address": f"hello@send.{domain}",
             "reply_to_address": f"support@{domain}",
             "postal_address": "42 Widget Way, Austin, TX 78701",
-            "daily_cap": "500",
+            "daily_cap": "300",
             "ses_region": "ap-south-1",
             "ses_access_key_id": "",
             "ses_secret": "",
@@ -175,7 +175,7 @@ def run_ses_wizard(client: HttpClient, domain: str, inbox: str) -> None:
     page = client.request("GET", "/ses-setup/3")
     post_step(client, page.body, "test-inboxes", {"test_inbox": inbox})
     page = client.request("GET", "/ses-setup/4")
-    assert "11,000 messages per month" in page.body
+    assert "6,600 messages per month" in page.body
     post_step(
         client,
         page.body,
