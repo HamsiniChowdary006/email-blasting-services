@@ -2,7 +2,7 @@
 
 Claims Mailer is a desktop application that lets a verified business send
 individual, personalized emails to its own contacts through **its own Amazon
-SES account**, paced across the day under a 300-emails-per-day cap (the hard maximum), with compliance built
+SES account**, paced across the day under a daily cap, with compliance built
 in. It is a standard product: anyone can download it from our domain, create
 an account, and — once verification approves them — connect their own SES
 and send. Nobody is pre-approved, and sending stays locked until verification
@@ -23,10 +23,7 @@ The system has two parts:
 
 Compliance invariants, enforced by tests: no email is sent twice; a
 suppressed (unsubscribed/bounced/complained) address is never emailed again;
-never more than 300 emails in a day; sending auto-pauses if recorded
-bounce rates exceed 5% or complaint rates exceed 0.1% (after at least 50
-outcomes in a rolling 7-day window) until the user explicitly resumes;
-every marketing message carries an
+never more than the daily cap; every marketing message carries an
 unsubscribe link, one-click unsubscribe headers and the postal address;
 after a crash uncertain sends become "needs review", never an automatic
 resend; after downtime sends are re-planned, never burst. Users cannot
