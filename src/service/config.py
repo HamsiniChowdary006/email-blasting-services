@@ -156,3 +156,7 @@ def service_environment_fields() -> tuple[tuple[str, bool], ...]:
 
 def load_settings() -> ServiceSettings:
     return settings_from_mapping(dict(os.environ))
+
+
+def environment_mapping() -> dict[str, str]:
+    return dict(os.environ)
