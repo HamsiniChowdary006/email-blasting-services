@@ -174,14 +174,28 @@ Then start the service (`SERVICE_OTP_PROVIDER=dev`) and the desktop app,
 choose **Already have an account?**, enter `demo@demo.example.com`, request
 a login code, and read the code from the service terminal's `DEV OTP` line.
 The account is already approved and licensed, so sending is unlocked (use
-the `fake` gateway locally). For sample data, create a template, then
-import a small CSV such as:
+the `fake` gateway locally).
 
-```csv
-email,first_name
-asha@example.com,Asha
-ravi@example.com,Ravi
+For a full dashboard dry run, also seed the desktop mock data —
+business settings (Demo Business, 300/day cap), three templates
+(welcome, newsletter, offer), 425 fictional example.com contacts
+across segments, campaigns in completed/scheduled/paused/draft states
+with sent/bounced/complained/unsubscribed history, and a suppression
+list. It has the same local-only guards and additionally requires the
+`fake` gateway and a loopback account service. In terminal 2, with the
+desktop environment variables above plus the flag, run once (safe to
+re-run; it replaces the previous demo data):
+
+```powershell
+$env:SERVICE_ALLOW_DEMO_SEED = "true"
+python -m mailer.seed_demo
 ```
+
+Then start the desktop app and log in as above; the dashboard opens on
+today's part-sent campaign. The plain-English client demo click path
+is in [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md). To reset completely,
+stop both terminals, delete the demo app-data folder and
+`data\service.db`, and re-run both seeds.
 
 ### First-run journey
 
