@@ -12,46 +12,44 @@
 <a class="brand" href="{% if admin_area %}/admin{% else %}/{% endif %}">{{ app_name }}</a>
 {% if admin_area %}
 <span class="admin-label">{{ admin_heading }}</span>
-<div class="menu">
-<button class="button-secondary theme-toggle" type="button" data-theme-toggle aria-pressed="false">Dark mode</button>
+<div class="utilities">
+<button class="utility-button theme-toggle" type="button" data-theme-toggle aria-pressed="false">Dark mode</button>
 {% if admin_signed_in %}
 <form class="sign-out-form" method="post" action="/admin/logout">
 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-<button class="button-secondary" type="submit">{{ sign_out_button }}</button>
+<button class="utility-button" type="submit">{{ sign_out_button }}</button>
 </form>
 {% endif %}
 </div>
 {% else %}
-<nav class="steps" aria-label="Progress">
 {% if signed_in %}
-<a class="step{% if current_step == 'step1' %} step-current{% endif %}" href="/step1">{{ step_one }}</a>
-<span aria-hidden="true">&rarr;</span>
+<nav class="primary-nav" aria-label="Main">
+<div class="nav-group">
+<a class="nav-link{% if current_page == 'dashboard' %} nav-current{% endif %}" href="/"{% if current_page == 'dashboard' %} aria-current="page"{% endif %}>{{ dashboard_link }}</a>
+<a class="nav-link{% if current_page == 'template' %} nav-current{% endif %}" href="/step1"{% if current_page == 'template' %} aria-current="page"{% endif %}>{{ template_link }}</a>
 {% if step_two_enabled %}
-<a class="step{% if current_step == 'step2' %} step-current{% endif %}" href="/step2">{{ step_two }}</a>
+<a class="nav-link{% if current_page == 'review' %} nav-current{% endif %}" href="/step2"{% if current_page == 'review' %} aria-current="page"{% endif %}>{{ review_link }}</a>
 {% else %}
-<span class="step step-disabled" aria-disabled="true">{{ step_two }}</span>
+<span class="nav-link nav-disabled" aria-disabled="true">{{ review_link }}</span>
 {% endif %}
-<span aria-hidden="true">&rarr;</span>
-<a class="step{% if current_step == 'dashboard' %} step-current{% endif %}" href="/">{{ step_three }}</a>
-{% else %}
-<span>{{ step_one }}</span>
-<span aria-hidden="true">&rarr;</span>
-<span>{{ step_two }}</span>
-<span aria-hidden="true">&rarr;</span>
-<span>{{ step_three }}</span>
-{% endif %}
+</div>
+<div class="nav-group">
+<a class="nav-link{% if current_page == 'suppression' %} nav-current{% endif %}" href="/suppression"{% if current_page == 'suppression' %} aria-current="page"{% endif %}>{{ suppression_link }}</a>
+<a class="nav-link{% if current_page == 'status' %} nav-current{% endif %}" href="/status"{% if current_page == 'status' %} aria-current="page"{% endif %}>{{ status_link }}</a>
+</div>
+<div class="nav-group">
+<a class="nav-link{% if current_page == 'settings' %} nav-current{% endif %}" href="/settings"{% if current_page == 'settings' %} aria-current="page"{% endif %}>{{ settings_link }}</a>
+<a class="nav-link{% if current_page == 'ses' %} nav-current{% endif %}" href="/ses-setup"{% if current_page == 'ses' %} aria-current="page"{% endif %}>{{ ses_setup_link }}</a>
+<a class="nav-link{% if current_page == 'account' %} nav-current{% endif %}" href="/setup"{% if current_page == 'account' %} aria-current="page"{% endif %}>{{ setup_link }}</a>
+</div>
 </nav>
-<div class="menu">
-<button class="button-secondary theme-toggle" type="button" data-theme-toggle aria-pressed="false">Dark mode</button>
+{% endif %}
+<div class="utilities">
+<button class="utility-button theme-toggle" type="button" data-theme-toggle aria-pressed="false">Dark mode</button>
 {% if signed_in %}
-<a href="/suppression">{{ suppression_link }}</a>
-<a href="/status">{{ status_link }}</a>
-<a href="/settings">{{ settings_link }}</a>
-<a href="/ses-setup">{{ ses_setup_link }}</a>
-<a href="/setup">{{ setup_link }}</a>
 <form class="sign-out-form" method="post" action="/logout">
 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-<button class="button-secondary" type="submit">{{ sign_out_button }}</button>
+<button class="utility-button" type="submit">{{ sign_out_button }}</button>
 </form>
 {% endif %}
 </div>

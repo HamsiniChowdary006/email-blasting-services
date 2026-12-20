@@ -11,19 +11,25 @@
 <header class="topbar admin-topbar">
 <a class="brand" href="/admin">{{ product_name }}</a>
 <span class="admin-label">Admin</span>
-<button class="button-secondary theme-toggle" type="button" data-theme-toggle aria-pressed="false">Dark mode</button>
 {% if signed_in %}
-<nav class="menu" aria-label="Admin">
-<a href="/admin">Dashboard</a>
-<a href="/admin/ui/accounts">Accounts</a>
-<a href="/admin/ui/review">Review queue</a>
-<a href="/admin/ui/audit">Audit log</a>
-<form class="sign-out-form" method="post" action="/admin/ui/logout">
-<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-<button class="button-secondary" type="submit">Sign out</button>
-</form>
+<nav class="primary-nav" aria-label="Admin">
+<div class="nav-group">
+<a class="nav-link" href="/admin">Dashboard</a>
+<a class="nav-link" href="/admin/ui/accounts">Accounts</a>
+<a class="nav-link" href="/admin/ui/review">Review queue</a>
+<a class="nav-link" href="/admin/ui/audit">Audit log</a>
+</div>
 </nav>
 {% endif %}
+<div class="utilities">
+<button class="utility-button theme-toggle" type="button" data-theme-toggle aria-pressed="false">Dark mode</button>
+{% if signed_in %}
+<form class="sign-out-form" method="post" action="/admin/ui/logout">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<button class="utility-button" type="submit">Sign out</button>
+</form>
+{% endif %}
+</div>
 </header>
 <main class="column">
 {% if test_mode %}

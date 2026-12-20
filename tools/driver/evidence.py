@@ -143,9 +143,23 @@ class EvidenceRecorder:
     def capture_variants(self, page: Page, slug: str) -> None:
         self.capture_variants_for(page, self.current_feature, slug)
 
+    def check_no_horizontal_overflow(self, page: Page, slug: str) -> None:
+        overflow = page.evaluate(
+            "() => document.documentElement.scrollWidth - window.innerWidth"
+        )
+        self.check(
+            isinstance(overflow, int) and overflow <= 1,
+            f"horizontal overflow of {overflow}px on {slug} at {page.viewport_size}",
+        )
+
     def capture_variants_for(self, page: Page, feature_id: str, slug: str) -> None:
+        self.check_no_horizontal_overflow(page, slug)
         self.screenshot_for(page, feature_id, Shot(slug, 1280, "light"))
+        page.set_viewport_size({"width": 768, "height": 1024})
+        self.check_no_horizontal_overflow(page, slug)
+        self.screenshot_for(page, feature_id, Shot(slug, 768, "light"))
         page.set_viewport_size({"width": 360, "height": 740})
+        self.check_no_horizontal_overflow(page, slug)
         self.screenshot_for(page, feature_id, Shot(slug, 360, "light"))
         page.set_viewport_size({"width": 1280, "height": 800})
         toggle = page.locator("[data-theme-toggle]").first

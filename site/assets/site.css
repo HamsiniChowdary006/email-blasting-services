@@ -130,7 +130,9 @@ nav ul {
 }
 
 nav a {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   padding: 0.45rem 0.9rem;
   border-radius: 999px;
   color: var(--text);
@@ -291,13 +293,37 @@ footer {
   font-weight: 600;
 }
 
+@media (max-width: 64rem) {
+  nav {
+    order: 3;
+    flex-basis: 100%;
+    margin-left: 0;
+    border-top: 1px solid var(--border);
+    padding-top: 0.5rem;
+  }
+}
+
 @media (max-width: 40rem) {
   header {
-    border-radius: 24px;
+    width: calc(100% - 1.25rem);
+    margin-top: 0.625rem;
+    padding: 0.7rem 1rem;
   }
 
-  nav {
-    margin-left: 0;
+  header,
+  main,
+  footer {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+
+  h1 {
+    margin-top: 1.5rem;
+  }
+
+  .lede {
+    font-size: 1.1rem;
+    margin-bottom: 1.5rem;
   }
 
   dl {

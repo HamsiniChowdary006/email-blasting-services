@@ -104,7 +104,7 @@ def wizard_context(
     error_texts = [
         copy.field_error(error.field, error.kind.value) for error in page.errors
     ]
-    context = client_context(deps, request, user, "")
+    context = client_context(deps, request, user, "ses")
     context.update(
         {
             "heading": copy.WIZARD_HEADING,

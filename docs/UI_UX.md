@@ -35,7 +35,8 @@ today's sends on the dashboard. Everything else is quiet.
   figures use tabular numerals. Sentence case everywhere; no all-caps
   eyebrow labels. Numbered markers only for the real two-step sequence.
 - **Layout:** single centered column (960px), white top bar with brand,
-  the step sequence and menu; setup and sign-in pair the main card with
+  grouped primary navigation and quiet utilities (see section 3);
+  setup and sign-in pair the main card with
   a quiet fact rail (daily cap, verification lock, compliance) so no
   screen is one sparse card. Dashboard is dense where useful: today's
   count and campaign state first, ledger-style tables below.
@@ -48,18 +49,46 @@ today's sends on the dashboard. Everything else is quiet.
 - **Copy:** plain user language, active voice, buttons say what happens
   ("Send me a code", "Pause sending"), errors say what to fix, empty
   states invite the next action.
-- **Accessibility floor:** responsive from 360px, visible focus rings,
+- **Accessibility floor:** responsive from 360px through tablet to desktop (section 3), visible focus rings,
   every text/background pair at least 4.5:1, status never by color
   alone (label plus badge), axe zero serious/critical.
 
 ## 3. Navigation and structure
 
+The top bar has three parts, in order: brand, grouped primary
+navigation, quiet utilities. There is no numbered step headline in
+the top bar (owner direction 2026-12-20); the two-step sequence is
+indicated inside the pages where it encodes progress.
+
 ```
-Top bar:  Claims Mailer   [1 Template & list] -> [2 Review & schedule] -> [Dashboard]   Status   Menu
-Menu:     Suppression list   Diagnostics   Sign out
+Top bar:  Claims Mailer | Dashboard  Template & list  Review & schedule
+          | Suppression list  Status | Settings  SES setup  Account
+          || Dark mode  Sign out
 ```
 
-The step indicator is informational and reflects state (a step is enabled only when its inputs are complete). `/admin` is not linked anywhere.
+- Groups are separated by hairline dividers: the sending work
+  (Dashboard, Template & list, Review & schedule), oversight
+  (Suppression list, Status), configuration (Settings, SES setup,
+  Account). Review & schedule is disabled until a draft exists.
+- The current page is marked with `aria-current="page"`, indigo text
+  and an underline bar, never by color alone.
+- Theme toggle and Sign out are quiet utility actions, separated
+  from navigation by a divider; they are not pills competing with
+  nav. Signed-out screens show only brand and the theme toggle.
+- `/admin` is not linked anywhere in the client header. The admin
+  header follows the same structure on the navy bar.
+
+Responsive behavior (owner direction 2026-12-20): the design adapts
+to device width on every screen, including the download site.
+
+- Desktop (above 1024px): brand, navigation and utilities on one row.
+- Tablet (1024px and below): navigation moves to its own full-width
+  row under brand and utilities; groups wrap, dividers stay.
+- Phone (640px and below): tighter padding, navigation groups wrap
+  onto as many rows as needed, cards stack in one column, hero and
+  fact rail stack (860px), tables scroll horizontally inside their
+  own region, and every nav link, utility and button is at least
+  44px tall. No screen scrolls horizontally as a page.
 
 ## 4. Screens
 

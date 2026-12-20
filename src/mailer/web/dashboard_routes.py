@@ -243,7 +243,7 @@ def suppression_context(
     offset = (page - 1) * SUPPRESSION_PAGE_SIZE
     rows, total = suppression_page(deps.campaigns, query, SUPPRESSION_PAGE_SIZE, offset)
     timezone = send_timezone(deps)
-    context = client_context(deps, request, user, "")
+    context = client_context(deps, request, user, "suppression")
     start = offset + 1 if rows else 0
     context.update(
         {
@@ -319,7 +319,7 @@ def status_context(
                 "fix": fix,
             }
         )
-    context = client_context(deps, request, user, "")
+    context = client_context(deps, request, user, "status")
     context.update(
         {
             "heading": messages.STATUS_HEADING,

@@ -100,7 +100,7 @@ def settings_context(
         error.field: messages.settings_field_error(error.field, error.kind.value)
         for error in errors
     }
-    context = client_context(deps, request, user, "")
+    context = client_context(deps, request, user, "settings")
     context.update(
         {
             "heading": messages.SETTINGS_HEADING,
