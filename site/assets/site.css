@@ -1,35 +1,35 @@
 :root {
-  --bg: #faf6ef;
+  color-scheme: light;
+  --bg: #f6f7f9;
   --surface: #ffffff;
-  --text: #101828;
-  --muted: #475467;
-  --accent: #3d40d6;
+  --text: #17233b;
+  --muted: #52607a;
+  --accent: #3538cd;
   --accent-text: #ffffff;
-  --border: #101828;
-  --focus: #3d40d6;
-  --indigo: #3d40d6;
-  --coral: #ff7a59;
-  --pink: #f6c6dd;
-  --mint: #8fe3c0;
-  --burgundy: #571c3a;
-  --navy: #0d1430;
-  --ink: #101828;
-  --radius: 24px;
-  --shadow: 0 2px 0 rgba(16, 24, 40, 0.9);
+  --border: #d0d5dd;
+  --focus: #3538cd;
+  --indigo: #3538cd;
+  --coral: #f79009;
+  --pink: #eef4ff;
+  --mint: #ecfdf3;
+  --burgundy: #7a271a;
+  --navy: #17233b;
+  --ink: #17233b;
+  --radius: 14px;
+  --shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.08);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0d1430;
-    --surface: #161b33;
-    --text: #f2f4f8;
-    --muted: #c3cedb;
-    --accent: #8f92ff;
-    --accent-text: #0d1430;
-    --border: #f2f4f8;
-    --focus: #8fe3c0;
-    --shadow: 0 2px 0 rgba(0, 0, 0, 0.9);
-  }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0c1222;
+  --surface: #141d33;
+  --text: #f2f4f8;
+  --muted: #c3cedb;
+  --accent: #8f92ff;
+  --accent-text: #0d1430;
+  --border: #2a3852;
+  --focus: #8fe3c0;
+  --shadow: 0 2px 0 rgba(0, 0, 0, 0.9);
 }
 
 * {
@@ -46,32 +46,6 @@ body {
   overflow-x: hidden;
 }
 
-body::before,
-body::after {
-  content: "";
-  position: fixed;
-  z-index: -1;
-  border-radius: 50%;
-  pointer-events: none;
-}
-
-body::before {
-  width: 480px;
-  height: 480px;
-  right: -200px;
-  top: -180px;
-  background: var(--pink);
-  opacity: 0.55;
-}
-
-body::after {
-  width: 380px;
-  height: 380px;
-  left: -190px;
-  bottom: -170px;
-  background: var(--mint);
-  opacity: 0.5;
-}
 
 .skip-link {
   position: absolute;
@@ -113,8 +87,8 @@ header {
   align-items: center;
   gap: 0.75rem 2rem;
   background: var(--surface);
-  border: 1.5px solid var(--border);
-  border-radius: 999px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
   box-shadow: var(--shadow);
   margin-top: 1rem;
   padding: 0.8rem 1.5rem;
@@ -174,7 +148,7 @@ nav a[aria-current="page"] {
 }
 
 h1 {
-  font-size: clamp(2.4rem, 6.5vw, 4.2rem);
+  font-size: clamp(2.2rem, 5vw, 3.4rem);
   line-height: 1.04;
   letter-spacing: -0.03em;
   font-weight: 800;
@@ -182,20 +156,6 @@ h1 {
   max-width: 18ch;
 }
 
-h1::before {
-  content: "+ Claims Mailer";
-  display: block;
-  font-size: 0.8rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  font-weight: 700;
-  color: var(--accent);
-  margin-bottom: 1rem;
-  border: 1.5px solid currentColor;
-  border-radius: 999px;
-  padding: 0.25rem 0.8rem;
-  width: fit-content;
-}
 
 h2 {
   font-size: clamp(1.6rem, 3.5vw, 2.2rem);
@@ -213,7 +173,7 @@ h2 {
 }
 
 main > section {
-  border: 1.5px solid var(--ink);
+  border: 1px solid var(--ink);
   border-radius: var(--radius);
   padding: 1.75rem;
   margin: 1.25rem 0;
@@ -249,7 +209,7 @@ main > section a {
 .card {
   background: var(--navy);
   color: #f2f4f8;
-  border: 1.5px solid var(--navy);
+  border: 1px solid var(--navy);
   border-radius: var(--radius);
   padding: 1.75rem;
   margin: 1.25rem 0;
@@ -268,7 +228,7 @@ main > section a {
   font-weight: 800;
   font-family: inherit;
   padding: 1rem 2rem;
-  border: 1.5px solid var(--indigo);
+  border: 1px solid var(--indigo);
   border-radius: 999px;
   font-size: 1.1rem;
   text-decoration: none;
@@ -293,7 +253,7 @@ code {
 pre {
   background: var(--navy);
   color: #f2f4f8;
-  border: 1.5px solid var(--navy);
+  border: 1px solid var(--navy);
   border-radius: 16px;
   padding: 1rem 1.1rem;
   overflow-x: auto;

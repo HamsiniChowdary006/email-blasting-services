@@ -16,6 +16,9 @@
 {% if notice %}
 <p class="notice" role="status">{{ notice }}</p>
 {% endif %}
+<div class="hero-layout">
+<div class="hero-main">
+<section class="card card-hero">
 {% if state == "code" %}
 <h2>{{ code_heading }}</h2>
 <form method="post" action="/login/verify">
@@ -43,5 +46,13 @@
 <button class="button-primary" type="submit">{{ send_code_button }}</button>
 </form>
 {% endif %}
+</section>
+</div>
+<aside class="bento-stack" aria-label="How Claims Mailer works">
+<div class="bento bento-coral"><p class="bento-count">300</p><p>emails a day, paced safely across the day</p></div>
+<div class="bento bento-mint"><p class="bento-title">Verified first</p><p>Sending stays locked until your business is approved.</p></div>
+<div class="bento bento-pink"><p class="bento-title">Compliance built in</p><p>Unsubscribe, suppression and no double-sends on every campaign.</p></div>
+</aside>
+</div>
 {% endif %}
 {% endblock %}

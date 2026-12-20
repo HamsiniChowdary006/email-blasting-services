@@ -13,37 +13,44 @@ Companion to `PRD.md` (what) and `ARCHITECTURE.md` (how). This document defines 
 
 ## 2. Visual system
 
-Design language adopted 2026-12-17 from the owner's reference: playful,
-catchy, color-blocked — never a plain grey admin tool. Translate the language,
-never copy reference content or branding.
+Design plan (revised 2026-12-20, owner direction: professional, not
+playful). Subject: a business email product a small business trusts with
+its customer list and domain reputation. Audience: non-technical owners.
+Primary job: make sending feel controlled, compliant and auditable.
+Point of view: the dispatch ledger — calm paper-white surfaces, ink
+typography, tabular numbers, and color spent only where it encodes
+state. Boldness is spent in one place: the oversized tabular count of
+today's sends on the dashboard. Everything else is quiet.
 
-- **Layout:** single centered column, max width 960px, generous whitespace.
-  Floating pill top bar (white, ink border, hard offset shadow) with the app
-  name, step pills and menu. Soft pink/mint background blobs sit behind the
-  warm off-white page; they are decorative only.
-- **Type:** system UI font stack (no external fonts, works offline). Display
-  headings are huge and extra-bold (h1 up to 54px, tight letter-spacing) with
-  a small pill eyebrow label above ("+ Claims Mailer"). Body 16px, line
-  height 1.55. Monospace only for counts, times and codes.
-- **Color tokens:** warm off-white background `#faf6ef`, ink `#101828`, and
-  vibrant blocks — indigo `#3d40d6`, coral `#ff7a59`, soft pink `#f6c6dd`,
-  mint `#8fe3c0`, burgundy `#571c3a`, navy `#0d1430`. Cards and status items
-  cycle through the block colors (bento style); dashboard counts are
-  oversized numbers. A navy dark variant follows `prefers-color-scheme`.
-  Every text/background pair is at least 4.5:1. Status is never conveyed by
-  color alone; every status has a label and a text badge.
-- **Shape:** rounded corners everywhere (20-24px cards, pill buttons, badges
-  and step indicators, 14px inputs), 1.5px ink borders, hard offset shadows.
-- **Buttons:** pill shaped, one primary (indigo) per screen. Secondary
-  buttons are white pills with ink borders. Destructive actions use the
-  danger style and always confirm.
-- **Forms:** labels above fields, errors directly under the field plus a
-  summary at the top for multi-error states. Focus rings always visible.
-- **Responsive:** works from 360px wide up; tables scroll horizontally
-  inside their own container.
-- **Accessibility:** full keyboard operation, semantic headings and
-  landmarks, labels tied to inputs, live regions for progress updates, focus
-  moved to the error summary on failed submit. Axe zero serious/critical.
+- **Palette tokens (light, always the default on first open whatever the
+  OS setting; dark is opt-in via the top-bar toggle, persisted):**
+  paper `#f6f7f9`, surface `#ffffff`, ink `#17233b`, muted slate
+  `#52607a`, hairline `#d0d5dd`, primary indigo `#3538cd` (actions and
+  current step only), success `#067647`, warning `#b54708`, danger
+  `#b42318`, with matching pale tints for banners and badges. No color
+  cycling for decoration; a colored edge or badge always means a state.
+- **Type:** system UI stack (offline, no external fonts), one family.
+  Scale: display 42px/750 tight tracking, section 24px, body 16px/1.55,
+  small 14px. Line length capped near 68ch. Counts, times and table
+  figures use tabular numerals. Sentence case everywhere; no all-caps
+  eyebrow labels. Numbered markers only for the real two-step sequence.
+- **Layout:** single centered column (960px), white top bar with brand,
+  the step sequence and menu; setup and sign-in pair the main card with
+  a quiet fact rail (daily cap, verification lock, compliance) so no
+  screen is one sparse card. Dashboard is dense where useful: today's
+  count and campaign state first, ledger-style tables below.
+- **Shape and depth:** radius by hierarchy — 14px cards, 10px inputs,
+  pill buttons and badges (actions and states). 1px hairline borders,
+  one subtle shadow. No identical-card kit: hero, fact rail, status
+  rows and tables each have their own treatment.
+- **Motion:** sparing. Buttons answer presses; nothing animates on
+  load. `prefers-reduced-motion` disables transitions.
+- **Copy:** plain user language, active voice, buttons say what happens
+  ("Send me a code", "Pause sending"), errors say what to fix, empty
+  states invite the next action.
+- **Accessibility floor:** responsive from 360px, visible focus rings,
+  every text/background pair at least 4.5:1, status never by color
+  alone (label plus badge), axe zero serious/critical.
 
 ## 3. Navigation and structure
 

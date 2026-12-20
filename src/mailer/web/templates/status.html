@@ -5,7 +5,7 @@
 <p>{{ intro }}</p>
 <ul class="status-list">
 {% for row in rows %}
-<li class="status-item">
+<li class="status-item {% if row.ok %}status-ok{% else %}status-attention{% endif %}">
 <p><strong>{{ row.label }}</strong> <span class="badge {% if row.ok %}badge-success{% else %}badge-danger{% endif %}">{{ row.badge }}</span></p>
 <p>{{ row.detail }}</p>
 {% if row.fix %}

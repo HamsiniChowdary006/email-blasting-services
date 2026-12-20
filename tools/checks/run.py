@@ -10,6 +10,7 @@ from tools.checks import (
     download_site,
     env_files,
     import_contracts,
+    light_default_theme,
     limits,
     no_comments,
     no_safe_filter,
@@ -31,6 +32,7 @@ CHECKS: tuple[Callable[[Path], list[str]], ...] = (
     env_files.check,
     limits.check,
     daily_cap.check,
+    light_default_theme.check,
 )
 
 
