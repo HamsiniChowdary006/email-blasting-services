@@ -28,7 +28,7 @@ def redirect(path: str) -> RedirectResponse:
 
 
 def client_context(
-    deps: "AppDeps", request: Request, user: SessionUser, current_step: str
+    deps: "AppDeps", request: Request, user: SessionUser, current_page: str
 ) -> dict[str, object]:
     token = make_csrf_token(deps.auth, request.cookies.get(SESSION_COOKIE, ""))
     return {
@@ -37,7 +37,7 @@ def client_context(
         "admin_area": False,
         "csrf_token": token,
         "signed_in_text": messages.signed_in_as(user.email.value),
-        "current_step": current_step,
+        "current_page": current_page,
         "step_two_enabled": current_draft(deps.campaigns) is not None,
         "suppression_link": messages.SUPPRESSION_LINK,
         "settings_link": messages.SETTINGS_LINK,
@@ -56,7 +56,7 @@ def admin_context(
         "csrf_token": csrf_token,
         "admin_heading": messages.ADMIN_HEADING,
         "sign_out_button": messages.SIGN_OUT_BUTTON,
-        "current_step": "",
+        "current_page": "",
         "step_two_enabled": False,
     }
 

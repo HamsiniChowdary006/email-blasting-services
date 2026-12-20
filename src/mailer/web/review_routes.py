@@ -50,7 +50,7 @@ def step2_context(
     timezone = send_timezone(deps)
     ready, fix = config_readiness(deps)
     preview = review_data.preview
-    context = client_context(deps, request, user, "step2")
+    context = client_context(deps, request, user, "review")
     context.update(
         {
             "heading": messages.STEP2_HEADING,

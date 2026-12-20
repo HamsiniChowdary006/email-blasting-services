@@ -80,7 +80,7 @@ def step1_context(
     error = page.error
     notice_key = page.notice_key
     outcome = page.outcome
-    context = client_context(deps, request, user, "step1")
+    context = client_context(deps, request, user, "template")
     config = deps.user_config.current()
     context.update(
         {
