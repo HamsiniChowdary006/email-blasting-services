@@ -8,23 +8,19 @@
 <script src="/static/app.js"></script>
 </head>
 <body>
-<header class="topbar{% if admin_area %} admin-topbar{% endif %}">
+{% if signed_in or admin_area %}
+<div class="shell">
+<header class="sidebar{% if admin_area %} admin-sidebar{% endif %}">
+<div class="sidebar-head">
 <a class="brand" href="{% if admin_area %}/admin{% else %}/{% endif %}">{{ app_name }}</a>
 {% if admin_area %}
 <span class="admin-label">{{ admin_heading }}</span>
-<div class="utilities">
-<button class="utility-button theme-toggle" type="button" data-theme-toggle aria-pressed="false">Dark mode</button>
-{% if admin_signed_in %}
-<form class="sign-out-form" method="post" action="/admin/logout">
-<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-<button class="utility-button" type="submit">{{ sign_out_button }}</button>
-</form>
 {% endif %}
 </div>
-{% else %}
-{% if signed_in %}
+{% if signed_in and not admin_area %}
 <nav class="primary-nav" aria-label="Main">
 <div class="nav-group">
+<span class="nav-group-label">{{ nav_sending_label }}</span>
 <a class="nav-link{% if current_page == 'dashboard' %} nav-current{% endif %}" href="/"{% if current_page == 'dashboard' %} aria-current="page"{% endif %}>{{ dashboard_link }}</a>
 <a class="nav-link{% if current_page == 'template' %} nav-current{% endif %}" href="/step1"{% if current_page == 'template' %} aria-current="page"{% endif %}>{{ template_link }}</a>
 {% if step_two_enabled %}
@@ -34,10 +30,12 @@
 {% endif %}
 </div>
 <div class="nav-group">
+<span class="nav-group-label">{{ nav_oversight_label }}</span>
 <a class="nav-link{% if current_page == 'suppression' %} nav-current{% endif %}" href="/suppression"{% if current_page == 'suppression' %} aria-current="page"{% endif %}>{{ suppression_link }}</a>
 <a class="nav-link{% if current_page == 'status' %} nav-current{% endif %}" href="/status"{% if current_page == 'status' %} aria-current="page"{% endif %}>{{ status_link }}</a>
 </div>
 <div class="nav-group">
+<span class="nav-group-label">{{ nav_setup_label }}</span>
 <a class="nav-link{% if current_page == 'settings' %} nav-current{% endif %}" href="/settings"{% if current_page == 'settings' %} aria-current="page"{% endif %}>{{ settings_link }}</a>
 <a class="nav-link{% if current_page == 'ses' %} nav-current{% endif %}" href="/ses-setup"{% if current_page == 'ses' %} aria-current="page"{% endif %}>{{ ses_setup_link }}</a>
 <a class="nav-link{% if current_page == 'account' %} nav-current{% endif %}" href="/setup"{% if current_page == 'account' %} aria-current="page"{% endif %}>{{ setup_link }}</a>
@@ -46,20 +44,41 @@
 {% endif %}
 <div class="utilities">
 <button class="utility-button theme-toggle" type="button" data-theme-toggle aria-pressed="false">Dark mode</button>
-{% if signed_in %}
+{% if admin_area and admin_signed_in %}
+<form class="sign-out-form" method="post" action="/admin/logout">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<button class="utility-button" type="submit">{{ sign_out_button }}</button>
+</form>
+{% elif signed_in %}
 <form class="sign-out-form" method="post" action="/logout">
 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 <button class="utility-button" type="submit">{{ sign_out_button }}</button>
 </form>
 {% endif %}
 </div>
-{% endif %}
 </header>
+<div class="shell-main">
 <main class="column">
 {% block content %}{% endblock %}
 </main>
 <footer class="column footer">
 <p>{{ company_name }}</p>
 </footer>
+</div>
+</div>
+{% else %}
+<header class="topbar">
+<a class="brand" href="/">{{ app_name }}</a>
+<div class="utilities">
+<button class="utility-button theme-toggle" type="button" data-theme-toggle aria-pressed="false">Dark mode</button>
+</div>
+</header>
+<main class="column">
+{{ self.content() }}
+</main>
+<footer class="column footer">
+<p>{{ company_name }}</p>
+</footer>
+{% endif %}
 </body>
 </html>

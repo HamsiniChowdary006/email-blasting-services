@@ -72,3 +72,17 @@
   }
   setInterval(refresh, 15000);
 })();
+
+(function () {
+  document.addEventListener("DOMContentLoaded", function () {
+    if (document.querySelector(".nav-current")) {
+      return;
+    }
+    document.querySelectorAll(".primary-nav a.nav-link").forEach(function (link) {
+      if (link.getAttribute("href") === window.location.pathname) {
+        link.classList.add("nav-current");
+        link.setAttribute("aria-current", "page");
+      }
+    });
+  });
+})();

@@ -7,6 +7,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from starlette.datastructures import UploadFile
 
 from mailer.application.auth import grant_account_session, verify_csrf
+from mailer.application.campaigns import current_draft
 from mailer.domain.account import (
     REQUIRED_DOCUMENTS,
     DocumentUpload,
@@ -52,6 +53,9 @@ def setup_context(
     profile = state.profile
     proof = snapshot.proof if snapshot is not None else None
     return {
+        "signed_in": state.kind is GateKind.ACTIVE,
+        "current_page": "account",
+        "step_two_enabled": current_draft(deps.campaigns) is not None,
         "company_name": business_name(deps.user_config),
         "csrf_token": csrf_token,
         "title": setup_messages.SETUP_TITLE,

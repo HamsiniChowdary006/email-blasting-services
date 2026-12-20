@@ -23,7 +23,7 @@ state. Boldness is spent in one place: the oversized tabular count of
 today's sends on the dashboard. Everything else is quiet.
 
 - **Palette tokens (light, always the default on first open whatever the
-  OS setting; dark is opt-in via the top-bar toggle, persisted):**
+  OS setting; dark is opt-in via the sidebar toggle, persisted):**
   paper `#f6f7f9`, surface `#ffffff`, ink `#17233b`, muted slate
   `#52607a`, hairline `#d0d5dd`, primary indigo `#3538cd` (actions and
   current step only), success `#067647`, warning `#b54708`, danger
@@ -34,8 +34,10 @@ today's sends on the dashboard. Everything else is quiet.
   small 14px. Line length capped near 68ch. Counts, times and table
   figures use tabular numerals. Sentence case everywhere; no all-caps
   eyebrow labels. Numbered markers only for the real two-step sequence.
-- **Layout:** single centered column (960px), white top bar with brand,
-  grouped primary navigation and quiet utilities (see section 3);
+- **Layout:** signed-in screens use a left sidebar shell (252px,
+  brand, grouped navigation, utilities pinned at the bottom) with the
+  content column (1040px) to its right (see section 3); signed-out
+  screens keep a slim top bar over a centered column (960px);
   setup and sign-in pair the main card with
   a quiet fact rail (daily cap, verification lock, compliance) so no
   screen is one sparse card. Dashboard is dense where useful: today's
@@ -55,40 +57,63 @@ today's sends on the dashboard. Everything else is quiet.
 
 ## 3. Navigation and structure
 
-The top bar has three parts, in order: brand, grouped primary
-navigation, quiet utilities. There is no numbered step headline in
-the top bar (owner direction 2026-12-20); the two-step sequence is
-indicated inside the pages where it encodes progress.
+Signed-in navigation is a left sidebar, not a top bar (owner
+direction 2026-12-20, after the grouped top bar left utilities
+dropped onto a second line). Eight destinations plus two utilities
+cannot sit on one header row without wrapping or crowding; a sidebar
+gives each group its own labelled section, keeps alignment on one
+vertical grid, and pins utilities where they cannot collide with
+navigation. Signed-out screens have nothing to navigate, so they keep
+a slim top bar (brand and theme toggle) over the centered column.
+There is no numbered step headline anywhere in the chrome; the
+two-step sequence is indicated inside the pages where it encodes
+progress.
 
 ```
-Top bar:  Claims Mailer | Dashboard  Template & list  Review & schedule
-          | Suppression list  Status | Settings  SES setup  Account
-          || Dark mode  Sign out
++--------------+-------------------------------------------+
+| Claims Mailer|  Content column                           |
+|              |                                           |
+| Sending      |                                           |
+|   Dashboard  |                                           |
+|   Template & |                                           |
+|   Review &   |                                           |
+| Oversight    |                                           |
+|   Suppression|                                           |
+|   Status     |                                           |
+| Setup        |                                           |
+|   Settings   |                                           |
+|   SES setup  |                                           |
+|   Account    |                                           |
+|--------------|                                           |
+| Dark mode    |                                           |
+| Sign out     |                                           |
++--------------+-------------------------------------------+
 ```
 
-- Groups are separated by hairline dividers: the sending work
+- Groups carry quiet sentence-case labels: the sending work
   (Dashboard, Template & list, Review & schedule), oversight
-  (Suppression list, Status), configuration (Settings, SES setup,
-  Account). Review & schedule is disabled until a draft exists.
-- The current page is marked with `aria-current="page"`, indigo text
-  and an underline bar, never by color alone.
-- Theme toggle and Sign out are quiet utility actions, separated
-  from navigation by a divider; they are not pills competing with
-  nav. Signed-out screens show only brand and the theme toggle.
-- `/admin` is not linked anywhere in the client header. The admin
-  header follows the same structure on the navy bar.
+  (Suppression list, Status), setup (Settings, SES setup, Account).
+  Review & schedule is disabled until a draft exists.
+- The current page is marked with `aria-current="page"`, indigo text,
+  a pale indigo background and an inset bar, never by color alone.
+- Theme toggle and Sign out are quiet utility rows pinned at the
+  sidebar bottom under a hairline divider, separated from navigation.
+- `/admin` is not linked anywhere in the client navigation. The
+  service admin uses the same sidebar shell on navy.
 
 Responsive behavior (owner direction 2026-12-20): the design adapts
 to device width on every screen, including the download site.
 
-- Desktop (above 1024px): brand, navigation and utilities on one row.
-- Tablet (1024px and below): navigation moves to its own full-width
-  row under brand and utilities; groups wrap, dividers stay.
-- Phone (640px and below): tighter padding, navigation groups wrap
-  onto as many rows as needed, cards stack in one column, hero and
-  fact rail stack (860px), tables scroll horizontally inside their
-  own region, and every nav link, utility and button is at least
-  44px tall. No screen scrolls horizontally as a page.
+- Desktop (above 1024px): sidebar shell as above, sticky full height.
+- Tablet and phone (1024px and below): the sidebar becomes a top
+  band — brand row, then one horizontally scrolling navigation row
+  (groups separated by hairline dividers, labels hidden), then the
+  utilities row. Nothing wraps into a second ragged line.
+- Phone (640px and below): tighter padding, cards stack in one
+  column, hero and fact rail stack (860px), tables scroll
+  horizontally inside their own region, and every nav link, utility
+  and button is at least 44px tall. No screen scrolls horizontally
+  as a page.
 
 ## 4. Screens
 

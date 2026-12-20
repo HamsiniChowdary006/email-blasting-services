@@ -16,6 +16,8 @@ BANNED = (
 REQUIRED = (
     ('class="utilities"', "theme toggle and sign out grouped as utilities"),
     ("utility-button", "quiet utility actions separated from navigation"),
+    ('class="sidebar', "grouped sidebar navigation when signed in"),
+    ('class="primary-nav"', "primary navigation inside the sidebar"),
 )
 
 
@@ -30,8 +32,8 @@ def check(root: Path) -> list[str]:
             if needle in text:
                 failures.append(
                     f"{relative}:1: Remove {description}; the header is "
-                    "brand, grouped primary navigation, then quiet "
-                    "utilities (owner direction 2026-12-20)."
+                    "a grouped sidebar with utilities pinned at the "
+                    "bottom (owner direction 2026-12-20)."
                 )
         for needle, description in REQUIRED:
             if needle not in text:
