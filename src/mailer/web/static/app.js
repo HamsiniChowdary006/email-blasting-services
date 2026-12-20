@@ -1,4 +1,41 @@
 (function () {
+  var key = "claims-mailer-theme";
+  var stored = null;
+  try {
+    stored = window.localStorage.getItem(key);
+  } catch (error) {
+    stored = null;
+  }
+  if (stored === "dark") {
+    document.documentElement.setAttribute("data-theme", "dark");
+  }
+  function syncToggle() {
+    var dark = document.documentElement.getAttribute("data-theme") === "dark";
+    document.querySelectorAll("[data-theme-toggle]").forEach(function (button) {
+      button.setAttribute("aria-pressed", dark ? "true" : "false");
+      button.textContent = dark ? "Light mode" : "Dark mode";
+    });
+  }
+  document.addEventListener("DOMContentLoaded", function () {
+    syncToggle();
+    document.querySelectorAll("[data-theme-toggle]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        var dark = document.documentElement.getAttribute("data-theme") === "dark";
+        if (dark) {
+          document.documentElement.removeAttribute("data-theme");
+        } else {
+          document.documentElement.setAttribute("data-theme", "dark");
+        }
+        try {
+          window.localStorage.setItem(key, dark ? "light" : "dark");
+        } catch (error) {}
+        syncToggle();
+      });
+    });
+  });
+})();
+
+(function () {
   var buttons = document.querySelectorAll("[data-copy-target]");
   buttons.forEach(function (button) {
     button.addEventListener("click", function () {

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}{{ app_name }}{% endblock %}</title>
 <link rel="stylesheet" href="/static/app.css">
+<script src="/static/app.js"></script>
 </head>
 <body>
 <header class="topbar{% if admin_area %} admin-topbar{% endif %}">
@@ -12,6 +13,7 @@
 {% if admin_area %}
 <span class="admin-label">{{ admin_heading }}</span>
 <div class="menu">
+<button class="button-secondary theme-toggle" type="button" data-theme-toggle aria-pressed="false">Dark mode</button>
 {% if admin_signed_in %}
 <form class="sign-out-form" method="post" action="/admin/logout">
 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -40,6 +42,7 @@
 {% endif %}
 </nav>
 <div class="menu">
+<button class="button-secondary theme-toggle" type="button" data-theme-toggle aria-pressed="false">Dark mode</button>
 {% if signed_in %}
 <a href="/suppression">{{ suppression_link }}</a>
 <a href="/status">{{ status_link }}</a>

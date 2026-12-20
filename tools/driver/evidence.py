@@ -148,9 +148,13 @@ class EvidenceRecorder:
         page.set_viewport_size({"width": 360, "height": 740})
         self.screenshot_for(page, feature_id, Shot(slug, 360, "light"))
         page.set_viewport_size({"width": 1280, "height": 800})
-        page.emulate_media(color_scheme="dark")
-        self.screenshot_for(page, feature_id, Shot(slug, 1280, "dark"))
-        page.emulate_media(color_scheme="light")
+        toggle = page.locator("[data-theme-toggle]").first
+        if toggle.count() > 0:
+            toggle.click()
+            page.wait_for_function("document.documentElement.dataset.theme === 'dark'")
+            self.screenshot_for(page, feature_id, Shot(slug, 1280, "dark"))
+            toggle.click()
+            page.wait_for_function("document.documentElement.dataset.theme !== 'dark'")
 
     def run_axe(self, page: Page, screen: str) -> AxeScreenResult:
         if not AXE_SCRIPT.is_file():
