@@ -33,6 +33,7 @@ def test_first_run_wizard_signup_verify_approve_and_prefill(
         assert login.headers.get("Location") == "/setup"
         assert setup.status == HTTP_OK
         assert "Create an account" in setup.body
+        assert 'class="sidebar"' not in setup.body
         assert "example.com" not in setup.body
 
         no_csrf = client.request("POST", "/setup/signup", {"name": "Ada"})
@@ -52,6 +53,8 @@ def test_first_run_wizard_signup_verify_approve_and_prefill(
         )
         assert verified.status == HTTP_OK
         assert "approved and licensed" in verified.body
+        assert 'class="sidebar"' in verified.body
+        assert 'aria-current="page">Account<' in verified.body
         assert verified.cookie_header("mailer_session")
 
         settings = client.request("GET", "/settings")
