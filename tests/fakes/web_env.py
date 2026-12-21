@@ -70,7 +70,7 @@ def web_settings(
         "SENDER_ADDRESS": "sender@send.example.com",
         "REPLY_TO_ADDRESS": "reply@example.com",
         "PUBLIC_BASE_URL": "https://mailer.example.com",
-        "UNSUBSCRIBE_SECRET": "x" * 32,
+        "UNSUBSCRIBE_SECRET": "unit-test-app-value-0123456789-abcd",
         "CLIENT_EMAIL": CLIENT_EMAIL,
         "ADMIN_PASSWORD_HASH": ADMIN_PASSWORD_HASH,
         "SNS_TOPIC_ARN": "arn:aws:sns:us-east-1:123456789012:events",

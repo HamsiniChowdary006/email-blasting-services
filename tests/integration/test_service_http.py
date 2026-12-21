@@ -121,7 +121,9 @@ def upload_all_documents(client: JsonClient, account: dict[str, object]) -> None
         "authorisation_proof",
         "sample_email",
     ):
-        content = base64.b64encode(f"document-{kind}".encode()).decode()
+        content = base64.b64encode(
+            b"%PDF-1.4\n" + f"document-{kind} ".encode() * 8
+        ).decode()
         response = client.request(
             "POST",
             f"/accounts/{account_id}/documents",
@@ -162,8 +164,18 @@ def test_grey_zone_document_review_then_approve(tmp_path: Path) -> None:
             headers,
         )
         assert early.status == HTTP_422
-        assert early.body["error"] == "documents_incomplete"
+        assert early.body["error"] == "verification_incomplete"
         upload_all_documents(client, account)
+        proof = account["domain_proof"]
+        assert isinstance(proof, dict)
+        env.dns.add(str(proof["txt_name"]), str(proof["txt_value"]))
+        proved = client.request(
+            "POST",
+            f"/accounts/{account_id}/verify-domain",
+            {},
+            bearer(account["account_token"]),
+        )
+        assert proved.body["status"] == "pending_review", proved.body
         approved = client.request(
             "POST",
             f"/admin/accounts/{account_id}/review",

@@ -1,4 +1,5 @@
 import json
+import secrets
 import socket
 import struct
 import urllib.error
@@ -17,6 +18,49 @@ DNS_HEADER_BYTES = 12
 DNS_POINTER_MASK = 0xC0
 HTTP_OK = 200
 HTTP_SERVER_ERROR = 500
+DNS_CLASS_IN = 1
+DNS_RESPONSE_FLAG = 0x8000
+DNS_RCODE_MASK = 0x000F
+MAX_NAME_POINTER_JUMPS = 10
+REGISTRABLE_LABELS = 2
+MULTI_PART_SUFFIXES = frozenset(
+    {
+        "ac.in",
+        "co.in",
+        "firm.in",
+        "gen.in",
+        "gov.in",
+        "ind.in",
+        "net.in",
+        "org.in",
+        "res.in",
+        "co.uk",
+        "org.uk",
+        "com.au",
+        "net.au",
+        "org.au",
+        "co.nz",
+        "com.br",
+        "co.jp",
+        "com.sg",
+        "com.hk",
+        "co.za",
+        "com.mx",
+        "com.ar",
+        "co.kr",
+        "com.tw",
+        "com.cn",
+        "com.co",
+        "co.id",
+        "com.my",
+        "com.ph",
+        "com.vn",
+        "com.pk",
+        "com.bd",
+        "com.np",
+        "com.lk",
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -50,60 +94,98 @@ class FakeDnsResolver:
 
 class UdpDnsResolver:
     def txt_records(self, name: str) -> tuple[str, ...]:
+        txid = secrets.randbelow(65536)
         try:
             with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
                 sock.settimeout(DNS_TIMEOUT_SECONDS)
-                sock.sendto(build_txt_query(name), (DNS_SERVER, DNS_PORT))
-                data, _address = sock.recvfrom(4096)
+                sock.connect((DNS_SERVER, DNS_PORT))
+                sock.send(build_txt_query(name, txid))
+                data = sock.recv(4096)
         except OSError:
             return ()
-        return parse_txt_response(data)
+        return parse_txt_response(data, txid, name)
 
 
-def build_txt_query(name: str) -> bytes:
-    header = struct.pack(">HHHHHH", 0x4242, 0x0100, 1, 0, 0, 0)
+def build_txt_query(name: str, txid: int) -> bytes:
+    header = struct.pack(">HHHHHH", txid, 0x0100, 1, 0, 0, 0)
     labels = b"".join(
         bytes([len(part)]) + part.encode() for part in name.rstrip(".").split(".")
     )
-    return header + labels + b"\x00" + struct.pack(">HH", TXT_RECORD_TYPE, 1)
+    return header + labels + b"\x00" + struct.pack(">HH", TXT_RECORD_TYPE, DNS_CLASS_IN)
 
 
-def parse_txt_response(data: bytes) -> tuple[str, ...]:
+def parse_txt_response(
+    data: bytes, expected_txid: int, expected_name: str
+) -> tuple[str, ...]:
     if len(data) < DNS_HEADER_BYTES:
         return ()
-    header = struct.unpack(">HHHHHH", data[:DNS_HEADER_BYTES])
-    questions, answers = header[2], header[3]
-    offset = skip_questions(data, DNS_HEADER_BYTES, questions)
+    txid, flags, questions, answers = struct.unpack(">HHHH", data[:8])
+    if txid != expected_txid or not flags & DNS_RESPONSE_FLAG:
+        return ()
+    if flags & DNS_RCODE_MASK or questions != 1:
+        return ()
+    offset = validated_question_end(data, expected_name)
     if offset is None:
         return ()
-    return read_answers(data, offset, answers)
+    return read_answers(data, offset, answers, expected_name)
 
 
-def skip_questions(data: bytes, offset: int, count: int) -> int | None:
+def validated_question_end(data: bytes, expected_name: str) -> int | None:
+    decoded = decode_name(data, DNS_HEADER_BYTES)
+    if decoded is None:
+        return None
+    name, offset = decoded
+    if name.lower() != expected_name.rstrip(".").lower():
+        return None
+    if offset + 4 > len(data):
+        return None
+    qtype, qclass = struct.unpack(">HH", data[offset : offset + 4])
+    if qtype != TXT_RECORD_TYPE or qclass != DNS_CLASS_IN:
+        return None
+    return offset + 4
+
+
+def decode_name(data: bytes, offset: int) -> tuple[str, int] | None:
+    labels: list[str] = []
     current = offset
-    for _ in range(count):
-        skipped = skip_name(data, current)
-        if skipped is None or skipped + 4 > len(data):
+    end: int | None = None
+    for _jump in range(MAX_NAME_POINTER_JUMPS + 1):
+        step = decode_name_step(data, current, labels)
+        if step is None:
             return None
-        current = skipped + 4
-    return current
-
-
-def skip_name(data: bytes, offset: int) -> int | None:
-    while offset < len(data):
-        length = data[offset]
-        if length == 0:
-            return offset + 1
-        if length & DNS_POINTER_MASK == DNS_POINTER_MASK:
-            return offset + 2
-        offset += 1 + length
+        current, finished, step_end = step
+        if end is None:
+            end = step_end
+        if finished:
+            return ".".join(labels), end if end is not None else current
     return None
 
 
-def read_answers(data: bytes, offset: int, count: int) -> tuple[str, ...]:
+def decode_name_step(
+    data: bytes, current: int, labels: list[str]
+) -> tuple[int, bool, int | None] | None:
+    while current < len(data):
+        length = data[current]
+        if length == 0:
+            return current + 1, True, None
+        if length & DNS_POINTER_MASK == DNS_POINTER_MASK:
+            if current + 1 >= len(data):
+                return None
+            pointer = ((length & 0x3F) << 8) | data[current + 1]
+            return pointer, False, current + 2
+        if length & DNS_POINTER_MASK or current + 1 + length > len(data):
+            return None
+        labels.append(data[current + 1 : current + 1 + length].decode(errors="replace"))
+        current += 1 + length
+    return None
+
+
+def read_answers(
+    data: bytes, offset: int, count: int, expected_name: str
+) -> tuple[str, ...]:
     records: list[str] = []
     for _ in range(count):
-        parsed = read_answer(data, offset)
+        parsed = read_answer(data, offset, expected_name)
         if parsed is None:
             break
         value, offset = parsed
@@ -112,18 +194,23 @@ def read_answers(data: bytes, offset: int, count: int) -> tuple[str, ...]:
     return tuple(records)
 
 
-def read_answer(data: bytes, offset: int) -> tuple[str, int] | None:
-    name_end = skip_name(data, offset)
-    if name_end is None or name_end + 10 > len(data):
+def read_answer(data: bytes, offset: int, expected_name: str) -> tuple[str, int] | None:
+    decoded = decode_name(data, offset)
+    if decoded is None:
         return None
-    record_type, _klass, _ttl, length = struct.unpack(
+    owner, name_end = decoded
+    if name_end + 10 > len(data):
+        return None
+    record_type, klass, _ttl, length = struct.unpack(
         ">HHIH", data[name_end : name_end + 10]
     )
     start = name_end + 10
     end = start + length
     if end > len(data):
         return None
-    if record_type != TXT_RECORD_TYPE:
+    if record_type != TXT_RECORD_TYPE or klass != DNS_CLASS_IN:
+        return ("", end)
+    if owner.lower() != expected_name.rstrip(".").lower():
         return ("", end)
     return (read_txt_rdata(data[start:end]), end)
 
@@ -134,9 +221,22 @@ def read_txt_rdata(rdata: bytes) -> str:
     while offset < len(rdata):
         length = rdata[offset]
         offset += 1
+        if offset + length > len(rdata):
+            return ""
         parts.append(rdata[offset : offset + length].decode(errors="replace"))
         offset += length
     return "".join(parts)
+
+
+def registrable_domain(domain: str) -> str:
+    cleaned = domain.strip().lower().rstrip(".").removeprefix("www.")
+    labels = [label for label in cleaned.split(".") if label]
+    if len(labels) <= REGISTRABLE_LABELS:
+        return ".".join(labels)
+    suffix = ".".join(labels[-2:])
+    if suffix in MULTI_PART_SUFFIXES:
+        return ".".join(labels[-3:])
+    return ".".join(labels[-2:])
 
 
 @dataclass(frozen=True)
@@ -153,7 +253,7 @@ class FakeDomainIntel:
 
 class HttpDomainIntel:
     def domain_age_days(self, domain: str, now: datetime) -> int | None:
-        payload = fetch_json(f"https://rdap.org/domain/{domain}")
+        payload = fetch_json(f"https://rdap.org/domain/{registrable_domain(domain)}")
         if payload is None:
             return None
         registered = registration_date(payload)

@@ -89,8 +89,8 @@ python -m pip install -e ".[dev]"
 PowerShell:
 
 ```powershell
-$env:SERVICE_APP_SECRET = "test-secret-at-least-32-characters-long"
-$env:SERVICE_ADMIN_TOKEN = "test-admin-token-24-chars"
+$env:SERVICE_APP_SECRET = "test-secret-for-localhost-only-32chars"
+$env:SERVICE_ADMIN_TOKEN = "test-admin-token-for-localhost-only"
 $env:SERVICE_OTP_PROVIDER = "dev"
 $env:SERVICE_COOKIE_SECURE = "false"
 $env:SERVICE_DATABASE_PATH = "$PWD\data\service.db"
@@ -101,8 +101,8 @@ python -m service
 bash:
 
 ```bash
-export SERVICE_APP_SECRET="test-secret-at-least-32-characters-long"
-export SERVICE_ADMIN_TOKEN="test-admin-token-24-chars"
+export SERVICE_APP_SECRET="test-secret-for-localhost-only-32chars"
+export SERVICE_ADMIN_TOKEN="test-admin-token-for-localhost-only"
 export SERVICE_OTP_PROVIDER="dev"
 export SERVICE_COOKIE_SECURE="false"
 export SERVICE_DATABASE_PATH="$PWD/data/service.db"
@@ -151,7 +151,8 @@ With the service running as above, open `http://127.0.0.1:8100/admin` and
 sign in with the `SERVICE_ADMIN_TOKEN` value. You get a dashboard, all
 accounts (verification/risk/licence state, suspend/reactivate), the
 grey-zone review queue (approve/reject with a required note; approval needs
-all four documents), and the audit log. A yellow banner shows while the OTP
+verified email, domain proof and all four documents — each document
+can be opened from the queue, and viewing is audit-logged), and the audit log. A yellow banner shows while the OTP
 provider is `dev`/`fake`. `SERVICE_COOKIE_SECURE=false` is required for
 local HTTP and is refused on any non-loopback bind; in production serve over
 HTTPS and keep the default `true`.
@@ -237,20 +238,27 @@ stop both terminals, delete the demo app-data folder and
 | `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | for `ses`, optional | Set both, or neither to use the server IAM role. Setting only one is a startup error. |
 | `SERVICE_DATABASE_PATH` | no (default `./data/service.db`) | SQLite file for accounts/licences/audit. |
 | `SERVICE_HOST` / `SERVICE_PORT` | no (default `127.0.0.1` / `8100`) | Bind address and port. |
-| `SERVICE_COOKIE_SECURE` | no (default `true`) | Set `false` only for local HTTP testing; refused off loopback. |
+| `SERVICE_COOKIE_SECURE` | no (default `true`) | Set `false` only for local HTTP testing; refused off loopback and in production. |
+| `SERVICE_ENV` | no | Set `production` on the real service: `dev`/`fake` OTP, insecure cookies and placeholder/example secrets are then refused at startup, even on a loopback bind behind a reverse proxy. Placeholder secrets are also refused whenever the provider is `resend`/`ses` or the bind is non-loopback; the `test-...-for-localhost-only` values above work only on loopback with `dev`/`fake`. |
 | `SERVICE_PRODUCT_NAME` | no (default `Claims Mailer`) | Display name in OTP email. |
 | `PYTHONPATH` | yes, from source | Set to `src` so `python -m service` / `python -m mailer.desktop` resolve. |
 
-Desktop-app variables: `CLAIMS_MAILER_GATEWAY` (`fake` or `ses`, default
-`ses`), `CLAIMS_MAILER_ACCOUNT_SERVICE_URL` (default placeholder
-`https://accounts.example.com`), `CLAIMS_MAILER_APP_DATA` (data folder
-override), `CLAIMS_MAILER_NO_BROWSER=1` (don't open a browser; used for
-smoke tests).
+Desktop-app variables (from source only): `CLAIMS_MAILER_GATEWAY`
+(`fake` or `ses`, default `ses`), `CLAIMS_MAILER_ACCOUNT_SERVICE_URL`
+(default placeholder `https://accounts.example.com`; empty keeps sending
+locked), `CLAIMS_MAILER_APP_DATA` (data folder override),
+`CLAIMS_MAILER_NO_BROWSER=1` (don't open a browser; used for smoke
+tests). The packaged app ignores `CLAIMS_MAILER_ACCOUNT_SERVICE_URL` and
+always uses the built-in account-service URL, so an environment variable
+cannot point it at a fake verification service.
 
 ### Real OTP email (Resend)
 
-Create a Resend account and an API key (Sending access is enough), then in
-the service terminal:
+Create a Resend account and an API key (Sending access is enough). First
+replace the `test-...-for-localhost-only` `SERVICE_APP_SECRET` and
+`SERVICE_ADMIN_TOKEN` values with fresh random ones (placeholder values
+are refused once a real provider is selected), then in the service
+terminal:
 
 ```powershell
 $env:SERVICE_OTP_PROVIDER = "resend"
