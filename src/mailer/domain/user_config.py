@@ -6,13 +6,7 @@ from typing import NewType
 from mailer.domain.errors import Err, Ok, ProgrammerError, Result
 from mailer.domain.rendering import SenderIdentity
 from mailer.domain.schedule_types import SchedulerConfig
-from mailer.domain.screening import (
-    ScreeningIdentity,
-    ScreeningViolation,
-    domain_within,
-    identity_field_violations,
-    sender_domain,
-)
+from mailer.domain.screening import ScreeningIdentity, domain_within, sender_domain
 from mailer.domain.values import (
     DELETE_CHARACTER,
     FIRST_PRINTABLE_ASCII,
@@ -42,7 +36,6 @@ class ConfigErrorKind(Enum):
     OUT_OF_RANGE = "out_of_range"
     CONTROL_CHARACTERS = "control_characters"
     DOMAIN_MISMATCH = "domain_mismatch"
-    IMPERSONATION_BLOCKED = "impersonation_blocked"
 
 
 @dataclass(frozen=True)
@@ -241,24 +234,6 @@ def screening_identity(config: UserConfig) -> ScreeningIdentity:
         config.from_name,
         config.from_address,
         config.business_domain.value,
-    )
-
-
-def identity_violations(
-    config: UserConfig,
-) -> tuple[tuple[str, ScreeningViolation], ...]:
-    return identity_field_violations(
-        screening_identity(config),
-        config.business_name,
-        config.reply_to_address.value,
-    )
-
-
-def identity_field_errors(config: UserConfig) -> tuple[ConfigFieldError, ...]:
-    fields = dict.fromkeys(field_name for field_name, _v in identity_violations(config))
-    return tuple(
-        ConfigFieldError(field_name, ConfigErrorKind.IMPERSONATION_BLOCKED)
-        for field_name in fields
     )
 
 

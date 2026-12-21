@@ -2,21 +2,20 @@
 {% block title %}Review queue{% endblock %}
 {% block content %}
 <h1>Review queue</h1>
-<p>Grey-zone accounts wait here. Approval needs verified email, domain proof, all four documents, and a review note; nobody is pre-approved.</p>
+<p>Grey-zone accounts wait here. Approval needs all four documents and a review note; nobody is pre-approved.</p>
 {% if items %}
 {% for item in items %}
 <section class="card">
 <h2>{{ item.business_name }} <span class="badge badge-warning">{{ item.status }}</span></h2>
 <p>{{ item.name }} · {{ item.business_email }} · {{ item.sending_domain }} · risk score <span class="count">{{ item.risk_score }}</span></p>
 <p>Intended use: {{ item.intended_use }}</p>
-<p>Email verified: {{ item.email_verified }} · Domain proof: {{ item.domain_verified }}</p>
 {% if item.decision_reason %}<p>Decision so far: {{ item.decision_reason }}</p>{% endif %}
 <h3>Documents</h3>
 {% if item.documents %}
 <div class="table-scroll" tabindex="0"><table>
-<thead><tr><th scope="col">Kind</th><th scope="col">Filename</th><th scope="col">Type</th><th scope="col">Size (bytes)</th><th scope="col">SHA-256 (first 12)</th><th scope="col">Uploaded (UTC)</th><th scope="col">View</th></tr></thead>
+<thead><tr><th scope="col">Kind</th><th scope="col">Filename</th><th scope="col">Type</th><th scope="col">Size (bytes)</th><th scope="col">SHA-256 (first 12)</th><th scope="col">Uploaded (UTC)</th></tr></thead>
 <tbody>
-{% for doc in item.documents %}<tr><td>{{ doc.kind }}</td><td>{{ doc.filename }}</td><td>{{ doc.content_type }}</td><td class="count">{{ doc.size_bytes }}</td><td class="count">{{ doc.sha256 }}</td><td class="count">{{ doc.uploaded_at }}</td><td><a href="/admin/accounts/{{ doc.account_id }}/documents/{{ doc.id }}">View</a></td></tr>{% endfor %}
+{% for doc in item.documents %}<tr><td>{{ doc.kind }}</td><td>{{ doc.filename }}</td><td>{{ doc.content_type }}</td><td class="count">{{ doc.size_bytes }}</td><td class="count">{{ doc.sha256 }}</td><td class="count">{{ doc.uploaded_at }}</td></tr>{% endfor %}
 </tbody></table></div>
 {% else %}<p>No documents uploaded yet.</p>{% endif %}
 {% if item.missing_kinds %}<p>Missing: {{ item.missing_kinds }}</p>{% endif %}

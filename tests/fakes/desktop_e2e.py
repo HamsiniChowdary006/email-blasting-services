@@ -273,9 +273,7 @@ def upload_document(client: HttpClient, page_body: str, kind: str) -> None:
         f"--{boundary}\r\nContent-Disposition: form-data; "
         f'name="document"; filename="{kind}.pdf"\r\n'
         "Content-Type: application/pdf\r\n\r\n"
-        + "%PDF-1.4\n"
-        + f"document-{kind} " * 8
-        + f"\r\n--{boundary}--\r\n"
+        f"document-{kind}\r\n--{boundary}--\r\n"
     )
     request = urllib.request.Request(
         client.base_url + "/setup/document",

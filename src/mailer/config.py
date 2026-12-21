@@ -88,7 +88,6 @@ class Settings:
     )
     secret_store_path: str = ""
     account_service_url: str = ""
-    account_gate_required: bool = False
 
 
 def settings_environment_fields() -> tuple[tuple[str, bool], ...]:
@@ -225,7 +224,6 @@ def _build_settings(
         aws_secret_access_key=values.get("AWS_SECRET_ACCESS_KEY", "").strip(),
         secret_store_path=values.get("SECRET_STORE_PATH", "").strip(),
         account_service_url=auth.account_service_url,
-        account_gate_required=auth.account_gate_required,
     )
 
 
@@ -242,7 +240,6 @@ class AuthSettings:
     admin_password_hash: str
     mailer_gateway: str
     account_service_url: str
-    account_gate_required: bool
 
 
 def parse_guard_settings(values: Mapping[str, str], issues: list[str]) -> GuardSettings:
@@ -259,7 +256,6 @@ def parse_auth_settings(values: Mapping[str, str], issues: list[str]) -> AuthSet
         values.get("ADMIN_PASSWORD_HASH", "").strip(),
         choice_value(values, "MAILER_GATEWAY", "ses", ("ses", "fake"), issues),
         account_service_url_value(values, issues),
-        boolean_value(values, "ACCOUNT_GATE_REQUIRED", False, issues),
     )
 
 

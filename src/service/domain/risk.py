@@ -66,10 +66,6 @@ def auto_approve_eligible(signals: Signals) -> bool:
     return (
         signals.email_otp_done
         and signals.domain_proof_done
-        and signals.email_domain_matches
         and not signals.disposable_email
         and signals.impersonation is Impersonation.CLEAR
-        and signals.domain_age_days is not None
-        and signals.domain_age_days >= NEW_DOMAIN_DAYS
-        and signals.live_website is True
     )

@@ -97,16 +97,12 @@ def review_item(
         "risk_score": account.risk_score if account.risk_score is not None else "—",
         "decision_reason": account.decision_reason,
         "missing_kinds": ", ".join(row.missing_kinds),
-        "email_verified": "yes" if account.email_verified else "no",
-        "domain_verified": "yes" if account.domain_verified else "no",
         "documents": [document_row(doc) for doc in documents],
     }
 
 
 def document_row(document: DocumentMeta) -> dict[str, object]:
     return {
-        "id": int(document.id),
-        "account_id": int(document.account_id),
         "kind": document.kind.value,
         "filename": document.filename,
         "content_type": document.content_type,

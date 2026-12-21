@@ -1,6 +1,5 @@
 from datetime import date, datetime
 
-from mailer.application import sending_impersonation as impersonation
 from mailer.application.sending_completion import complete_campaigns
 from mailer.application.sending_guard import trip_guard_if_needed
 from mailer.application.sending_schedule import (
@@ -218,15 +217,6 @@ def process_one(
         )
         counts.failed += 1
         return False
-    violations = impersonation.rendered_violations(rendered.value, user_config)
-    if violations:
-        impersonation.pause_for_impersonation(
-            deps, claimed, now, violations, lambda result: record(deps, result)
-        )
-        counts.configuration_code = "impersonation_blocked"
-        counts.stopped_reason = "impersonation_blocked"
-        counts.released += 1
-        return True
     gateway = deps.runtime.gateway
     result = gateway.send(rendered.value)
     if isinstance(result, Ok):

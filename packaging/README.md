@@ -80,9 +80,6 @@ warning.
 - Overrides for support and testing: `CLAIMS_MAILER_APP_DATA` (data folder),
   `CLAIMS_MAILER_NO_BROWSER=1` (do not open a browser),
   `CLAIMS_MAILER_GATEWAY=fake` (record mail locally, send nothing),
-  `CLAIMS_MAILER_ACCOUNT_SERVICE_URL` (from-source testing only; the
-  packaged app ignores it and always uses the built-in
-  `PLACEHOLDER_ACCOUNT_SERVICE_URL` constant in `src/mailer/desktop.py`.
-  Release step: replace that constant with the real account-service URL
-  before building the installer, or first run shows the account wizard
-  and sending stays off).
+  `CLAIMS_MAILER_ACCOUNT_SERVICE_URL` (account service base URL; defaults to
+  the placeholder `https://accounts.example.com` until the real domain exists,
+  so first run shows the account wizard and sending stays off).
