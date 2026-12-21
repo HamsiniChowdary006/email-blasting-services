@@ -45,6 +45,7 @@ class AccountGateDeps:
     clock: Clock
     verifier: LicenseTokenVerifier
     audit: AuditRepository | None = None
+    required: bool = False
 
 
 class AccountGateService:
@@ -77,6 +78,10 @@ class AccountGateService:
 
     def state(self) -> GateState:
         if not self.enabled:
+            if self._deps.required:
+                return GateState(
+                    GateKind.INVALID, detail="account_service_not_configured"
+                )
             return GateState(GateKind.DISABLED)
         if not self.has_stored_account():
             return GateState(GateKind.NOT_SIGNED_IN)
@@ -87,6 +92,8 @@ class AccountGateService:
 
     def status(self) -> LicenseStatus:
         if not self.enabled:
+            if self._deps.required:
+                return LicenseStatus.SUSPENDED
             return LicenseStatus.ACTIVE
         self.refresh_if_needed()
         if self.state().can_send:
@@ -95,7 +102,7 @@ class AccountGateService:
 
     def allows_sending_from(self, domain: str) -> bool:
         if not self.enabled:
-            return True
+            return not self._deps.required
         state = self.state()
         if not state.can_send or state.profile is None:
             return False
@@ -173,6 +180,10 @@ class AccountGateService:
         profile = stored.profile
         if profile.status is AccountStatus.APPROVED:
             return self.refresh(force=True)
+        if profile.status is AccountStatus.REJECTED:
+            return self.state()
+        if profile.status is AccountStatus.PENDING_REVIEW and profile.domain_verified:
+            return self.state()
         if not profile.email_verified:
             return self.state()
         return self.verify_domain_then_evaluate(stored)
@@ -199,7 +210,7 @@ class AccountGateService:
         profile = stored.profile
         if service is None or profile is None:
             return self.state()
-        if profile.status in (AccountStatus.APPROVED, AccountStatus.SUSPENDED):
+        if profile.status is not AccountStatus.PENDING_EMAIL:
             return self.state()
         result = service.evaluate(profile.account_id, stored.account_token)
         if isinstance(result, Err):
@@ -278,6 +289,11 @@ class AccountGateService:
         key_result = service.public_key()
         if isinstance(key_result, Err):
             return self.refresh_failed(stored, key_result.error)
+        if stored.public_key and stored.public_key != key_result.value:
+            self.save(replace(stored, last_detail="license_key_changed"))
+            self.audit("license_key_change_refused", {})
+            state = self.state()
+            return replace(state, detail="license_key_changed")
         grant_result = self.license_grant(stored)
         if isinstance(grant_result, Err):
             return self.license_failed(stored, grant_result.error)

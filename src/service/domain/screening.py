@@ -77,7 +77,19 @@ def normalize(text: str) -> str:
 
 
 def contains_term(normalized: str, term: str) -> bool:
-    return f" {term} " in normalized or normalized.startswith(f" {term} ")
+    if f" {term} " in normalized:
+        return True
+    tokens = normalized.split()
+    squashed_term = term.replace(" ", "")
+    for start in range(len(tokens)):
+        joined = ""
+        for token in tokens[start:]:
+            joined += token
+            if joined == squashed_term and token != squashed_term:
+                return True
+            if len(joined) >= len(squashed_term):
+                break
+    return False
 
 
 def domain_matches(domain: str, official: tuple[str, ...]) -> bool:

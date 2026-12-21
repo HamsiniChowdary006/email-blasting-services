@@ -352,3 +352,38 @@ def screen_message(
     return identity_violations + screen_template_text(
         request.subject, request.body, verified_domain, organizations
     )
+
+
+def spaced_address(value: str) -> str:
+    return value.replace("@", " ").replace(".", " ").replace("-", " ").replace("_", " ")
+
+
+def identity_field_violations(
+    identity: ScreeningIdentity,
+    business_name: str,
+    reply_to_address: str,
+) -> tuple[tuple[str, ScreeningViolation], ...]:
+    domain = normalized_domain(identity.verified_domain)
+    checked = (
+        ("business_name", ScreeningField.DISPLAY_NAME, business_name),
+        ("from_name", ScreeningField.DISPLAY_NAME, identity.display_name),
+        (
+            "reply_to_address",
+            ScreeningField.SENDER_ADDRESS,
+            spaced_address(reply_to_address),
+        ),
+        (
+            "from_address",
+            ScreeningField.SENDER_ADDRESS,
+            spaced_address(identity.sender_address.value),
+        ),
+    )
+    found: list[tuple[str, ScreeningViolation]] = []
+    for field_name, screening_field, text in checked:
+        for violation in field_violations(
+            screening_field, text, domain, PROTECTED_ORGANIZATIONS
+        ):
+            found.append((field_name, violation))
+    for violation in sender_violations(identity, domain, PROTECTED_ORGANIZATIONS):
+        found.append(("from_address", violation))
+    return tuple(found)
