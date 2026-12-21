@@ -11,6 +11,7 @@
 <p>Intended use: {{ item.intended_use }}</p>
 <p>Email verified: {{ item.email_verified }} · Domain proof: {{ item.domain_verified }}</p>
 {% if item.decision_reason %}<p>Decision so far: {{ item.decision_reason }}</p>{% endif %}
+{% if item.identity_label %}<p>{{ item.identity_label }}</p>{% endif %}
 <h3>Documents</h3>
 {% if item.documents %}
 <div class="table-scroll" tabindex="0"><table>

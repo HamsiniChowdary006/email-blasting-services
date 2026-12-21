@@ -1,6 +1,12 @@
 import sqlite3
 from datetime import datetime
 
+from service.domain.identity import (
+    IdentityDocumentType,
+    IdentityNameMatch,
+    IdentitySession,
+    IdentitySessionState,
+)
 from service.domain.records import (
     AccountId,
     AuditEvent,
@@ -112,3 +118,75 @@ class SqliteLicenseRepository:
             return None
         revoked = parse_stamp(str(row["revoked_at"])) if row["revoked_at"] else None
         return LicenseRecord(expires, revoked)
+
+
+class SqliteIdentitySessionRepository:
+    def __init__(self, database: ServiceDatabase) -> None:
+        self.database = database
+
+    def get_for_account(self, account_id: AccountId) -> IdentitySession | None:
+        row = self.database.connection.execute(
+            "SELECT account_id, provider_session_id, state, document_type, "
+            "name_match, created_at, expires_at, decided_at "
+            "FROM identity_sessions WHERE account_id = ?",
+            (int(account_id),),
+        ).fetchone()
+        return identity_from_row(row) if row is not None else None
+
+    def get_by_provider_session_id(
+        self, provider_session_id: str
+    ) -> IdentitySession | None:
+        row = self.database.connection.execute(
+            "SELECT account_id, provider_session_id, state, document_type, "
+            "name_match, created_at, expires_at, decided_at "
+            "FROM identity_sessions WHERE provider_session_id = ?",
+            (provider_session_id,),
+        ).fetchone()
+        return identity_from_row(row) if row is not None else None
+
+    def save(self, session: IdentitySession) -> None:
+        if (
+            session.provider_session_id is None
+            or session.created_at is None
+            or session.expires_at is None
+        ):
+            raise ValueError("only started identity sessions are stored")
+        with self.database.transaction():
+            self.database.connection.execute(
+                "INSERT INTO identity_sessions(account_id, provider_session_id, "
+                "state, document_type, name_match, created_at, expires_at, "
+                "decided_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
+                "ON CONFLICT(account_id) DO UPDATE SET "
+                "provider_session_id = excluded.provider_session_id, "
+                "state = excluded.state, "
+                "document_type = excluded.document_type, "
+                "name_match = excluded.name_match, "
+                "created_at = excluded.created_at, "
+                "expires_at = excluded.expires_at, "
+                "decided_at = excluded.decided_at",
+                (
+                    int(session.account_id),
+                    session.provider_session_id,
+                    session.state.value,
+                    session.document_type.value if session.document_type else None,
+                    session.name_match.value if session.name_match else None,
+                    stamp(session.created_at),
+                    stamp(session.expires_at),
+                    stamp(session.decided_at) if session.decided_at else None,
+                ),
+            )
+
+
+def identity_from_row(row: sqlite3.Row) -> IdentitySession:
+    return IdentitySession(
+        AccountId(int(row["account_id"])),
+        str(row["provider_session_id"]),
+        IdentitySessionState(str(row["state"])),
+        IdentityDocumentType(str(row["document_type"]))
+        if row["document_type"]
+        else None,
+        IdentityNameMatch(str(row["name_match"])) if row["name_match"] else None,
+        parse_stamp(str(row["created_at"])),
+        parse_stamp(str(row["expires_at"])),
+        parse_stamp(str(row["decided_at"])) if row["decided_at"] else None,
+    )

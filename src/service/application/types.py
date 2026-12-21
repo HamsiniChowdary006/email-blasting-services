@@ -2,6 +2,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
 
+from service.domain.identity import IdentitySession
 from service.domain.ports import (
     AccountRepository,
     AuditRepository,
@@ -10,6 +11,8 @@ from service.domain.ports import (
     DocumentRepository,
     DocumentStore,
     DomainIntel,
+    IdentityProvider,
+    IdentitySessionRepository,
     LicenseRepository,
     OtpMailer,
     OtpRepository,
@@ -39,6 +42,7 @@ class ServiceConfig:
     domain_verify_limit: int = 10
     evaluate_limit: int = 10
     verification_window_seconds: int = 3600
+    identity_check_enabled: bool = False
 
 
 @dataclass(frozen=True)
@@ -56,6 +60,8 @@ class ServiceDeps:
     secrets: SecretSource
     rate_limiter: RateLimiter
     config: ServiceConfig
+    identity_sessions: IdentitySessionRepository
+    identity_provider: IdentityProvider | None = None
 
 
 class FailureKind(Enum):
@@ -114,6 +120,7 @@ class LicenseGrant:
 class ReviewQueueItem:
     account: Account
     documents: tuple[DocumentMeta, ...]
+    identity: IdentitySession
 
 
 @dataclass(frozen=True)

@@ -3,6 +3,10 @@ from dataclasses import dataclass
 
 from mailer.domain.errors import Err, Ok, Result
 from service.application.accounts import audit, failure, must_get
+from service.application.identity import (
+    current_identity_session,
+    required_document_kinds,
+)
 from service.application.types import (
     AdminAccountRow,
     AdminOverview,
@@ -12,7 +16,6 @@ from service.application.types import (
     ServiceDeps,
 )
 from service.domain.records import (
-    REQUIRED_DOCUMENT_KINDS,
     Account,
     AccountId,
     AccountStatus,
@@ -144,14 +147,18 @@ def safe_filename(filename: str) -> str:
 def review_queue(deps: ServiceDeps) -> tuple[ReviewQueueItem, ...]:
     accounts = deps.accounts.list_by_status(AccountStatus.PENDING_REVIEW)
     return tuple(
-        ReviewQueueItem(account, deps.documents.list_for_account(account.id))
+        ReviewQueueItem(
+            account,
+            deps.documents.list_for_account(account.id),
+            current_identity_session(deps, account.id),
+        )
         for account in accounts
     )
 
 
-def missing_kinds(deps: ServiceDeps, account_id: AccountId) -> frozenset[DocumentKind]:
-    present = {doc.kind for doc in deps.documents.list_for_account(account_id)}
-    return REQUIRED_DOCUMENT_KINDS - present
+def missing_kinds(deps: ServiceDeps, account: Account) -> frozenset[DocumentKind]:
+    present = {doc.kind for doc in deps.documents.list_for_account(account.id)}
+    return required_document_kinds(deps, account) - present
 
 
 def decide_review(
@@ -186,7 +193,7 @@ def approval_blocked(
             "verification_incomplete",
             "Email and domain proof must both be verified before approval.",
         )
-    missing = missing_kinds(deps, account.id)
+    missing = missing_kinds(deps, account)
     if missing:
         names = ",".join(sorted(kind.value for kind in missing))
         return failure(
@@ -277,7 +284,7 @@ def count_status(rows: tuple[AdminAccountRow, ...], status: AccountStatus) -> in
 
 
 def admin_row(deps: ServiceDeps, account: Account) -> AdminAccountRow:
-    missing = tuple(sorted(kind.value for kind in missing_kinds(deps, account.id)))
+    missing = tuple(sorted(kind.value for kind in missing_kinds(deps, account)))
     return AdminAccountRow(account, licence_label(deps, account), missing)
 
 

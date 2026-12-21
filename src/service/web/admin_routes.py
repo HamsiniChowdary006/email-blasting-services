@@ -71,8 +71,9 @@ def register_queue(router: APIRouter, deps: ServiceDeps) -> None:
             {
                 **serializers.account_json(item.account),
                 "documents": [serializers.document_json(doc) for doc in item.documents],
+                "identity_check": serializers.identity_json(item.identity),
                 "missing_kinds": sorted(
-                    kind.value for kind in review.missing_kinds(deps, item.account.id)
+                    kind.value for kind in review.missing_kinds(deps, item.account)
                 ),
             }
             for item in review.review_queue(deps)
