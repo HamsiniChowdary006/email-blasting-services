@@ -91,6 +91,7 @@ def account_gate(
         chosen_clock,
         Ed25519LicenseVerifier(),
         SqliteAuditRepository(database),
+        required=settings.account_gate_required,
     )
     return AccountGateService(deps)
 

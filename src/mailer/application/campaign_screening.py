@@ -11,7 +11,7 @@ from mailer.domain.screening import (
     screen_message,
     screen_template_text,
 )
-from mailer.domain.user_config import screening_identity
+from mailer.domain.user_config import identity_violations, screening_identity
 from mailer.domain.values import CampaignId
 
 
@@ -22,7 +22,8 @@ def screening_violations(
     if config is None:
         return screen_template_text(subject, body, "")
     request = ScreeningRequest(screening_identity(config), subject, body)
-    return screen_message(request)
+    identity = tuple(violation for _field, violation in identity_violations(config))
+    return tuple(dict.fromkeys(identity + screen_message(request)))
 
 
 def queue_preflight_failure(

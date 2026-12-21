@@ -139,7 +139,9 @@ def register_verify_domain(router: APIRouter, deps: ServiceDeps) -> None:
         ready = await authorized_body(deps, account_id, request, EMPTY_FIELDS)
         if isinstance(ready, Err):
             return parsing.failure_response(ready.error)
-        return evaluation_response(account_cases.verify_domain(deps, ready.value))
+        return evaluation_response(
+            account_cases.verify_domain(deps, ready.value, parsing.client_ip(request))
+        )
 
 
 def register_evaluate(router: APIRouter, deps: ServiceDeps) -> None:
@@ -148,7 +150,9 @@ def register_evaluate(router: APIRouter, deps: ServiceDeps) -> None:
         ready = await authorized_body(deps, account_id, request, EMPTY_FIELDS)
         if isinstance(ready, Err):
             return parsing.failure_response(ready.error)
-        return evaluation_response(account_cases.evaluate(deps, ready.value))
+        return evaluation_response(
+            account_cases.evaluate(deps, ready.value, parsing.client_ip(request))
+        )
 
 
 def register_upload_document(router: APIRouter, deps: ServiceDeps) -> None:

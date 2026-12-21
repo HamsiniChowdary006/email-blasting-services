@@ -197,11 +197,42 @@ def record_wrong_code(
     return failure(FailureKind.INVALID_CODE, "invalid_code", "Incorrect code.")
 
 
-def verify_domain(deps: ServiceDeps, account: Account) -> Result[Evaluation, Failure]:
+def verify_domain(
+    deps: ServiceDeps, account: Account, ip: str = ""
+) -> Result[Evaluation, Failure]:
+    limited = verification_rate_limited(deps, account, ip, "verify-domain")
+    if limited is not None:
+        return limited
+    blocked = domain_verification_blocked(account)
+    if blocked is not None:
+        return blocked
+    proof_failure = domain_proof_failure(deps, account)
+    if proof_failure is not None:
+        return proof_failure
+    now = deps.clock.now()
+    deps.accounts.set_domain_verified(account.id, now)
+    audit(deps, account, "account", "domain_verified", account.sending_domain)
+    updated = must_get(deps, account.id)
+    if updated.status is AccountStatus.PENDING_REVIEW:
+        return Ok(Evaluation(updated, assess(signals_for(deps, updated))))
+    return evaluate(deps, updated, ip)
+
+
+def domain_verification_blocked(account: Account) -> Err[Failure] | None:
+    if account.status in (
+        AccountStatus.APPROVED,
+        AccountStatus.REJECTED,
+        AccountStatus.SUSPENDED,
+    ):
+        return failure(FailureKind.CONFLICT, "already_decided", "Already decided.")
     if not account.email_verified:
         return failure(
             FailureKind.FORBIDDEN, "email_not_verified", "Verify email first."
         )
+    return None
+
+
+def domain_proof_failure(deps: ServiceDeps, account: Account) -> Err[Failure] | None:
     owner = deps.accounts.verified_domain_owner(account.sending_domain)
     if owner is not None and owner.id != account.id:
         audit(deps, account, "account", "domain_conflict", account.sending_domain)
@@ -218,14 +249,16 @@ def verify_domain(deps: ServiceDeps, account: Account) -> Result[Evaluation, Fai
             "domain_proof_missing",
             "TXT record not found yet.",
         )
-    now = deps.clock.now()
-    deps.accounts.set_domain_verified(account.id, now)
-    audit(deps, account, "account", "domain_verified", account.sending_domain)
-    return evaluate(deps, must_get(deps, account.id))
+    return None
 
 
-def evaluate(deps: ServiceDeps, account: Account) -> Result[Evaluation, Failure]:
-    if account.status in (AccountStatus.APPROVED, AccountStatus.SUSPENDED):
+def evaluate(
+    deps: ServiceDeps, account: Account, ip: str = ""
+) -> Result[Evaluation, Failure]:
+    limited = verification_rate_limited(deps, account, ip, "evaluate")
+    if limited is not None:
+        return limited
+    if account.status is not AccountStatus.PENDING_EMAIL:
         return failure(FailureKind.CONFLICT, "already_decided", "Already decided.")
     if not account.email_verified:
         return failure(
@@ -246,6 +279,21 @@ def evaluate(deps: ServiceDeps, account: Account) -> Result[Evaluation, Failure]
         f"score={assessment.score} reasons={reason}",
     )
     return Ok(Evaluation(updated, assessment))
+
+
+def verification_rate_limited(
+    deps: ServiceDeps, account: Account, ip: str, action: str
+) -> Err[Failure] | None:
+    config = deps.config
+    limit = (
+        config.domain_verify_limit
+        if action == "verify-domain"
+        else config.evaluate_limit
+    )
+    key = f"{action}:{int(account.id)}:{ip}"
+    if deps.rate_limiter.allow(key, limit, config.verification_window_seconds):
+        return None
+    return failure(FailureKind.RATE_LIMITED, "rate_limited", "Too many attempts.")
 
 
 def signals_for(deps: ServiceDeps, account: Account) -> Signals:

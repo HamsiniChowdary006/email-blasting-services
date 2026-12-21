@@ -3,6 +3,8 @@ from datetime import time
 from typing import Mapping
 from urllib.parse import SplitResult, urlsplit
 
+from mailer.domain.placeholder_secrets import is_placeholder_secret
+
 MIN_UNSUBSCRIBE_SECRET_LENGTH = 32
 MAX_EMAIL_LENGTH = 254
 MAX_EMAIL_LOCAL_LENGTH = 64
@@ -42,6 +44,12 @@ def validate_required_values(
     unsubscribe_secret = values.get("UNSUBSCRIBE_SECRET", "")
     if unsubscribe_secret and len(unsubscribe_secret) < MIN_UNSUBSCRIBE_SECRET_LENGTH:
         issues.append("UNSUBSCRIBE_SECRET: Use at least 32 characters.")
+    gateway = values.get("MAILER_GATEWAY", "ses").strip().lower()
+    if gateway != "fake" and is_placeholder_secret(unsubscribe_secret):
+        issues.append(
+            "UNSUBSCRIBE_SECRET: placeholder or example values are refused "
+            "with the ses gateway; generate a fresh random value."
+        )
 
 
 def secure_base_url(value: str) -> bool:
