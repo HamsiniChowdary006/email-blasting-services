@@ -102,6 +102,8 @@ def make_schedule_submit(
                 },
             )
             return render_page("error.html", HTTP_OK, context)
+        if result.error.kind is CampaignFailureKind.SANDBOX_BLOCKED:
+            return redirect("/step2?notice=sandbox_blocked")
         if result.error.kind is CampaignFailureKind.UNPLACED:
             return redirect("/step2?notice=schedule_unplaced")
         return redirect(step2_failure_path(result.error.kind))

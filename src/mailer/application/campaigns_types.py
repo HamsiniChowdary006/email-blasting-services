@@ -73,6 +73,7 @@ class CampaignFailureKind(Enum):
     IMPERSONATION_BLOCKED = "impersonation_blocked"
     NOT_CONFIGURED = "not_configured"
     NOT_APPROVED = "not_approved"
+    SANDBOX_BLOCKED = "sandbox_blocked"
 
 
 @dataclass(frozen=True)
@@ -104,6 +105,8 @@ class Review:
     recipient_count: int
     days: tuple[DayPlan, ...]
     unplaced: int
+    sandbox_test_mode: bool = False
+    sandbox_block_reason: str = ""
 
 
 @dataclass(frozen=True)

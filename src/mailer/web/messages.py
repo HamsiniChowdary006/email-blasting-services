@@ -1,6 +1,4 @@
-from mailer.domain.import_types import (
-    SkippedRow,
-)
+from mailer.domain.import_types import SkippedRow
 from mailer.web.messages_copy import (
     ACTION_COL,
     ACTOR_COL,
@@ -64,6 +62,7 @@ from mailer.web.messages_copy import (
     template_error,
     unknown_placeholder_text,
 )
+from mailer.web.messages_sandbox import SANDBOX_TEST_BANNER, sandbox_block_text
 from mailer.web.messages_screening import (
     IMPERSONATION_HEADING as IMPERSONATION_HEADING,
 )
@@ -115,6 +114,7 @@ __all__ = [
     "campaign_status_label",
     "cancel_body",
     "cancel_heading",
+    "SANDBOX_TEST_BANNER",
     "config_not_ready",
     "import_error",
     "license_changed_text",
@@ -127,6 +127,7 @@ __all__ = [
     "schedule_button",
     "schedule_confirm_body",
     "schedule_confirm_heading",
+    "sandbox_block_text",
     "schedule_summary",
     "settings_field_error",
     "showing_range",
@@ -173,14 +174,9 @@ HOME_LINK = "Go to the home page"
 RESEND_BUTTON = "Send a new code"
 
 NOTICES = {
-    "scheduled": (
-        "Your emails are scheduled. They will be sent spread over the sending window."
-    ),
+    "scheduled": "Your emails are scheduled. Sent spread over the sending window.",
     "paused": "Sending paused.",
-    "resumed": (
-        "Sending has resumed. The remaining emails will be spread over "
-        "the rest of the available time."
-    ),
+    "resumed": "Sending has resumed. Remaining emails use the available time.",
     "cancelled": "The campaign was cancelled. No more emails from it will be sent.",
     "resolved_sent": "Marked as sent.",
     "resolved_again": "It will be sent again at its new scheduled time.",
@@ -198,6 +194,7 @@ NOTICE_ERRORS = {
     "schedule_failed": (
         "The campaign could not be scheduled. Check the list and try again."
     ),
+    "sandbox_blocked": "Blocked in sandbox test mode: verified only, up to 10.",
     "sending_locked": (
         "Sending stays locked until your account verification is approved. "
         "Your list is saved as a draft; schedule it after approval."

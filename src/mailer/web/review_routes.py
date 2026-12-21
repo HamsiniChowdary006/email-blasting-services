@@ -7,7 +7,7 @@ from fastapi.responses import HTMLResponse, Response
 from mailer.application.auth import SessionUser
 from mailer.application.campaigns import current_draft, review
 from mailer.application.campaigns_types import CampaignFailureKind, Review
-from mailer.application.status import status_report
+from mailer.application.status import StatusItem, status_report
 from mailer.domain.errors import Err
 from mailer.web import messages
 from mailer.web.auth_routes import HTTP_OK
@@ -25,11 +25,20 @@ if TYPE_CHECKING:
     from mailer.web.app import AppDeps
 
 
-def config_readiness(deps: "AppDeps") -> tuple[bool, str]:
+def entry_blocks(entry: StatusItem, review_data: Review) -> bool:
+    if entry.ok or entry.key not in ("sender_verified", "sending_approved"):
+        return False
+    return not (review_data.sandbox_test_mode and entry.detail == "sandbox")
+
+
+def config_readiness(deps: "AppDeps", review_data: Review) -> tuple[bool, str]:
+    if review_data.sandbox_block_reason:
+        return False, messages.sandbox_block_text(review_data.sandbox_block_reason)
     for entry in status_report(deps.status):
-        if entry.key in ("sender_verified", "sending_approved") and not entry.ok:
+        if entry_blocks(entry, review_data):
             return False, messages.status_fix(entry.key, entry.detail)
-    return True, ""
+    banner = messages.SANDBOX_TEST_BANNER if review_data.sandbox_test_mode else ""
+    return True, banner
 
 
 def days_text(deps: "AppDeps", review_data: Review) -> str:
@@ -48,7 +57,7 @@ def step2_context(
     deps: "AppDeps", request: Request, user: SessionUser, review_data: Review
 ) -> dict[str, object]:
     timezone = send_timezone(deps)
-    ready, fix = config_readiness(deps)
+    ready, fix = config_readiness(deps, review_data)
     preview = review_data.preview
     context = client_context(deps, request, user, "review")
     context.update(
@@ -91,7 +100,7 @@ def step2_context(
             "schedule_button": messages.schedule_button(review_data.recipient_count),
             "back_button": messages.BACK_BUTTON,
             "config_ready": ready and review_data.unplaced == 0,
-            "config_banner": messages.config_not_ready(fix) if not ready else "",
+            "config_banner": fix if ready else messages.config_not_ready(fix),
             "unplaced_text": messages.UNPLACED_TEXT if review_data.unplaced else "",
             "notice_error": messages.notice_error_text(
                 request.query_params.get("notice", "")
