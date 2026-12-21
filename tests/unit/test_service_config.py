@@ -7,8 +7,8 @@ FROM_ADDRESS = "codes@accounts.example.com"
 
 def base_values() -> dict[str, str]:
     return {
-        "SERVICE_APP_SECRET": "s" * 32,
-        "SERVICE_ADMIN_TOKEN": "a" * 24,
+        "SERVICE_APP_SECRET": "k7Q2m9Xv4Lp8Rz1Nw6Tb3Hs5Yd0Cf9Gj2",
+        "SERVICE_ADMIN_TOKEN": "m4X8v2Kp9Qz7Lw3Nb6Ts1Hd5Yf0Rc",
     }
 
 

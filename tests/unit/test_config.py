@@ -24,7 +24,7 @@ def valid_mapping() -> dict[str, str]:
         "SENDER_ADDRESS": "sender@example.com",
         "REPLY_TO_ADDRESS": "reply@example.com",
         "PUBLIC_BASE_URL": "https://mailer.example.com",
-        "UNSUBSCRIBE_SECRET": "x" * 32,
+        "UNSUBSCRIBE_SECRET": "k7Q2m9Xv4Lp8Rz1Nw6Tb3Hs5Yd0Cf9Gj2",
         "CLIENT_EMAIL": "client@example.com",
         "SNS_TOPIC_ARN": "arn:aws:sns:us-east-1:123456789012:events",
         "AWS_REGION": "us-east-1",
@@ -77,7 +77,7 @@ def test_complete_mapping_builds_settings_with_architecture_defaults() -> None:
     }
 
     assert settings.send_timezone.key == "America/New_York"
-    assert settings.unsubscribe_secret == "x" * 32
+    assert settings.unsubscribe_secret == "k7Q2m9Xv4Lp8Rz1Nw6Tb3Hs5Yd0Cf9Gj2"
     for name, value in expected.items():
         assert getattr(settings, name) == value
 
@@ -189,14 +189,17 @@ def test_positive_integer_lists_reject_zero(variable: str) -> None:
 
 def test_unsubscribe_secret_rejects_31_characters_and_accepts_32() -> None:
     values = valid_mapping()
-    values["UNSUBSCRIBE_SECRET"] = "s" * 31
+    values["UNSUBSCRIBE_SECRET"] = "k7Q2m9Xv4Lp8Rz1Nw6Tb3Hs5Yd0Cf9G"
 
     with pytest.raises(ConfigurationError) as raised:
         settings_from_mapping(values)
 
     assert "UNSUBSCRIBE_SECRET" in str(raised.value)
-    values["UNSUBSCRIBE_SECRET"] += "s"
-    assert settings_from_mapping(values).unsubscribe_secret == "s" * 32
+    values["UNSUBSCRIBE_SECRET"] += "j"
+    assert (
+        settings_from_mapping(values).unsubscribe_secret
+        == "k7Q2m9Xv4Lp8Rz1Nw6Tb3Hs5Yd0Cf9Gj"
+    )
 
 
 def test_secret_is_redacted_from_repr_and_str() -> None:

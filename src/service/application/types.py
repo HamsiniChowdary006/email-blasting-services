@@ -36,6 +36,9 @@ class ServiceConfig:
     license_account_limit: int = 60
     license_window_seconds: int = 3600
     max_document_bytes: int = 5 * 1024 * 1024
+    domain_verify_limit: int = 10
+    evaluate_limit: int = 10
+    verification_window_seconds: int = 3600
 
 
 @dataclass(frozen=True)

@@ -424,8 +424,8 @@ incompletely configured, and the error names every missing variable.
 Example, localhost manual testing (PowerShell):
 
 ```powershell
-$env:SERVICE_APP_SECRET = "test-secret-at-least-32-characters-long"
-$env:SERVICE_ADMIN_TOKEN = "test-admin-token-24-chars"
+$env:SERVICE_APP_SECRET = "local-only-dev-secret-for-localhost-0123456789"
+$env:SERVICE_ADMIN_TOKEN = "local-only-dev-admin-token-0123"
 $env:SERVICE_OTP_PROVIDER = "dev"
 $env:PYTHONPATH = "src"
 python -m service
@@ -466,8 +466,9 @@ dashboard, all accounts with verification/risk/licence state, the
 grey-zone review queue (document metadata, approve/reject with a
 required review note), suspend/reactivate, and the audit log. Every
 decision goes through the same use cases as the JSON admin API, so
-approval still needs all four documents and every action is
-audit-logged. Nobody is pre-approved, including the original client.
+approval still needs verified email, domain proof and all four
+documents (open each from the queue before deciding; viewing is
+audit-logged) and every action is audit-logged. Nobody is pre-approved, including the original client.
 
 - Sign in at `/admin` with the `SERVICE_ADMIN_TOKEN` value. The token
   is compared in constant time, sign-in is rate-limited, the session
@@ -481,9 +482,11 @@ audit-logged. Nobody is pre-approved, including the original client.
   `SERVICE_OTP_PROVIDER=dev`, `SERVICE_COOKIE_SECURE=false`, then open
   `http://127.0.0.1:8100/admin`. A banner shows while the OTP provider
   is `dev` or `fake` (test mode, no real email).
-- Production: serve the service over HTTPS, keep
-  `SERVICE_COOKIE_SECURE=true` (the default; `false` is refused on a
-  non-loopback bind), use a long random `SERVICE_ADMIN_TOKEN`, and use
-  `resend` or `ses` for OTP delivery. The JSON admin API
+- Production: set `SERVICE_ENV=production`, serve the service over
+  HTTPS, keep `SERVICE_COOKIE_SECURE=true`, use long random
+  `SERVICE_APP_SECRET`/`SERVICE_ADMIN_TOKEN` values (placeholder and
+  example values are refused), and use `resend` or `ses` for OTP
+  delivery. `SERVICE_ENV=production` refuses `dev`/`fake` OTP and
+  insecure cookies even on a loopback bind behind a reverse proxy. The JSON admin API
   (`/admin/login`, `/admin/review-queue`, ...) is unchanged for
   scripting.

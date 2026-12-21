@@ -65,6 +65,9 @@ class FakeAccountService:
         self.documents: list[tuple[str, str]] = []
         self.token_counter = 0
 
+    def rotate_key(self) -> None:
+        self.key = Ed25519PrivateKey.from_private_bytes(bytes(range(32, 64)))
+
     def public_key_bytes(self) -> bytes:
         return self.key.public_key().public_bytes(
             serialization.Encoding.Raw, serialization.PublicFormat.Raw

@@ -51,7 +51,7 @@ def test_desktop_can_verify_with_public_key_only() -> None:
 
 
 def test_dns_txt_query_and_response_parsing() -> None:
-    query = build_txt_query("_claims-mailer.acme.example.com")
+    query = build_txt_query("_claims-mailer.acme.example.com", 0x4242)
     assert b"_claims-mailer" in query
     value = b"claims-mailer-verify=abc"
     header = bytes.fromhex("424281800001000100000000")
@@ -60,5 +60,7 @@ def test_dns_txt_query_and_response_parsing() -> None:
     answer += (300).to_bytes(4, "big")
     rdata = bytes([len(value)]) + value
     answer += len(rdata).to_bytes(2, "big") + rdata
-    assert parse_txt_response(header + question + answer) == (value.decode(),)
-    assert parse_txt_response(b"short") == ()
+    assert parse_txt_response(
+        header + question + answer, 0x4242, "_claims-mailer.acme.example.com"
+    ) == (value.decode(),)
+    assert parse_txt_response(b"short", 0x4242, "_claims-mailer.acme.example.com") == ()

@@ -4,6 +4,7 @@ import urllib.error
 import urllib.request
 from datetime import datetime
 from typing import Callable, Mapping
+from urllib.parse import urlsplit
 
 from mailer.domain.account import (
     AccountGrant,
@@ -24,6 +25,7 @@ from mailer.infra.system.license_token import (
 
 Transport = Callable[[str, str, dict[str, str], bytes], tuple[int, bytes]]
 TIMEOUT_SECONDS = 3.0
+MAX_URL_PORT = 65535
 HTTP_OK = 200
 HTTP_CREATED = 201
 
@@ -58,6 +60,8 @@ def urllib_transport(
 
 class HttpAccountService:
     def __init__(self, base_url: str, transport: Transport | None = None) -> None:
+        if not trusted_service_url(base_url):
+            raise ValueError("Account service URL must be https, or http on localhost.")
         self._base_url = base_url.rstrip("/")
         self._transport = transport if transport is not None else urllib_transport
 
@@ -304,3 +308,26 @@ def proof_from(value: object) -> DomainProof | None:
 def text_value(parsed: dict[str, object], name: str) -> str:
     value = parsed.get(name)
     return value if isinstance(value, str) else ""
+
+
+def trusted_service_url(value: str) -> bool:
+    try:
+        parsed = urlsplit(value)
+        port = parsed.port
+    except ValueError:
+        return False
+    if not clean_service_url(parsed.hostname, parsed.username, parsed.password):
+        return False
+    if parsed.query or parsed.fragment:
+        return False
+    if port is not None and not 0 < port <= MAX_URL_PORT:
+        return False
+    if parsed.scheme == "https":
+        return True
+    return parsed.scheme == "http" and parsed.hostname in ("localhost", "127.0.0.1")
+
+
+def clean_service_url(
+    hostname: str | None, username: str | None, password: str | None
+) -> bool:
+    return bool(hostname) and not username and not password

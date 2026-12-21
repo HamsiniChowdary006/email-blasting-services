@@ -142,6 +142,16 @@ def test_review_queue_approve_flow_and_audit(tmp_path: Path) -> None:
             assert early.status == HTTP_303
             assert "error=" in (early.headers.get("Location") or "")
             upload_all_documents(json_client, account)
+            proof = account["domain_proof"]
+            assert isinstance(proof, dict)
+            env.dns.add(str(proof["txt_name"]), str(proof["txt_value"]))
+            proved = json_client.request(
+                "POST",
+                f"/accounts/{account_id}/verify-domain",
+                {},
+                bearer(account["account_token"]),
+            )
+            assert proved.body["status"] == "pending_review", proved.body
             queue = client.request("GET", "/admin/ui/review")
             assert "government_id.pdf" in queue.body
             no_note = client.request(
@@ -258,7 +268,7 @@ def test_account_fields_are_escaped_in_admin_pages(tmp_path: Path) -> None:
 def test_cookie_secure_false_refused_off_loopback() -> None:
     values = {
         "SERVICE_APP_SECRET": "s" * 40,
-        "SERVICE_ADMIN_TOKEN": "t" * 30,
+        "SERVICE_ADMIN_TOKEN": "m4X8v2Kp9Qz7Lw3Nb6Ts1Hd5Yf0Rc",
         "SERVICE_OTP_PROVIDER": "resend",
         "SERVICE_OTP_API_KEY": "key",
         "SERVICE_OTP_FROM_ADDRESS": "codes@acme.example.com",
