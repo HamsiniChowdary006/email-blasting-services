@@ -1,5 +1,6 @@
 from service.application.accounts import txt_name, txt_value
 from service.application.types import Evaluation, LicenseGrant, SignupGrant
+from service.domain.identity import IdentitySession
 from service.domain.records import Account, AuditEvent, DocumentMeta
 
 
@@ -58,6 +59,17 @@ def document_json(document: DocumentMeta) -> dict[str, object]:
         "size_bytes": document.size_bytes,
         "sha256": document.sha256,
         "uploaded_at": document.uploaded_at.isoformat(),
+    }
+
+
+def identity_json(session: IdentitySession) -> dict[str, object]:
+    return {
+        "state": session.state.value,
+        "provider_session_id": session.provider_session_id,
+        "document_type": session.document_type.value if session.document_type else None,
+        "name_match": session.name_match.value if session.name_match else None,
+        "decided_at": session.decided_at.isoformat() if session.decided_at else None,
+        "expires_at": session.expires_at.isoformat() if session.expires_at else None,
     }
 
 

@@ -50,6 +50,16 @@ CREATE TABLE IF NOT EXISTS audit_log (
     action TEXT NOT NULL,
     detail TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS identity_sessions (
+    account_id INTEGER PRIMARY KEY REFERENCES accounts(id),
+    provider_session_id TEXT NOT NULL UNIQUE,
+    state TEXT NOT NULL,
+    document_type TEXT,
+    name_match TEXT,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    decided_at TEXT
+);
 CREATE TABLE IF NOT EXISTS licenses (
     token_id TEXT PRIMARY KEY,
     account_id INTEGER NOT NULL REFERENCES accounts(id),
