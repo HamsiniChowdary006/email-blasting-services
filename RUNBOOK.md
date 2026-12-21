@@ -424,8 +424,8 @@ incompletely configured, and the error names every missing variable.
 Example, localhost manual testing (PowerShell):
 
 ```powershell
-$env:SERVICE_APP_SECRET = "local-only-dev-secret-for-localhost-0123456789"
-$env:SERVICE_ADMIN_TOKEN = "local-only-dev-admin-token-0123"
+$env:SERVICE_APP_SECRET = "test-secret-for-localhost-only-32chars"
+$env:SERVICE_ADMIN_TOKEN = "test-admin-token-for-localhost-only"
 $env:SERVICE_OTP_PROVIDER = "dev"
 $env:PYTHONPATH = "src"
 python -m service

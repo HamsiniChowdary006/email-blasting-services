@@ -121,8 +121,8 @@ def test_placeholder_secrets_rejected_on_public_bind() -> None:
 def test_local_only_secrets_allowed_on_loopback_dev() -> None:
     settings = service_settings(
         service_values(
-            SERVICE_APP_SECRET="local-only-dev-secret-for-localhost-0123456789",
-            SERVICE_ADMIN_TOKEN="local-only-dev-admin-token-0123",
+            SERVICE_APP_SECRET="test-value-for-localhost-only-0000",
+            SERVICE_ADMIN_TOKEN="test-value-for-localhost-only-0000",
             SERVICE_OTP_PROVIDER="dev",
             SERVICE_COOKIE_SECURE="false",
         )
@@ -144,7 +144,7 @@ def test_production_env_refuses_dev_provider_and_insecure_cookie() -> None:
 def test_production_env_refuses_placeholder_even_on_loopback() -> None:
     values = service_values(
         SERVICE_ENV="production",
-        SERVICE_APP_SECRET="local-only-dev-secret-for-localhost-0123456789",
+        SERVICE_APP_SECRET="test-value-for-localhost-only-0000",
         SERVICE_OTP_PROVIDER="resend",
         SERVICE_OTP_API_KEY="re_live_key_for_test",
         SERVICE_OTP_FROM_ADDRESS="codes@accounts.example.com",
@@ -181,7 +181,7 @@ def test_placeholder_unsubscribe_secret_rejected_for_ses_gateway() -> None:
 
 def test_placeholder_unsubscribe_secret_allowed_for_fake_gateway() -> None:
     values = mailer_values(
-        UNSUBSCRIBE_SECRET="local-only-dev-secret-for-localhost-0123456789",
+        UNSUBSCRIBE_SECRET="test-value-for-localhost-only-0000",
         MAILER_GATEWAY="fake",
     )
     assert mailer_settings(values).mailer_gateway == "fake"

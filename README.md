@@ -89,8 +89,8 @@ python -m pip install -e ".[dev]"
 PowerShell:
 
 ```powershell
-$env:SERVICE_APP_SECRET = "local-only-dev-secret-for-localhost-0123456789"
-$env:SERVICE_ADMIN_TOKEN = "local-only-dev-admin-token-0123"
+$env:SERVICE_APP_SECRET = "test-secret-for-localhost-only-32chars"
+$env:SERVICE_ADMIN_TOKEN = "test-admin-token-for-localhost-only"
 $env:SERVICE_OTP_PROVIDER = "dev"
 $env:SERVICE_COOKIE_SECURE = "false"
 $env:SERVICE_DATABASE_PATH = "$PWD\data\service.db"
@@ -101,8 +101,8 @@ python -m service
 bash:
 
 ```bash
-export SERVICE_APP_SECRET="local-only-dev-secret-for-localhost-0123456789"
-export SERVICE_ADMIN_TOKEN="local-only-dev-admin-token-0123"
+export SERVICE_APP_SECRET="test-secret-for-localhost-only-32chars"
+export SERVICE_ADMIN_TOKEN="test-admin-token-for-localhost-only"
 export SERVICE_OTP_PROVIDER="dev"
 export SERVICE_COOKIE_SECURE="false"
 export SERVICE_DATABASE_PATH="$PWD/data/service.db"
@@ -239,7 +239,7 @@ stop both terminals, delete the demo app-data folder and
 | `SERVICE_DATABASE_PATH` | no (default `./data/service.db`) | SQLite file for accounts/licences/audit. |
 | `SERVICE_HOST` / `SERVICE_PORT` | no (default `127.0.0.1` / `8100`) | Bind address and port. |
 | `SERVICE_COOKIE_SECURE` | no (default `true`) | Set `false` only for local HTTP testing; refused off loopback and in production. |
-| `SERVICE_ENV` | no | Set `production` on the real service: `dev`/`fake` OTP, insecure cookies and placeholder/example secrets are then refused at startup, even on a loopback bind behind a reverse proxy. Placeholder secrets are also refused whenever the provider is `resend`/`ses` or the bind is non-loopback; the `local-only-...` values above work only on loopback with `dev`/`fake`. |
+| `SERVICE_ENV` | no | Set `production` on the real service: `dev`/`fake` OTP, insecure cookies and placeholder/example secrets are then refused at startup, even on a loopback bind behind a reverse proxy. Placeholder secrets are also refused whenever the provider is `resend`/`ses` or the bind is non-loopback; the `test-...-for-localhost-only` values above work only on loopback with `dev`/`fake`. |
 | `SERVICE_PRODUCT_NAME` | no (default `Claims Mailer`) | Display name in OTP email. |
 | `PYTHONPATH` | yes, from source | Set to `src` so `python -m service` / `python -m mailer.desktop` resolve. |
 
@@ -255,7 +255,7 @@ cannot point it at a fake verification service.
 ### Real OTP email (Resend)
 
 Create a Resend account and an API key (Sending access is enough). First
-replace the `local-only-...` `SERVICE_APP_SECRET` and
+replace the `test-...-for-localhost-only` `SERVICE_APP_SECRET` and
 `SERVICE_ADMIN_TOKEN` values with fresh random ones (placeholder values
 are refused once a real provider is selected), then in the service
 terminal:
