@@ -30,7 +30,7 @@ def settings_for(
         "SENDER_ADDRESS": "sender@send.example.com",
         "REPLY_TO_ADDRESS": "reply@example.com",
         "PUBLIC_BASE_URL": "https://mailer.example.com",
-        "UNSUBSCRIBE_SECRET": "unit-test-app-value-0123456789-abcd",
+        "UNSUBSCRIBE_SECRET": "x" * 32,
         "CLIENT_EMAIL": "client@example.com",
         "SNS_TOPIC_ARN": "arn:aws:sns:us-east-1:123456789012:events",
         "AWS_REGION": "us-east-1",

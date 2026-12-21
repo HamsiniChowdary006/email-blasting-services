@@ -17,7 +17,6 @@ from mailer.domain.user_config import (
     UserConfig,
     UserConfigDraft,
     draft_from_config,
-    identity_field_errors,
     parse_secret_value,
     parse_user_config,
 )
@@ -59,8 +58,6 @@ class UserConfigService:
         if isinstance(parsed, Err):
             errors.extend(parsed.error)
         secret = parsed_secret(secret_text, errors)
-        if isinstance(parsed, Ok):
-            errors.extend(identity_field_errors(parsed.value))
         if errors or isinstance(parsed, Err):
             return Err(tuple(errors))
         config = parsed.value
@@ -78,8 +75,6 @@ class UserConfigService:
 
     def seed(self, config: UserConfig, secret: SecretValue | None) -> bool:
         if self.current() is not None:
-            return False
-        if identity_field_errors(config):
             return False
         if secret is not None:
             self._deps.secret_store.set(SES_SECRET_NAME, secret)

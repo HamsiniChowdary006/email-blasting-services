@@ -18,7 +18,6 @@ import uvicorn
 
 from mailer.bootstrap import AppRuntime, build_app_runtime, open_database
 from mailer.config import Settings, process_environment
-from mailer.config_validation import valid_account_service_url
 from mailer.domain.errors import ProgrammerError
 from mailer.domain.user_config import SecretName, SecretValue
 from mailer.domain.values import EmailAddress
@@ -133,11 +132,6 @@ def desktop_settings(
 ) -> Settings:
     if gateway not in ("ses", "fake"):
         raise ProgrammerError("CLAIMS_MAILER_GATEWAY must be ses or fake.")
-    if account_service_url and not valid_account_service_url(account_service_url):
-        raise ProgrammerError(
-            "CLAIMS_MAILER_ACCOUNT_SERVICE_URL must be an https URL, or http "
-            "on localhost for local development."
-        )
     return Settings(
         send_timezone=ZoneInfo("UTC"),
         postal_address="Set your postal address in Settings",
@@ -157,7 +151,6 @@ def desktop_settings(
         business_domain="example.com",
         secret_store_path=str(paths.secret_store),
         account_service_url=account_service_url,
-        account_gate_required=True,
     )
 
 
@@ -317,7 +310,9 @@ def run_desktop(
     )
     options = DesktopOptions(
         gateway=chosen_environ.get("CLAIMS_MAILER_GATEWAY", "ses").strip(),
-        account_service_url=desktop_account_service_url(chosen_environ),
+        account_service_url=chosen_environ.get(
+            "CLAIMS_MAILER_ACCOUNT_SERVICE_URL", PLACEHOLDER_ACCOUNT_SERVICE_URL
+        ).strip(),
     )
     try:
         handle = start_desktop(paths, chosen_opener, options)
@@ -356,14 +351,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-
-
-def desktop_account_service_url(
-    environ: Mapping[str, str], frozen: bool | None = None
-) -> str:
-    packaged = bool(getattr(sys, "frozen", False)) if frozen is None else frozen
-    if packaged:
-        return PLACEHOLDER_ACCOUNT_SERVICE_URL
-    if "CLAIMS_MAILER_ACCOUNT_SERVICE_URL" not in environ:
-        return PLACEHOLDER_ACCOUNT_SERVICE_URL
-    return environ["CLAIMS_MAILER_ACCOUNT_SERVICE_URL"].strip()

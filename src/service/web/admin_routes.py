@@ -3,13 +3,13 @@ import hmac
 from datetime import timedelta
 
 from fastapi import APIRouter, Request
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import JSONResponse
 
 from mailer.domain.errors import Err, Result
 from service.application import review
 from service.application.accounts import encode_token, token_hash
 from service.application.types import Failure, FailureKind, ServiceDeps
-from service.domain.records import AccountId, DocumentId
+from service.domain.records import AccountId
 from service.web import parsing, serializers
 
 ADMIN_COOKIE = "service_admin"
@@ -25,7 +25,6 @@ def admin_router(deps: ServiceDeps) -> APIRouter:
     router = APIRouter()
     register_login(router, deps)
     register_queue(router, deps)
-    register_document_view(router, deps)
     register_decisions(router, deps)
     return router
 
@@ -98,22 +97,6 @@ def register_queue(router: APIRouter, deps: ServiceDeps) -> None:
         return JSONResponse(
             {"audit": [serializers.audit_json(event) for event in events]}
         )
-
-
-def register_document_view(router: APIRouter, deps: ServiceDeps) -> None:
-    @router.get("/admin/accounts/{account_id}/documents/{document_id}")
-    async def view_document(
-        account_id: int, document_id: int, request: Request
-    ) -> Response:
-        denied = require_admin(deps, request, csrf=False)
-        if denied is not None:
-            return denied
-        result = review.view_document(
-            deps, AccountId(account_id), DocumentId(document_id)
-        )
-        if isinstance(result, Err):
-            return parsing.failure_response(result.error)
-        return document_response(result.value)
 
 
 def register_decisions(router: APIRouter, deps: ServiceDeps) -> None:
@@ -240,21 +223,3 @@ def csrf_token(deps: ServiceDeps, cookie: str) -> str:
 def admin_signature(deps: ServiceDeps, payload: str) -> str:
     key = hashlib.sha256(b"account-service:admin:" + deps.config.app_secret).digest()
     return hmac.new(key, payload.encode(), hashlib.sha256).hexdigest()
-
-
-def document_response(view: review.DocumentView) -> Response:
-    sniffed = view.sniffed_content_type
-    trusted = sniffed is not None and sniffed == view.meta.content_type
-    media_type = sniffed if trusted else "application/octet-stream"
-    disposition = "inline" if trusted else "attachment"
-    filename = review.safe_filename(view.meta.filename).replace('"', "_")
-    return Response(
-        content=view.content,
-        media_type=media_type,
-        headers={
-            "Content-Disposition": f'{disposition}; filename="{filename}"',
-            "X-Content-Type-Options": "nosniff",
-            "Content-Security-Policy": "sandbox",
-            "Cache-Control": "no-store",
-        },
-    )

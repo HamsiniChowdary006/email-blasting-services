@@ -29,18 +29,6 @@ SETTINGS_ERROR_TEXTS = {
     ),
     ("reply_to_address", "required"): "Enter where replies should go.",
     ("reply_to_address", "invalid_format"): "Enter a valid email address.",
-    ("business_name", "impersonation_blocked"): (
-        "This name matches a protected organisation. Use your own business name."
-    ),
-    ("from_name", "impersonation_blocked"): (
-        "This name matches a protected organisation. Use your own business name."
-    ),
-    ("from_address", "impersonation_blocked"): (
-        "This address matches a protected organisation. Use your own address."
-    ),
-    ("reply_to_address", "impersonation_blocked"): (
-        "This address matches a protected organisation. Use your own address."
-    ),
     ("postal_address", "required"): (
         "Enter the postal address printed in every email. The law requires it."
     ),

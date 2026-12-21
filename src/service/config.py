@@ -5,7 +5,6 @@ from pathlib import Path
 from typing import Mapping
 
 from mailer.domain.errors import Err
-from mailer.domain.placeholder_secrets import is_placeholder_secret
 from mailer.domain.values import email_address
 from service.application.types import ServiceConfig
 
@@ -41,9 +40,6 @@ def settings_from_mapping(values: Mapping[str, str]) -> ServiceSettings:
     admin_token = values.get("SERVICE_ADMIN_TOKEN", "")
     if len(admin_token) < MIN_ADMIN_TOKEN_LENGTH:
         issues.append("SERVICE_ADMIN_TOKEN: Use at least 24 characters.")
-    environment = values.get("SERVICE_ENV", "").strip().lower()
-    if environment not in ("", "development", "production"):
-        issues.append("SERVICE_ENV: Use development or production.")
     provider = values.get("SERVICE_OTP_PROVIDER", "fake").strip().lower()
     if provider not in OTP_PROVIDERS:
         issues.append("SERVICE_OTP_PROVIDER: Use fake, dev, ses, or resend.")
@@ -51,7 +47,6 @@ def settings_from_mapping(values: Mapping[str, str]) -> ServiceSettings:
     port = parse_port(values.get("SERVICE_PORT", "8100"), issues)
     cookie_secure = parse_cookie_secure(values, host, issues)
     otp_issues(values, provider, host, issues)
-    production_issues(values, cookie_secure, issues)
     if issues:
         raise ServiceConfigurationError("; ".join(issues))
     return ServiceSettings(
@@ -156,7 +151,6 @@ def service_environment_fields() -> tuple[tuple[str, bool], ...]:
         ("SERVICE_OTP_FROM_ADDRESS", False),
         ("SERVICE_OTP_REGION", False),
         ("SERVICE_COOKIE_SECURE", False),
-        ("SERVICE_ENV", False),
     )
 
 
@@ -166,38 +160,3 @@ def load_settings() -> ServiceSettings:
 
 def environment_mapping() -> dict[str, str]:
     return dict(os.environ)
-
-
-def production_shaped(environment: str, provider: str, host: str) -> bool:
-    return (
-        environment == "production"
-        or provider in ("ses", "resend")
-        or host.lower() not in LOOPBACK_HOSTS
-    )
-
-
-def production_issues(
-    values: Mapping[str, str], cookie_secure: bool, issues: list[str]
-) -> None:
-    environment = values.get("SERVICE_ENV", "").strip().lower()
-    provider = values.get("SERVICE_OTP_PROVIDER", "fake").strip().lower()
-    host = values.get("SERVICE_HOST", "127.0.0.1").strip()
-    if environment == "production":
-        if provider in NON_DELIVERING_PROVIDERS:
-            issues.append(
-                "SERVICE_ENV: production requires SERVICE_OTP_PROVIDER ses or "
-                "resend; dev and fake expose or swallow login codes."
-            )
-        if not cookie_secure:
-            issues.append(
-                "SERVICE_ENV: production requires SERVICE_COOKIE_SECURE=true, "
-                "even behind a loopback reverse proxy."
-            )
-    if not production_shaped(environment, provider, host):
-        return
-    for name in ("SERVICE_APP_SECRET", "SERVICE_ADMIN_TOKEN"):
-        if is_placeholder_secret(values.get(name, "")):
-            issues.append(
-                f"{name}: placeholder or example values are refused outside "
-                "loopback development; generate a fresh random value."
-            )

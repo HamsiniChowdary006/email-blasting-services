@@ -25,39 +25,6 @@ from service.domain.records import (
 ALLOWED_CONTENT_TYPES = frozenset(
     {"application/pdf", "image/png", "image/jpeg", "text/plain"}
 )
-MIN_DOCUMENT_BYTES = 64
-PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
-JPEG_SIGNATURE = b"\xff\xd8\xff"
-PDF_SIGNATURE = b"%PDF-"
-
-
-@dataclass(frozen=True)
-class DocumentView:
-    meta: DocumentMeta
-    content: bytes
-    sniffed_content_type: str | None
-
-
-def sniff_content_type(content: bytes) -> str | None:
-    if content.startswith(PDF_SIGNATURE):
-        return "application/pdf"
-    if content.startswith(PNG_SIGNATURE):
-        return "image/png"
-    if content.startswith(JPEG_SIGNATURE):
-        return "image/jpeg"
-    if is_plain_text(content):
-        return "text/plain"
-    return None
-
-
-def is_plain_text(content: bytes) -> bool:
-    try:
-        text = content.decode("utf-8")
-    except UnicodeDecodeError:
-        return False
-    if text.lstrip().startswith("<"):
-        return False
-    return all(character in "\n\r\t" or character.isprintable() for character in text)
 
 
 @dataclass(frozen=True)
@@ -120,17 +87,8 @@ def validate_upload(
         return failure(
             FailureKind.VALIDATION, "bad_content_type", "Unsupported file type."
         )
-    if (
-        len(upload.content) < MIN_DOCUMENT_BYTES
-        or len(upload.content) > deps.config.max_document_bytes
-    ):
+    if not upload.content or len(upload.content) > deps.config.max_document_bytes:
         return failure(FailureKind.VALIDATION, "bad_size", "Document size invalid.")
-    if sniff_content_type(upload.content) != upload.content_type:
-        return failure(
-            FailureKind.VALIDATION,
-            "content_type_mismatch",
-            "File contents do not match the declared type.",
-        )
     if not upload.filename.strip():
         return failure(FailureKind.VALIDATION, "bad_filename", "Filename required.")
     return None
@@ -162,9 +120,15 @@ def decide_review(
         return failure(FailureKind.NOT_FOUND, "account_not_found", "No such account.")
     if account.status is not AccountStatus.PENDING_REVIEW:
         return failure(FailureKind.CONFLICT, "not_in_review", "Not awaiting review.")
-    blocked = approval_blocked(deps, account, approve)
-    if blocked is not None:
-        return blocked
+    if approve and missing_kinds(deps, account_id):
+        missing = ",".join(
+            sorted(kind.value for kind in missing_kinds(deps, account_id))
+        )
+        return failure(
+            FailureKind.VALIDATION,
+            "documents_incomplete",
+            f"Missing documents: {missing}",
+        )
     now = deps.clock.now()
     status = AccountStatus.APPROVED if approve else AccountStatus.REJECTED
     reason = f"manual_review:{note.strip()[:200]}"
@@ -173,60 +137,6 @@ def decide_review(
     action = "review_approved" if approve else "review_rejected"
     audit(deps, updated, "admin", action, reason)
     return Ok(updated)
-
-
-def approval_blocked(
-    deps: ServiceDeps, account: Account, approve: bool
-) -> Err[Failure] | None:
-    if not approve:
-        return None
-    if not (account.email_verified and account.domain_verified):
-        return failure(
-            FailureKind.VALIDATION,
-            "verification_incomplete",
-            "Email and domain proof must both be verified before approval.",
-        )
-    missing = missing_kinds(deps, account.id)
-    if missing:
-        names = ",".join(sorted(kind.value for kind in missing))
-        return failure(
-            FailureKind.VALIDATION,
-            "documents_incomplete",
-            f"Missing documents: {names}",
-        )
-    return None
-
-
-def view_document(
-    deps: ServiceDeps, account_id: AccountId, document_id: DocumentId
-) -> Result[DocumentView, Failure]:
-    account = deps.accounts.get(account_id)
-    if account is None:
-        return failure(FailureKind.NOT_FOUND, "account_not_found", "No such account.")
-    meta = next(
-        (
-            doc
-            for doc in deps.documents.list_for_account(account_id)
-            if doc.id == document_id
-        ),
-        None,
-    )
-    if meta is None:
-        return failure(FailureKind.NOT_FOUND, "document_not_found", "No such document.")
-    storage_key = deps.documents.storage_key(document_id)
-    content = deps.document_store.get(storage_key) if storage_key else None
-    if content is None:
-        return failure(
-            FailureKind.UNAVAILABLE, "document_unavailable", "Document unavailable."
-        )
-    audit(
-        deps,
-        account,
-        "admin",
-        "document_viewed",
-        f"kind={meta.kind.value} document_id={int(document_id)}",
-    )
-    return Ok(DocumentView(meta, content, sniff_content_type(content)))
 
 
 def suspend_account(

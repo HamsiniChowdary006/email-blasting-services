@@ -15,10 +15,6 @@ installer and its `SHA256SUMS.txt` when they are present.
       config constant (`site/assets/config.js`) — domain, support email
       and download base URL. Nothing else in `site/` may contain the
       placeholder; `make check` fails if it does.
-- [ ] Replace `PLACEHOLDER_ACCOUNT_SERVICE_URL` in
-      `src/mailer/desktop.py` with the real account-service URL. The
-      packaged app ignores environment overrides for this URL, so the
-      built-in constant is the only route to verification.
 - [ ] Flip the GitHub repository to private. This must happen before any
       download goes live, so the codebase is not public while the product
       is downloadable. Only then set `repoPrivateConfirmed: true` in
