@@ -31,6 +31,7 @@ from mailer.application.campaigns_dashboard import (
     upload_outcome_for as upload_outcome_for,
 )
 from mailer.application.campaigns_plan import day_plans, pending_recipients, plan_for
+from mailer.application.campaigns_sandbox import campaign_sandbox_decision
 from mailer.application.campaigns_types import CAMPAIGN_SCAN_LIMIT
 from mailer.application.campaigns_types import (
     CampaignDeps as CampaignDeps,
@@ -78,6 +79,7 @@ from mailer.domain.rendering import (
     render_message,
     validate_template,
 )
+from mailer.domain.sandbox import SandboxDecision
 from mailer.domain.states import RecipientStatus
 from mailer.domain.tokens import make_unsubscribe_token, unsubscribe_url
 from mailer.domain.user_config import sender_identity
@@ -266,6 +268,7 @@ def review(
         )
         return Err(failure)
     plan = plan_for(deps, tuple(row.id for row in pending), deps.clock.now())
+    sandbox = campaign_sandbox_decision(deps, pending)
     return Ok(
         Review(
             campaign,
@@ -273,6 +276,8 @@ def review(
             len(pending),
             day_plans(deps, plan),
             len(plan.unplaced),
+            sandbox.is_test_mode,
+            sandbox.reason if not sandbox.allowed else "",
         )
     )
 
@@ -313,9 +318,10 @@ def schedule_campaign(
     pending = pending_recipients(deps, campaign_id)
     if not pending:
         return Err(CampaignFailure(CampaignFailureKind.NO_RECIPIENTS))
-    preflight = queue_preflight_failure(deps, campaign)
-    if preflight is not None:
-        return Err(preflight)
+    sandbox = campaign_sandbox_decision(deps, pending)
+    blocked = schedule_blocked(deps, campaign, sandbox)
+    if blocked is not None:
+        return Err(blocked)
     now = deps.clock.now()
     plan = plan_for(deps, tuple(row.id for row in pending), now)
     if plan.unplaced:
@@ -337,6 +343,7 @@ def schedule_campaign(
                 "campaign_id": str(int(campaign_id)),
                 "total": str(len(pending)),
                 "days": str(len(day_plans(deps, plan))),
+                "mode": sandbox.mode.value,
             },
         )
     return Ok(required_campaign(deps, campaign_id))
@@ -367,3 +374,18 @@ def cancel_campaign(
     with deps.transactions.transaction():
         cancel_campaign_rows(deps, campaign, deps.clock.now(), "client")
     return Ok(required_campaign(deps, campaign_id))
+
+
+def schedule_blocked(
+    deps: CampaignDeps, campaign: Campaign, sandbox: SandboxDecision
+) -> CampaignFailure | None:
+    preflight = queue_preflight_failure(deps, campaign)
+    if preflight is not None:
+        return preflight
+    if sandbox.allowed:
+        return None
+    return CampaignFailure(
+        CampaignFailureKind.SANDBOX_BLOCKED,
+        count=sandbox.unverified_count,
+        detail=sandbox.reason,
+    )

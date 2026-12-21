@@ -83,8 +83,10 @@ STATUS_TEXTS = {
         "",
     ),
     ("sending_approved", "sandbox"): (
-        "The mail provider account is still in the sandbox.",
-        "Ask the mail provider for production access before sending real mail.",
+        "The mail provider account is still in the sandbox. Test sends to "
+        "verified addresses only (up to 10) are allowed.",
+        "Ask the mail provider for production access before sending real "
+        "campaigns to unverified addresses.",
     ),
     ("sending_approved", "sending_disabled"): (
         "Sending is turned off for this account.",
