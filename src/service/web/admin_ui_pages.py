@@ -5,8 +5,9 @@ from fastapi.responses import HTMLResponse
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from service.application import review
-from service.application.types import AdminAccountRow, ServiceDeps
-from service.domain.records import AccountId, AccountStatus, AuditEvent, DocumentMeta
+from service.application.identity import identity_label
+from service.application.types import AdminAccountRow, ReviewQueueItem, ServiceDeps
+from service.domain.records import AccountStatus, AuditEvent, DocumentMeta
 
 TEMPLATES = Environment(
     loader=FileSystemLoader(Path(__file__).parent / "templates"),
@@ -72,19 +73,16 @@ def review_context(
 ) -> dict[str, object]:
     overview = review.admin_overview(deps)
     rows = {int(row.account.id): row for row in overview.rows}
-    items = [
-        review_item(item.account.id, rows, item.documents)
-        for item in review.review_queue(deps)
-    ]
+    items = [review_item(deps, item, rows) for item in review.review_queue(deps)]
     return {**base_context(deps, csrf, True, notice, error), "items": items}
 
 
 def review_item(
-    account_id: AccountId,
+    deps: ServiceDeps,
+    item: ReviewQueueItem,
     rows: dict[int, AdminAccountRow],
-    documents: tuple[DocumentMeta, ...],
 ) -> dict[str, object]:
-    row = rows[int(account_id)]
+    row = rows[int(item.account.id)]
     account = row.account
     return {
         "id": int(account.id),
@@ -99,7 +97,8 @@ def review_item(
         "missing_kinds": ", ".join(row.missing_kinds),
         "email_verified": "yes" if account.email_verified else "no",
         "domain_verified": "yes" if account.domain_verified else "no",
-        "documents": [document_row(doc) for doc in documents],
+        "documents": [document_row(doc) for doc in item.documents],
+        "identity_label": identity_label(deps, item.identity),
     }
 
 

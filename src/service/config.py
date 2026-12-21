@@ -50,6 +50,7 @@ def settings_from_mapping(values: Mapping[str, str]) -> ServiceSettings:
     host = values.get("SERVICE_HOST", "127.0.0.1").strip()
     port = parse_port(values.get("SERVICE_PORT", "8100"), issues)
     cookie_secure = parse_cookie_secure(values, host, issues)
+    identity_check_enabled = parse_identity_check_enabled(values, issues)
     otp_issues(values, provider, host, issues)
     production_issues(values, cookie_secure, issues)
     if issues:
@@ -68,6 +69,7 @@ def settings_from_mapping(values: Mapping[str, str]) -> ServiceSettings:
             product_name=values.get("SERVICE_PRODUCT_NAME", "Claims Mailer"),
             otp_provider=provider,
             cookie_secure=cookie_secure,
+            identity_check_enabled=identity_check_enabled,
         ),
     )
 
@@ -85,6 +87,14 @@ def parse_cookie_secure(
             "so SERVICE_HOST must be loopback (127.0.0.1)."
         )
         return True
+    return raw == "true"
+
+
+def parse_identity_check_enabled(values: Mapping[str, str], issues: list[str]) -> bool:
+    raw = values.get("SERVICE_IDENTITY_CHECK_ENABLED", "false").strip().lower()
+    if raw not in ("true", "false"):
+        issues.append("SERVICE_IDENTITY_CHECK_ENABLED: Use true or false.")
+        return False
     return raw == "true"
 
 
@@ -157,6 +167,7 @@ def service_environment_fields() -> tuple[tuple[str, bool], ...]:
         ("SERVICE_OTP_REGION", False),
         ("SERVICE_COOKIE_SECURE", False),
         ("SERVICE_ENV", False),
+        ("SERVICE_IDENTITY_CHECK_ENABLED", False),
     )
 
 

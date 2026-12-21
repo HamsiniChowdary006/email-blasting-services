@@ -19,6 +19,7 @@ from service.infra.repositories import (
 )
 from service.infra.repositories_records import (
     SqliteAuditRepository,
+    SqliteIdentitySessionRepository,
     SqliteLicenseRepository,
 )
 from service.web.app import create_app
@@ -77,6 +78,7 @@ def make_service_env(
         secrets=CountingSecretSource(),
         rate_limiter=SingleProcessRateLimiter(clock),
         config=config,
+        identity_sessions=SqliteIdentitySessionRepository(database),
     )
     return ServiceEnv(deps, database, mailer, dns, clock)
 

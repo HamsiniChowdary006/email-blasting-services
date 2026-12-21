@@ -5,6 +5,13 @@ from mailer.domain.errors import Result, SendError
 from mailer.domain.ports import Clock as Clock
 from mailer.domain.ports import RateLimiter as RateLimiter
 from mailer.domain.ports import SecretSource as SecretSource
+from service.domain.identity import (
+    IdentityCheckRequest,
+    IdentityOutcome,
+    IdentityProviderError,
+    IdentitySession,
+    StartedIdentitySession,
+)
 from service.domain.records import (
     Account,
     AccountId,
@@ -110,3 +117,23 @@ class DomainIntel(Protocol):
     def domain_age_days(self, domain: str, now: datetime) -> int | None: ...
 
     def live_website(self, domain: str) -> bool | None: ...
+
+
+class IdentityProvider(Protocol):
+    def start_session(
+        self, request: IdentityCheckRequest
+    ) -> Result[StartedIdentitySession, IdentityProviderError]: ...
+
+    def fetch_outcome(
+        self, provider_session_id: str
+    ) -> Result[IdentityOutcome | None, IdentityProviderError]: ...
+
+
+class IdentitySessionRepository(Protocol):
+    def get_for_account(self, account_id: AccountId) -> IdentitySession | None: ...
+
+    def get_by_provider_session_id(
+        self, provider_session_id: str
+    ) -> IdentitySession | None: ...
+
+    def save(self, session: IdentitySession) -> None: ...

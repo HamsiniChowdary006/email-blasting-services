@@ -26,6 +26,7 @@ from service.infra.repositories import (
 )
 from service.infra.repositories_records import (
     SqliteAuditRepository,
+    SqliteIdentitySessionRepository,
     SqliteLicenseRepository,
 )
 from service.web.app import create_app
@@ -64,6 +65,7 @@ def build_service(
         secrets=SystemSecretSource(),
         rate_limiter=SingleProcessRateLimiter(clock),
         config=config,
+        identity_sessions=SqliteIdentitySessionRepository(database),
     )
     return BuiltService(create_app(deps), deps, database)
 
