@@ -193,8 +193,8 @@ def test_dev_mailer_logs_code_with_masked_email(
 
 def base_values(tmp_path: Path) -> dict[str, str]:
     return {
-        "SERVICE_APP_SECRET": "k7Q2m9Xv4Lp8Rz1Nw6Tb3Hs5Yd0Cf9Gj2",
-        "SERVICE_ADMIN_TOKEN": "m4X8v2Kp9Qz7Lw3Nb6Ts1Hd5Yf0Rc",
+        "SERVICE_APP_SECRET": "unit-test-app-value-0123456789-abcd",
+        "SERVICE_ADMIN_TOKEN": "unit-test-operator-value-0123456789",
         "SERVICE_DATABASE_PATH": str(tmp_path / "service.db"),
     }
 

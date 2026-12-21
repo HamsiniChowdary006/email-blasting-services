@@ -268,7 +268,7 @@ def test_account_fields_are_escaped_in_admin_pages(tmp_path: Path) -> None:
 def test_cookie_secure_false_refused_off_loopback() -> None:
     values = {
         "SERVICE_APP_SECRET": "s" * 40,
-        "SERVICE_ADMIN_TOKEN": "m4X8v2Kp9Qz7Lw3Nb6Ts1Hd5Yf0Rc",
+        "SERVICE_ADMIN_TOKEN": "unit-test-operator-value-0123456789",
         "SERVICE_OTP_PROVIDER": "resend",
         "SERVICE_OTP_API_KEY": "key",
         "SERVICE_OTP_FROM_ADDRESS": "codes@acme.example.com",

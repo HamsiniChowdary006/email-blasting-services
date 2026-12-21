@@ -39,8 +39,8 @@ from service.infra.adapters import (
 )
 
 START = datetime(2026, 12, 20, 12, tzinfo=UTC)
-REAL_SECRET = "k7Q2m9Xv4Lp8Rz1Nw6Tb3Hs5Yd0Cf9Gj2"
-REAL_TOKEN = "m4X8v2Kp9Qz7Lw3Nb6Ts1Hd5Yf0Rc"
+REAL_SECRET = "unit-test-app-value-0123456789-abcd"
+REAL_TOKEN = "unit-test-operator-value-0123456789"
 
 
 def signals(age: int | None, live: bool | None, match: bool = True) -> Signals:
