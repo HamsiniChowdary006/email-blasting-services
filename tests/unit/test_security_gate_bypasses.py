@@ -39,8 +39,8 @@ from service.infra.adapters import (
 )
 
 START = datetime(2026, 12, 20, 12, tzinfo=UTC)
-REAL_SECRET = "k7Q2m9Xv4Lp8Rz1Nw6Tb3Hs5Yd0Cf9Gj2"
-REAL_TOKEN = "m4X8v2Kp9Qz7Lw3Nb6Ts1Hd5Yf0Rc"
+REAL_SECRET = "correct horse battery staple extra words here"
+REAL_TOKEN = "purple monkey dishwasher extra words here"
 
 
 def signals(age: int | None, live: bool | None, match: bool = True) -> Signals:
@@ -96,7 +96,7 @@ def test_placeholder_secrets_rejected_when_provider_is_real() -> None:
         SERVICE_APP_SECRET="replace-with-at-least-32-random-characters",
         SERVICE_ADMIN_TOKEN="test-admin-token-24-chars",
         SERVICE_OTP_PROVIDER="resend",
-        SERVICE_OTP_API_KEY="re_live_key_for_test",
+        SERVICE_OTP_API_KEY="re_test_key",
         SERVICE_OTP_FROM_ADDRESS="codes@accounts.example.com",
     )
     with pytest.raises(ServiceConfigurationError) as raised:
@@ -111,7 +111,7 @@ def test_placeholder_secrets_rejected_on_public_bind() -> None:
         SERVICE_APP_SECRET="x" * 40,
         SERVICE_HOST="0.0.0.0",
         SERVICE_OTP_PROVIDER="resend",
-        SERVICE_OTP_API_KEY="re_live_key_for_test",
+        SERVICE_OTP_API_KEY="re_test_key",
         SERVICE_OTP_FROM_ADDRESS="codes@accounts.example.com",
     )
     with pytest.raises(ServiceConfigurationError, match="SERVICE_APP_SECRET"):
@@ -146,7 +146,7 @@ def test_production_env_refuses_placeholder_even_on_loopback() -> None:
         SERVICE_ENV="production",
         SERVICE_APP_SECRET="local-only-dev-secret-for-localhost-0123456789",
         SERVICE_OTP_PROVIDER="resend",
-        SERVICE_OTP_API_KEY="re_live_key_for_test",
+        SERVICE_OTP_API_KEY="re_test_key",
         SERVICE_OTP_FROM_ADDRESS="codes@accounts.example.com",
     )
     with pytest.raises(ServiceConfigurationError, match="SERVICE_APP_SECRET"):
