@@ -50,7 +50,8 @@ installer and its `SHA256SUMS.txt` when they are present.
       `make check`, and redeploy. The download button appears only when
       the manifest, the config gate and the private-repo confirmation all
       agree.
-- [ ] Confirm the support address receives mail before announcing.
+- [ ] Confirm the support address (help@agentsforyou.co) receives mail
+      before announcing.
 
 ## After launch
 
