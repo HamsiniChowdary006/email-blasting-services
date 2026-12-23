@@ -42,7 +42,7 @@ jobs:
                 $url = (Get-Content $runtimeFile -Raw | ConvertFrom-Json).url
                 try {
                   $health = Invoke-RestMethod "$url/healthz" -TimeoutSec 5
-                  if ($health.status -eq "ok") { break }
+                  if ($health.database -eq "ok" -and $health.license -eq "not_signed_in") { break }
                 } catch {
                   Start-Sleep -Seconds 1
                 }
@@ -52,7 +52,8 @@ jobs:
             }
             if (-not $url) { throw "ClaimsMailer.exe did not write runtime.json" }
             $health = Invoke-RestMethod "$url/healthz" -TimeoutSec 5
-            if ($health.status -ne "ok") { throw "healthz did not report ok" }
+            if ($health.database -ne "ok") { throw "healthz database did not report ok" }
+            if ($health.license -ne "not_signed_in") { throw "fresh install healthz license should be not_signed_in" }
             $login = Invoke-WebRequest "$url/login" -TimeoutSec 5
             if ($login.StatusCode -ne 200) { throw "login page did not return 200" }
           } finally {
