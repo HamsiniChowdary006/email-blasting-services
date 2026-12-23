@@ -28,7 +28,7 @@ from mailer.infra.mail.fake_gateway import FakeMailGateway
 NOW = datetime(2026, 12, 16, 12, tzinfo=UTC)
 SIGN_IN = EmailAddress("client@example.com")
 ACCESS_KEY = "AKIAEXAMPLE1234567"
-CANARY_SECRET = "canary-secret-value-0123456789"
+CANARY_SECRET = "canarysecretphrasenotrealcredential"
 SANDBOX_QUOTA = 200.0
 
 

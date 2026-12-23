@@ -37,7 +37,7 @@ from mailer.infra.system.rate_limiter import SingleProcessRateLimiter
 NOW = datetime(2026, 3, 2, 8, tzinfo=UTC)
 CLIENT_EMAIL = "client@example.com"
 DEVELOPER_EMAIL = "developer@example.com"
-PASSWORD = "admin-password"
+PASSWORD = "correct horse battery staple"
 IP = "203.0.113.7"
 LOCKOUT_MINUTES = 15
 MAX_FAILURES = 5
