@@ -15,6 +15,7 @@ WORKFLOW_REQUIREMENTS = (
     "SHA256SUMS.txt",
     "Get-FileHash",
     "/healthz",
+    "not_signed_in",
     "actions/upload-artifact@v4",
 )
 INSTALLER_REQUIREMENTS = (
