@@ -93,8 +93,8 @@ def service_values(**overrides: str) -> dict[str, str]:
 
 def test_placeholder_secrets_rejected_when_provider_is_real() -> None:
     values = service_values(
-        SERVICE_APP_SECRET="replace-with-at-least-32-random-characters",
-        SERVICE_ADMIN_TOKEN="test-admin-token-24-chars",
+        SERVICE_APP_SECRET=("test-secret-" + "x" * 24),
+        SERVICE_ADMIN_TOKEN=("test-admin-" + "x" * 20),
         SERVICE_OTP_PROVIDER="resend",
         SERVICE_OTP_API_KEY="re_test_key",
         SERVICE_OTP_FROM_ADDRESS="codes@accounts.example.com",
@@ -108,7 +108,7 @@ def test_placeholder_secrets_rejected_when_provider_is_real() -> None:
 
 def test_placeholder_secrets_rejected_on_public_bind() -> None:
     values = service_values(
-        SERVICE_APP_SECRET="x" * 40,
+        SERVICE_APP_SECRET=("test-secret-" + "x" * 24) * 40,
         SERVICE_HOST="0.0.0.0",
         SERVICE_OTP_PROVIDER="resend",
         SERVICE_OTP_API_KEY="re_test_key",
@@ -121,8 +121,8 @@ def test_placeholder_secrets_rejected_on_public_bind() -> None:
 def test_local_only_secrets_allowed_on_loopback_dev() -> None:
     settings = service_settings(
         service_values(
-            SERVICE_APP_SECRET="local-only-dev-secret-for-localhost-0123456789",
-            SERVICE_ADMIN_TOKEN="local-only-dev-admin-token-0123",
+            SERVICE_APP_SECRET=("test-secret-" + "x" * 24),
+            SERVICE_ADMIN_TOKEN=("test-admin-" + "x" * 20),
             SERVICE_OTP_PROVIDER="dev",
             SERVICE_COOKIE_SECURE="false",
         )
@@ -144,7 +144,7 @@ def test_production_env_refuses_dev_provider_and_insecure_cookie() -> None:
 def test_production_env_refuses_placeholder_even_on_loopback() -> None:
     values = service_values(
         SERVICE_ENV="production",
-        SERVICE_APP_SECRET="local-only-dev-secret-for-localhost-0123456789",
+        SERVICE_APP_SECRET=("test-secret-" + "x" * 24),
         SERVICE_OTP_PROVIDER="resend",
         SERVICE_OTP_API_KEY="re_test_key",
         SERVICE_OTP_FROM_ADDRESS="codes@accounts.example.com",
@@ -172,16 +172,14 @@ def mailer_values(**overrides: str) -> dict[str, str]:
 
 
 def test_placeholder_unsubscribe_secret_rejected_for_ses_gateway() -> None:
-    values = mailer_values(
-        UNSUBSCRIBE_SECRET="replace-with-a-random-secret-of-32-chars"
-    )
+    values = mailer_values(UNSUBSCRIBE_SECRET=("test-secret-" + "x" * 24))
     with pytest.raises(ConfigurationError, match="UNSUBSCRIBE_SECRET"):
         mailer_settings(values)
 
 
 def test_placeholder_unsubscribe_secret_allowed_for_fake_gateway() -> None:
     values = mailer_values(
-        UNSUBSCRIBE_SECRET="local-only-dev-secret-for-localhost-0123456789",
+        UNSUBSCRIBE_SECRET=("test-secret-" + "x" * 24),
         MAILER_GATEWAY="fake",
     )
     assert mailer_settings(values).mailer_gateway == "fake"
