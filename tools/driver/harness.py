@@ -33,7 +33,7 @@ from tools.driver.clock import MutableClock
 from tools.driver.rng import DriverRng
 
 CLIENT_EMAIL = "client@example.com"
-ADMIN_PASSWORD = "driver-admin-password-2026"
+ADMIN_PASSWORD = "correct horse battery staple"
 COMPANY_NAME = "Claims Co"
 POSTAL_ADDRESS = "100 Example Street, Springfield, IL 62701"
 START = datetime(2026, 12, 7, 13, 0, tzinfo=UTC)

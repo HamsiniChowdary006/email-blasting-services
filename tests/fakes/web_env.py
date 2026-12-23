@@ -28,6 +28,7 @@ from mailer.domain.ports import LicenseStatus, SesSetup
 from mailer.infra.db.app_state_repository import SqliteAppStateRepository
 from mailer.infra.db.database import Database
 from mailer.infra.mail.fake_gateway import FakeMailGateway
+from mailer.infra.system.passwords import Argon2PasswordHasher
 from mailer.web.app import AppDeps, create_app
 from tests.fakes.account_service import FakeAccountService
 from tests.fakes.auth_env import SequencedSecretSource
@@ -35,11 +36,8 @@ from tests.fakes.rng import SeededRng
 from tests.fakes.system import FakeClock
 
 CLIENT_EMAIL = "client@example.com"
-ADMIN_PASSWORD = "correct-horse-battery"
-ADMIN_PASSWORD_HASH = (
-    "$argon2id$v=19$m=65536,t=3,p=4$1CaexXY5SiAlLxWND+j2eA"
-    "$KWoDHLJKOwqGxPTbq48olH+uB3ALVzD3XVoG1cWBDkU"
-)
+ADMIN_PASSWORD = "correct horse battery staple"
+ADMIN_PASSWORD_HASH = Argon2PasswordHasher().hash(ADMIN_PASSWORD)
 
 
 @dataclass
@@ -70,7 +68,7 @@ def web_settings(
         "SENDER_ADDRESS": "sender@send.example.com",
         "REPLY_TO_ADDRESS": "reply@example.com",
         "PUBLIC_BASE_URL": "https://mailer.example.com",
-        "UNSUBSCRIBE_SECRET": "unit-test-app-value-0123456789-abcd",
+        "UNSUBSCRIBE_SECRET": "k7Q2m9Xv4Lp8Rz1Nw6Tb3Hs5Yd0Cf9Gj2",
         "CLIENT_EMAIL": CLIENT_EMAIL,
         "ADMIN_PASSWORD_HASH": ADMIN_PASSWORD_HASH,
         "SNS_TOPIC_ARN": "arn:aws:sns:us-east-1:123456789012:events",

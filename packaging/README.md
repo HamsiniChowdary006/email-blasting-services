@@ -82,7 +82,8 @@ warning.
   `CLAIMS_MAILER_GATEWAY=fake` (record mail locally, send nothing),
   `CLAIMS_MAILER_ACCOUNT_SERVICE_URL` (from-source testing only; the
   packaged app ignores it and always uses the built-in
-  `PLACEHOLDER_ACCOUNT_SERVICE_URL` constant in `src/mailer/desktop.py`.
-  Release step: replace that constant with the real account-service URL
-  before building the installer, or first run shows the account wizard
-  and sending stays off).
+  `DEFAULT_ACCOUNT_SERVICE_URL` constant in `src/mailer/desktop.py`
+  (https://accounts.agentsforyou.co).
+  The account service must be live at that URL before the installer is
+  handed out, or first run shows the account wizard and sending stays
+  off).

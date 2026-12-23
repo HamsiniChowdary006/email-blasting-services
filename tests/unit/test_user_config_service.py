@@ -14,7 +14,7 @@ from mailer.domain.errors import Err, Ok
 from mailer.domain.user_config import SES_SECRET_NAME, SecretValue
 
 NOW = datetime(2026, 12, 16, 12, tzinfo=UTC)
-CANARY_SECRET = "canary-secret-value-1234567890"
+CANARY_SECRET = "canarysecretphrasenotrealcredential"
 ACCESS_KEY = "AKIAIOSFODNN7EXAMPLE"
 
 

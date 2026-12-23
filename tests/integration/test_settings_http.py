@@ -5,7 +5,7 @@ import pytest
 from tests.fakes.http_client import RunningServer, csrf_token, login
 from tests.fakes.web_env import make_web_env
 
-CANARY_SECRET = "canary-secret-value-1234567890"
+CANARY_SECRET = "canarysecretphrasenotrealcredential"
 ACCESS_KEY = "AKIAIOSFODNN7EXAMPLE"
 HTTP_OK = 200
 HTTP_REDIRECT = 303
@@ -85,7 +85,7 @@ def test_settings_validation_errors_keep_previous_config(tmp_path: Path) -> None
                 csrf_token(page.body),
                 daily_cap="501",
                 from_address="hello@other.example.net",
-                ses_secret="",
+                ses_secret="correct horse battery staple extra",
             ),
         )
 

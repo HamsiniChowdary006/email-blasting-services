@@ -7,7 +7,7 @@ from mailer.domain.errors import ProgrammerError
 from mailer.domain.user_config import SES_SECRET_NAME, SecretName, SecretValue
 from mailer.infra.system.file_secret_store import FileSecretStore
 
-CANARY_SECRET = "canary-secret-value-1234567890"
+CANARY_SECRET = "canarysecretphrasenotrealcredential"
 OWNER_ONLY_MODE = 0o600
 
 

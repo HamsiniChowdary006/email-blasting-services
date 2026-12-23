@@ -11,7 +11,7 @@ from mailer.domain.errors import Err, Ok
 HTTP_OK = 200
 HTTP_REDIRECT = 303
 HTTP_FORBIDDEN = 403
-CANARY_SECRET = "canary-secret-value-0123456789"
+CANARY_SECRET = "canarysecretphrasenotrealcredential"
 ACCESS_KEY = "AKIAEXAMPLE1234567"
 
 
