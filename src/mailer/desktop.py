@@ -28,7 +28,7 @@ from mailer.infra.system.dpapi_secret_store import DataProtector, build_secret_s
 
 APP_DIRECTORY_NAME = "ClaimsMailer"
 HOST = "127.0.0.1"
-PLACEHOLDER_ACCOUNT_SERVICE_URL = "https://accounts.example.com"
+DEFAULT_ACCOUNT_SERVICE_URL = "https://accounts.agentsforyou.co"
 UNSUBSCRIBE_SECRET_NAME = SecretName("unsubscribe_secret")
 READY_TIMEOUT_SECONDS = 15.0
 HTTP_OK = 200
@@ -77,7 +77,7 @@ class DesktopOptions:
     gateway: str = "ses"
     platform_name: str | None = None
     protector: DataProtector | None = None
-    account_service_url: str = PLACEHOLDER_ACCOUNT_SERVICE_URL
+    account_service_url: str = DEFAULT_ACCOUNT_SERVICE_URL
 
 
 def app_data_root(
@@ -129,7 +129,7 @@ def desktop_settings(
     paths: DesktopPaths,
     unsubscribe_secret: str,
     gateway: str,
-    account_service_url: str = PLACEHOLDER_ACCOUNT_SERVICE_URL,
+    account_service_url: str = DEFAULT_ACCOUNT_SERVICE_URL,
 ) -> Settings:
     if gateway not in ("ses", "fake"):
         raise ProgrammerError("CLAIMS_MAILER_GATEWAY must be ses or fake.")
@@ -363,7 +363,7 @@ def desktop_account_service_url(
 ) -> str:
     packaged = bool(getattr(sys, "frozen", False)) if frozen is None else frozen
     if packaged:
-        return PLACEHOLDER_ACCOUNT_SERVICE_URL
+        return DEFAULT_ACCOUNT_SERVICE_URL
     if "CLAIMS_MAILER_ACCOUNT_SERVICE_URL" not in environ:
-        return PLACEHOLDER_ACCOUNT_SERVICE_URL
+        return DEFAULT_ACCOUNT_SERVICE_URL
     return environ["CLAIMS_MAILER_ACCOUNT_SERVICE_URL"].strip()

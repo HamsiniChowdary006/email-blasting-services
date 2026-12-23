@@ -1,7 +1,7 @@
 window.SITE_CONFIG = Object.freeze({
-  domain: "PLACEHOLDER-DOMAIN.example",
-  supportEmail: "support@PLACEHOLDER-DOMAIN.example",
-  downloadBaseUrl: "https://downloads.PLACEHOLDER-DOMAIN.example",
+  domain: "agentsforyou.co",
+  supportEmail: "support@agentsforyou.co",
+  downloadBaseUrl: "https://downloads.agentsforyou.co",
   repoPrivateConfirmed: false,
   downloadEnabled: false
 });

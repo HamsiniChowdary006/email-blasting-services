@@ -17,7 +17,7 @@ from mailer.application.user_config import UserConfigDeps, UserConfigService
 from mailer.config import ConfigurationError
 from mailer.config import settings_from_mapping as mailer_settings
 from mailer.desktop import (
-    PLACEHOLDER_ACCOUNT_SERVICE_URL,
+    DEFAULT_ACCOUNT_SERVICE_URL,
     DesktopOptions,
     DesktopPaths,
     desktop_account_service_url,
@@ -39,8 +39,8 @@ from service.infra.adapters import (
 )
 
 START = datetime(2026, 12, 20, 12, tzinfo=UTC)
-REAL_SECRET = "unit-test-app-value-0123456789-abcd"
-REAL_TOKEN = "unit-test-operator-value-0123456789"
+REAL_SECRET = "k7Q2m9Xv4Lp8Rz1Nw6Tb3Hs5Yd0Cf9Gj2"
+REAL_TOKEN = "m4X8v2Kp9Qz7Lw3Nb6Ts1Hd5Yf0Rc"
 
 
 def signals(age: int | None, live: bool | None, match: bool = True) -> Signals:
@@ -121,8 +121,8 @@ def test_placeholder_secrets_rejected_on_public_bind() -> None:
 def test_local_only_secrets_allowed_on_loopback_dev() -> None:
     settings = service_settings(
         service_values(
-            SERVICE_APP_SECRET="test-value-for-localhost-only-0000",
-            SERVICE_ADMIN_TOKEN="test-value-for-localhost-only-0000",
+            SERVICE_APP_SECRET="local-only-dev-secret-for-localhost-0123456789",
+            SERVICE_ADMIN_TOKEN="local-only-dev-admin-token-0123",
             SERVICE_OTP_PROVIDER="dev",
             SERVICE_COOKIE_SECURE="false",
         )
@@ -144,7 +144,7 @@ def test_production_env_refuses_dev_provider_and_insecure_cookie() -> None:
 def test_production_env_refuses_placeholder_even_on_loopback() -> None:
     values = service_values(
         SERVICE_ENV="production",
-        SERVICE_APP_SECRET="test-value-for-localhost-only-0000",
+        SERVICE_APP_SECRET="local-only-dev-secret-for-localhost-0123456789",
         SERVICE_OTP_PROVIDER="resend",
         SERVICE_OTP_API_KEY="re_live_key_for_test",
         SERVICE_OTP_FROM_ADDRESS="codes@accounts.example.com",
@@ -181,7 +181,7 @@ def test_placeholder_unsubscribe_secret_rejected_for_ses_gateway() -> None:
 
 def test_placeholder_unsubscribe_secret_allowed_for_fake_gateway() -> None:
     values = mailer_values(
-        UNSUBSCRIBE_SECRET="test-value-for-localhost-only-0000",
+        UNSUBSCRIBE_SECRET="local-only-dev-secret-for-localhost-0123456789",
         MAILER_GATEWAY="fake",
     )
     assert mailer_settings(values).mailer_gateway == "fake"
@@ -241,13 +241,13 @@ def test_required_gate_without_service_is_never_active() -> None:
 def test_frozen_desktop_ignores_account_service_url_override() -> None:
     environ = {"CLAIMS_MAILER_ACCOUNT_SERVICE_URL": "https://evil.example.com"}
     assert desktop_account_service_url(environ, frozen=True) == (
-        PLACEHOLDER_ACCOUNT_SERVICE_URL
+        DEFAULT_ACCOUNT_SERVICE_URL
     )
     assert desktop_account_service_url(environ, frozen=False) == (
         "https://evil.example.com"
     )
     assert desktop_account_service_url({}, frozen=False) == (
-        PLACEHOLDER_ACCOUNT_SERVICE_URL
+        DEFAULT_ACCOUNT_SERVICE_URL
     )
     assert (
         desktop_account_service_url(
@@ -322,5 +322,5 @@ def test_settings_clean_identity_still_saves() -> None:
     assert isinstance(result, Ok)
 
 
-def test_desktop_options_default_url_is_placeholder() -> None:
-    assert DesktopOptions().account_service_url == PLACEHOLDER_ACCOUNT_SERVICE_URL
+def test_desktop_options_default_url_is_production() -> None:
+    assert DesktopOptions().account_service_url == DEFAULT_ACCOUNT_SERVICE_URL
