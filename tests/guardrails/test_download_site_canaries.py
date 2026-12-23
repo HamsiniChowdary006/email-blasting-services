@@ -95,6 +95,21 @@ def test_enabling_download_before_repo_private_fails(tmp_path: Path) -> None:
     assert any("Flip the repository private" in failure for failure in failures)
 
 
+def test_support_email_must_be_the_help_mailbox(tmp_path: Path) -> None:
+    root = copied_site(tmp_path)
+    config = root / "site" / "assets" / "config.js"
+    config.write_text(
+        config.read_text(encoding="utf-8").replace(
+            "help@agentsforyou.co", "support@agentsforyou.co"
+        ),
+        encoding="utf-8",
+    )
+
+    failures = download_site.check(root)
+
+    assert any("help@agentsforyou.co" in failure for failure in failures)
+
+
 def test_placeholder_domain_outside_config_fails(tmp_path: Path) -> None:
     root = copied_site(tmp_path)
     support = root / "site" / "support.html"

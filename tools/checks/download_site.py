@@ -145,10 +145,10 @@ def check_config(config_source: str, manifest: dict[str, object]) -> list[str]:
     if not domain:
         failures.append(f"{CONFIG_RELATIVE}:1: Define the site domain here instead.")
         return failures
-    if not config_value(config_source, "supportEmail").endswith(f"@{domain}"):
+    if config_value(config_source, "supportEmail") != f"help@{domain}":
         failures.append(
-            f"{CONFIG_RELATIVE}:1: Derive the support email from the one "
-            "domain constant instead."
+            f"{CONFIG_RELATIVE}:1: Set the support email to help@{domain} "
+            "instead; that is the monitored support mailbox."
         )
     if not config_value(config_source, "downloadBaseUrl").endswith(domain):
         failures.append(
