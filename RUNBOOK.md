@@ -611,3 +611,243 @@ not copied back). After launch, Postgres is the record: restore from
 a Supabase backup instead of switching variables, and rotate the
 database password in Supabase if the connection string was ever
 shared anywhere it should not have been.
+
+## 18. Hosting on Render (account service and download site)
+
+`render.yaml` at the repository root is a Render Blueprint declaring two
+services. This section is the operator procedure for creating them; the
+Blueprint itself deploys nothing until a human creates it in Render and
+fills the dashboard-only values. `make check` verifies the Blueprint
+fields, the env var names, and that no secret value is committed
+(`tools/checks/render_blueprint.py`).
+
+| Service | Render type | What it serves |
+|---------|-------------|----------------|
+| `claims-mailer-accounts` | Web service, Python, Singapore region, free plan | The account and verification service (`python -m service`), health check `GET /healthz` |
+| `claims-mailer-download-site` | Static site, publish path `./site`, no build step | The download site pages with the security headers from `site/_headers` repeated as Blueprint headers |
+
+Build and start for the account service: `pip install .` then
+`python -m service`. `PYTHON_VERSION` is pinned to a full 3.12.x version
+in the Blueprint because the package requires Python `==3.12.*` and
+Render's current default interpreter is newer. Templates and static
+files ship inside the installed package (`[tool.setuptools.package-data]`
+in `pyproject.toml`); without that the admin UI would fail to start.
+Render injects the listen port as `PORT` and routes traffic to it; the
+service binds `SERVICE_HOST=0.0.0.0` and reads `PORT` when
+`SERVICE_PORT` is unset (locally it still defaults to `127.0.0.1:8100`).
+Auto-deploy is off in the Blueprint: deploys are manual in the dashboard
+until the owner turns it on after the first verified deploy.
+
+Health semantics, stated plainly: the account service `GET /healthz`
+returns `{"status": "ok"}` whenever the process is up. It is not a
+database or provider probe. A fresh service reporting ok still proves
+real things, because startup refuses to run on invalid configuration
+and creates the database schema before serving (section 17): config
+valid, database reachable at boot, schema present. It does not prove
+the database is still reachable an hour later, or that OTP email or
+Didit works; the checklist in 18.7 proves those. (The desktop app's
+`/healthz` is a different, richer endpoint; do not confuse them.)
+
+### 18.1 Decisions still open (UNCONFIRMED defaults)
+
+The Blueprint encodes defaults so it can be created, not decisions the
+owner has made. Confirm each before pointing users at the services:
+
+1. **Subdomain names.** `accounts.agentsforyou.co` for the account
+   service (already the desktop app's built-in
+   `DEFAULT_ACCOUNT_SERVICE_URL`) and `downloads.agentsforyou.co` for
+   the download site are UNCONFIRMED config defaults. Custom domains
+   are deliberately not declared in `render.yaml`; `make check` rejects
+   a `domains:` block until the names are confirmed. Note the clash to
+   resolve: `site/assets/config.js` currently points the installer
+   download base URL at `downloads.agentsforyou.co`, and `site/README.md`
+   puts the installer file itself behind that subdomain. If the site
+   pages take `downloads.`, the installer file needs a different home
+   (for example a path under the site, or the root/`www` for pages and
+   `downloads.` kept for the file). Pick one shape, then set DNS (18.5).
+2. **Free plan versus always-on.** Default is Render's free web
+   service: it spins down after about 15 minutes without traffic and
+   the next request waits roughly a minute while it wakes. For one
+   client that means the first signup, login code, licence refresh or
+   Didit webhook after a quiet spell is slow, and a webhook sender
+   with a short timeout may retry (replays are ignored safely,
+   section 16). The upgrade trigger is the first real user who is not
+   us, or the first time a cold start breaks a verification: move the
+   account service to the smallest paid instance (about $7/month,
+   always on) in the dashboard; no code or Blueprint change is needed
+   beyond `plan:`. The static site does not sleep on either plan.
+3. **OTP provider.** Default `SERVICE_OTP_PROVIDER=resend`. The SES
+   alternative is a dashboard env change (18.3), not a code change.
+4. **Retention days.** `SERVICE_IDENTITY_DOCUMENT_RETENTION_DAYS=30`
+   is UNCONFIRMED (section 16); the privacy and verification pages
+   state 30 days, so change setting and pages together.
+5. **Who holds Render and DNS access.** The domain and DNS sit in the
+   co-founder's Spaceship account, and root-domain mail is on Zoho.
+   Creating the Blueprint needs the Render account owner; adding the
+   DNS records in 18.5 needs Spaceship access from the co-founder.
+   Whoever holds `SERVICE_ADMIN_TOKEN` is a verification reviewer
+   (section 16).
+
+### 18.2 Environment variables (names only, no values in git)
+
+Set in the Blueprint (non-secret, committed): `PYTHON_VERSION` (3.12.x),
+`SERVICE_ENV=production`, `SERVICE_HOST=0.0.0.0`,
+`SERVICE_COOKIE_SECURE=true`, `SERVICE_IDENTITY_CHECK_ENABLED=true`,
+`SERVICE_IDENTITY_DOCUMENT_RETENTION_DAYS=30`,
+`SERVICE_OTP_PROVIDER=resend`.
+
+Generated by Render on first sync: `SERVICE_APP_SECRET`
+(`generateValue: true`; nobody needs to know it, and rotating it
+invalidates account tokens and licence signing).
+
+Filled in the Render dashboard only (`sync: false`, prompted at
+Blueprint creation; never in the repository, a chat, or a screenshot):
+
+| Variable | Where the value comes from |
+|----------|----------------------------|
+| `SERVICE_DATABASE_URL` | Supabase session-pooler connection string for project `claims-mailer-accounts`, ending `?sslmode=require` (section 17) |
+| `SERVICE_ADMIN_TOKEN` | Operator-chosen, at least 24 random characters, recorded in a password manager |
+| `SERVICE_OTP_FROM_ADDRESS` | Verified sender for OTP email, for example `codes@accounts.agentsforyou.co` once the name is confirmed |
+| `SERVICE_OTP_API_KEY` | Resend API key (only while the provider is `resend`) |
+| `SERVICE_DIDIT_API_KEY` | Didit application API key (section 16) |
+| `SERVICE_DIDIT_WORKFLOW_ID` | Didit workflow UUID (section 16) |
+| `SERVICE_DIDIT_WEBHOOK_SECRET` | Signing secret of the Didit webhook destination (18.4) |
+
+Optional, dashboard only: `SERVICE_DIDIT_CALLBACK_URL` (page Didit
+redirects to after the hosted flow) and `SERVICE_PRODUCT_NAME`.
+Do not set `SERVICE_DATABASE_PATH` on Render: setting it alongside
+`SERVICE_DATABASE_URL` is a startup error, and the local SQLite file
+would not survive a redeploy anyway. Do not set `SERVICE_PORT`;
+Render's injected `PORT` is the port it routes to.
+
+Production startup refuses placeholder secrets, `dev`/`fake` OTP, and
+insecure cookies, and with identity checks on it refuses to start
+while any Didit value is missing. So create the Didit application,
+workflow and webhook destination (18.4) before the first deploy, or
+temporarily set `SERVICE_IDENTITY_CHECK_ENABLED=false` in the
+dashboard for a first boot and turn it back on once Didit exists.
+
+### 18.3 OTP provider: Resend default, SES alternative
+
+Resend: verify the sending domain in Resend (it shows DKIM/SPF DNS
+records to add at Spaceship; these are new records on the sending
+subdomain, not edits to the Zoho root records), then set
+`SERVICE_OTP_API_KEY` and `SERVICE_OTP_FROM_ADDRESS`. SES instead: set
+`SERVICE_OTP_PROVIDER=ses`, `SERVICE_OTP_FROM_ADDRESS` to a verified
+SES identity, `SERVICE_OTP_REGION` (for example `ap-south-1`), and
+both `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` for a
+least-privilege IAM user in our own AWS account; remove the Resend
+key. Either way the sender must be verified before the first code is
+requested, and an SES sandbox account can only email verified
+recipients until production access is granted (section 14).
+
+### 18.4 Didit webhook registration
+
+In Didit, create the webhook destination for `status.updated` events
+pointing at `https://<account-service-host>/webhooks/didit` — the
+Render `onrender.com` hostname first, then the confirmed custom
+domain once DNS is live. Copy its signing secret into
+`SERVICE_DIDIT_WEBHOOK_SECRET` in the dashboard; the receiver verifies
+the HMAC signature and timestamp window, ignores replayed event ids,
+and refuses everything while no secret is configured (section 16).
+Changing the hostname later means updating this destination, or
+verification results stop arriving.
+
+### 18.5 Custom domains and DNS (Spaceship, co-founder access)
+
+Only after the names in 18.1 are confirmed:
+
+1. In Render, open each service, Settings, Custom Domains, and add the
+   hostname (`accounts.` for the account service, the chosen site
+   hostname for the static site). Render shows the exact DNS target
+   for each and provisions the TLS certificate once DNS resolves.
+2. In Spaceship DNS for `agentsforyou.co` (co-founder's account; get
+   access or have him add the records), add one record per hostname
+   exactly as Render shows it. For a subdomain this is a `CNAME`
+   record: host `accounts`, value the Render target hostname Render
+   displays for that service. Same shape for the site hostname. Use
+   the targets from the dashboard at that moment; do not copy targets
+   from this file or from another service.
+3. Do not touch the root-domain records: Zoho mail (MX, SPF, DKIM,
+   DMARC on the root) and the existing `send.` SES records stay as
+   they are. These steps only add new subdomain CNAMEs. If a record
+   for the same host already exists, stop and resolve that first
+   instead of adding a second one.
+4. Wait for Render to show the domain verified and the certificate
+   issued, then re-run the 18.7 checklist against the custom domain,
+   update the Didit webhook destination (18.4), and confirm the
+   desktop app's built-in account URL matches the final hostname
+   before any installer is handed out.
+
+### 18.6 Download site shape
+
+The Blueprint's static service publishes `site/` as-is; the security
+headers are declared in the Blueprint because Render does not read
+`site/_headers` (that file is for the Cloudflare Pages shape in
+`site/README.md`, which remains an undecided alternative — pick one
+host for the pages, not both). The installer file is never committed
+and is not served from this repository on either shape; where it
+lives is part of the 18.1 naming decision. Publishing the site does
+not enable the download: the gate in `site/assets/config.js`,
+`site/release-manifest.json` and `docs/RELEASE_CHECKLIST.md` (private
+repository first) still applies, and `make check` enforces it.
+
+### 18.7 First-deploy verification checklist
+
+In order, against the `onrender.com` hostnames first, then again
+against the custom domains:
+
+1. Create the Blueprint from this repository in Render, fill every
+   `sync: false` value (18.2), and deploy both services manually.
+2. Account service logs show a clean start (no configuration error
+   naming a variable), and `GET /healthz` returns `{"status": "ok"}`.
+   Remember the free plan sleeps: the first request after 15 quiet
+   minutes taking about a minute is expected, not a failure.
+3. Schema creation: the Supabase table editor shows `accounts`,
+   `otp_challenges`, `documents`, `audit_log`, `identity_sessions`,
+   `identity_attempts`, `webhook_events` and `licenses` (section 17).
+4. Signup and OTP: sign up a test account from the desktop app (or
+   the API), confirm the code arrives by email from the configured
+   sender, and verify the email. Check spam before blaming the
+   provider; codes expire after 10 minutes.
+5. Didit sandbox session: start the identity check for the test
+   account, complete the hosted flow in the Didit sandbox, and
+   confirm the account state moves without manual database edits.
+6. Webhook replay: resend the same Didit webhook event (Didit
+   dashboard resend, or a captured signed payload) and confirm the
+   audit log shows no second transition.
+7. Licence: with the test account approved, confirm the desktop app
+   receives a licence and sending unlocks; suspend the account in
+   `/admin` and confirm it locks again.
+8. Download site: pages load over HTTPS, the security headers are
+   present (`curl -I`), terms and privacy pages are reachable, and
+   the download button is still disabled while the release gate is
+   closed.
+9. Admin: sign in at `/admin` with `SERVICE_ADMIN_TOKEN`, confirm
+   the review queue and audit log render, and confirm there is no
+   test-mode banner (the OTP provider is a real one).
+
+### 18.8 Rollback and operations
+
+- Bad deploy: in Render, roll back the account service to the
+  previous deploy (free plan keeps only the most recent few), or
+  redeploy the last known-good commit. The database is not rolled
+  back with the code; schema changes are additive, so older code
+  keeps working against a newer schema (section 17).
+- Bad configuration: fix the env var in the dashboard and redeploy;
+  startup errors name the variable. Rotating `SERVICE_ADMIN_TOKEN`
+  takes effect on redeploy and signs out admin sessions. Rotating
+  `SERVICE_APP_SECRET` or the Didit webhook secret must be paired
+  with the matching change on the other side (18.4).
+- Before real accounts exist, unsetting `SERVICE_DATABASE_URL`
+  returns the service to a local SQLite file for debugging; after
+  launch Postgres is the record and rollback means a Supabase
+  restore, not a variable change (section 17).
+- Document purge: `POST /admin/documents/purge` deletes decided
+  accounts' uploaded documents past the retention period (section
+  16). Nothing on Render runs it on a schedule yet; run it manually
+  from `/admin` until a scheduled job is added, and check the audit
+  log entry each run writes.
+- Watch the free-plan limits (instance hours, bandwidth, build
+  minutes) in the Render dashboard; hitting one suspends the service
+  until the month resets or the plan is upgraded (18.1).

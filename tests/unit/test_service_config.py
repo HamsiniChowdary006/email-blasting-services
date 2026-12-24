@@ -3,6 +3,8 @@ import pytest
 from service.config import ServiceConfigurationError, settings_from_mapping
 
 FROM_ADDRESS = "codes@accounts.example.com"
+HOST_INJECTED_PORT = 10000
+LOCAL_SERVICE_PORT = 8100
 
 
 def base_values() -> dict[str, str]:
@@ -119,3 +121,20 @@ def test_non_delivering_providers_refuse_non_loopback_bind(
     }
     with pytest.raises(ServiceConfigurationError, match="loopback"):
         settings_from_mapping(values)
+
+
+def test_host_injected_port_is_used_when_service_port_is_unset() -> None:
+    settings = settings_from_mapping({**base_values(), "PORT": "10000"})
+    assert settings.port == HOST_INJECTED_PORT
+
+
+def test_service_port_wins_over_host_injected_port() -> None:
+    settings = settings_from_mapping(
+        {**base_values(), "SERVICE_PORT": "8100", "PORT": "10000"}
+    )
+    assert settings.port == LOCAL_SERVICE_PORT
+
+
+def test_invalid_host_injected_port_names_port_in_the_error() -> None:
+    with pytest.raises(ServiceConfigurationError, match="PORT: Use a number"):
+        settings_from_mapping({**base_values(), "PORT": "not-a-port"})

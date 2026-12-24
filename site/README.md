@@ -39,3 +39,14 @@ python -m http.server --directory site 8000
 
 Then open <http://127.0.0.1:8000/>. The download stays disabled in
 preview, exactly as it does before launch.
+
+## Render alternative (undecided)
+
+`render.yaml` at the repository root also declares this directory as a
+Render static site (publish path `./site`, no build step, security
+headers declared in the Blueprint because Render does not read
+`_headers`). That is a prepared alternative to the Cloudflare Pages
+shape above, not a decided replacement: the owner picks one host for
+the pages, and the installer file's home depends on the still
+unconfirmed subdomain names. See RUNBOOK section 18. Either way the
+download gate above applies unchanged.

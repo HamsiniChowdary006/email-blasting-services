@@ -506,3 +506,26 @@ statements between server connections safely. Schema creation and
 additive column migrations run idempotently at startup in one
 transaction on both backends. Operator steps are in RUNBOOK
 section 17.
+
+### 18.11 Hosting (ADR-25)
+
+The hosted shape is a Render Blueprint (`render.yaml`): the account
+service as a Python web service in the Singapore region on the free
+plan (`pip install .`, `python -m service`, health check
+`GET /healthz`), and the download site as a static service publishing
+`site/` with Blueprint-declared security headers, an alternative to
+the Cloudflare Pages shape that the owner has not decided between.
+Only non-secret configuration is committed, including a full 3.12.x
+`PYTHON_VERSION` pin; secrets are dashboard-only `sync: false` values
+or Render-generated, and `tools/checks/render_blueprint.py` enforces
+the fields, env names, secret handling and the absence of custom
+domains while the `accounts.`/`downloads.` names are unconfirmed. The
+service binds `0.0.0.0` and reads the host-injected `PORT` when
+`SERVICE_PORT` is unset; package data in `pyproject.toml` ships
+templates and static files in the installed package. The free plan
+sleeps after about 15 idle minutes (roughly a minute to wake); the
+recorded upgrade trigger is the first real external user, to the
+smallest always-on instance at about $7/month. `/healthz` is process
+liveness only: startup proves configuration and schema creation, and
+RUNBOOK section 18 carries the env table, DNS procedure, Didit
+webhook registration, first-deploy checklist and rollback.

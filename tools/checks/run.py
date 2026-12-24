@@ -15,6 +15,7 @@ from tools.checks import (
     limits,
     no_comments,
     no_safe_filter,
+    render_blueprint,
     secret_fixtures,
     single_send_site,
     sql_literals,
@@ -36,6 +37,7 @@ CHECKS: tuple[Callable[[Path], list[str]], ...] = (
     daily_cap.check,
     light_default_theme.check,
     header_navigation.check,
+    render_blueprint.check,
     secret_fixtures.check,
 )
 
