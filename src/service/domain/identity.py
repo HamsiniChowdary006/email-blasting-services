@@ -1,4 +1,4 @@
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from enum import Enum
 
@@ -11,12 +11,14 @@ class IdentitySessionState(Enum):
     PASSED = "passed"
     FAILED = "failed"
     EXPIRED = "expired"
+    IN_REVIEW = "in_review"
 
 
 class IdentityDecision(Enum):
     PASSED = "passed"
     FAILED = "failed"
     EXPIRED = "expired"
+    IN_REVIEW = "in_review"
 
 
 class IdentityDocumentType(Enum):
@@ -38,13 +40,17 @@ TERMINAL_STATES = frozenset(
         IdentitySessionState.PASSED,
         IdentitySessionState.FAILED,
         IdentitySessionState.EXPIRED,
+        IdentitySessionState.IN_REVIEW,
     }
 )
+
+MAX_IDENTITY_ATTEMPTS = 3
 
 STATE_FOR_DECISION = {
     IdentityDecision.PASSED: IdentitySessionState.PASSED,
     IdentityDecision.FAILED: IdentitySessionState.FAILED,
     IdentityDecision.EXPIRED: IdentitySessionState.EXPIRED,
+    IdentityDecision.IN_REVIEW: IdentitySessionState.IN_REVIEW,
 }
 
 
@@ -58,6 +64,10 @@ class IdentitySession:
     created_at: datetime | None
     expires_at: datetime | None
     decided_at: datetime | None
+    attempt_number: int = 0
+    failure_reasons: tuple[str, ...] = ()
+    duplicate_identity: bool = False
+    identity_fingerprint: str | None = field(default=None, repr=False)
 
     @classmethod
     def not_started(cls, account_id: AccountId) -> "IdentitySession":
@@ -93,6 +103,21 @@ class IdentityOutcome:
     document_type: IdentityDocumentType | None
     name_match: IdentityNameMatch | None
     decided_at: datetime
+    failure_reasons: tuple[str, ...] = ()
+    duplicate_identity: bool = False
+    identity_fingerprint: str | None = field(default=None, repr=False)
+
+
+@dataclass(frozen=True)
+class IdentityAttempt:
+    account_id: AccountId
+    attempt_number: int
+    provider_session_id: str
+    state: IdentitySessionState
+    failure_reasons: tuple[str, ...]
+    duplicate_identity: bool
+    created_at: datetime
+    decided_at: datetime | None
 
 
 @dataclass(frozen=True)
@@ -143,6 +168,9 @@ def apply_outcome(
             session,
             state=IdentitySessionState.EXPIRED,
             decided_at=session.expires_at,
+            failure_reasons=outcome.failure_reasons,
+            duplicate_identity=outcome.duplicate_identity,
+            identity_fingerprint=outcome.identity_fingerprint,
         )
     return replace(
         session,
@@ -150,6 +178,9 @@ def apply_outcome(
         document_type=outcome.document_type,
         name_match=outcome.name_match,
         decided_at=outcome.decided_at,
+        failure_reasons=outcome.failure_reasons,
+        duplicate_identity=outcome.duplicate_identity,
+        identity_fingerprint=outcome.identity_fingerprint,
     )
 
 

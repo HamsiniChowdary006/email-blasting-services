@@ -1,5 +1,6 @@
 import hashlib
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 
 from mailer.domain.errors import Err, Ok, Result
 from service.application.accounts import audit, failure, must_get
@@ -113,11 +114,15 @@ def upload_document(
 def validate_upload(
     deps: ServiceDeps, account: Account, upload: DocumentUpload
 ) -> Err[Failure] | None:
-    if account.status is not AccountStatus.PENDING_REVIEW:
+    if account.status not in (
+        AccountStatus.PENDING_REVIEW,
+        AccountStatus.VERIFICATION_PENDING,
+        AccountStatus.HUMAN_REVIEW,
+    ):
         return failure(
             FailureKind.FORBIDDEN,
             "not_in_review",
-            "Documents are accepted only during manual review.",
+            "Documents are accepted only during verification.",
         )
     if upload.content_type not in ALLOWED_CONTENT_TYPES:
         return failure(
@@ -145,12 +150,15 @@ def safe_filename(filename: str) -> str:
 
 
 def review_queue(deps: ServiceDeps) -> tuple[ReviewQueueItem, ...]:
-    accounts = deps.accounts.list_by_status(AccountStatus.PENDING_REVIEW)
+    accounts = deps.accounts.list_by_status(
+        AccountStatus.HUMAN_REVIEW
+    ) + deps.accounts.list_by_status(AccountStatus.PENDING_REVIEW)
     return tuple(
         ReviewQueueItem(
             account,
             deps.documents.list_for_account(account.id),
             current_identity_session(deps, account.id),
+            deps.identity_sessions.list_attempts(account.id),
         )
         for account in accounts
     )
@@ -167,19 +175,34 @@ def decide_review(
     account = deps.accounts.get(account_id)
     if account is None:
         return failure(FailureKind.NOT_FOUND, "account_not_found", "No such account.")
-    if account.status is not AccountStatus.PENDING_REVIEW:
+    if account.status not in (
+        AccountStatus.PENDING_REVIEW,
+        AccountStatus.HUMAN_REVIEW,
+    ):
         return failure(FailureKind.CONFLICT, "not_in_review", "Not awaiting review.")
     blocked = approval_blocked(deps, account, approve)
     if blocked is not None:
         return blocked
     now = deps.clock.now()
-    status = AccountStatus.APPROVED if approve else AccountStatus.REJECTED
+    status = decided_status(account, approve)
     reason = f"manual_review:{note.strip()[:200]}"
     deps.accounts.set_status(account.id, status, reason, now)
+    if status is AccountStatus.PERMANENTLY_BANNED:
+        deps.licenses.revoke_all_for_account(account.id, now)
     updated = must_get(deps, account.id)
     action = "review_approved" if approve else "review_rejected"
     audit(deps, updated, "admin", action, reason)
+    if status is AccountStatus.PERMANENTLY_BANNED:
+        audit(deps, updated, "admin", "account_permanently_banned", reason)
     return Ok(updated)
+
+
+def decided_status(account: Account, approve: bool) -> AccountStatus:
+    if approve:
+        return AccountStatus.APPROVED
+    if account.status is AccountStatus.HUMAN_REVIEW:
+        return AccountStatus.PERMANENTLY_BANNED
+    return AccountStatus.REJECTED
 
 
 def approval_blocked(
@@ -193,6 +216,8 @@ def approval_blocked(
             "verification_incomplete",
             "Email and domain proof must both be verified before approval.",
         )
+    if account.status is AccountStatus.HUMAN_REVIEW:
+        return None
     missing = missing_kinds(deps, account)
     if missing:
         names = ",".join(sorted(kind.value for kind in missing))
@@ -273,7 +298,8 @@ def admin_overview(deps: ServiceDeps) -> AdminOverview:
     rows = tuple(admin_row(deps, account) for account in deps.accounts.list_all())
     return AdminOverview(
         rows=rows,
-        review_count=count_status(rows, AccountStatus.PENDING_REVIEW),
+        review_count=count_status(rows, AccountStatus.PENDING_REVIEW)
+        + count_status(rows, AccountStatus.HUMAN_REVIEW),
         approved_count=count_status(rows, AccountStatus.APPROVED),
         suspended_count=count_status(rows, AccountStatus.SUSPENDED),
     )
@@ -307,3 +333,44 @@ def audit_admin(deps: ServiceDeps, action: str, detail: str) -> None:
     deps.audit.append(
         AuditRecord(None, deps.clock.now(), "admin", action, detail[:200])
     )
+
+
+DECIDED_STATUSES = frozenset(
+    {
+        AccountStatus.APPROVED,
+        AccountStatus.REJECTED,
+        AccountStatus.PERMANENTLY_BANNED,
+        AccountStatus.SUSPENDED,
+    }
+)
+
+
+def purge_expired_documents(deps: ServiceDeps) -> int:
+    cutoff = deps.clock.now() - timedelta(
+        days=deps.config.identity_document_retention_days
+    )
+    purged = 0
+    for account in deps.accounts.list_all():
+        purged += purge_account_documents(deps, account, cutoff)
+    return purged
+
+
+def purge_account_documents(
+    deps: ServiceDeps, account: Account, cutoff: datetime
+) -> int:
+    if account.status not in DECIDED_STATUSES:
+        return 0
+    documents = deps.documents.list_for_account(account.id)
+    if not documents or any(doc.uploaded_at > cutoff for doc in documents):
+        return 0
+    deleted = deps.documents.delete_for_account(account.id)
+    if deleted:
+        audit(
+            deps,
+            account,
+            "admin",
+            "documents_purged",
+            f"count={deleted} retention_days="
+            f"{deps.config.identity_document_retention_days}",
+        )
+    return deleted

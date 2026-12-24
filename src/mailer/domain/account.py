@@ -40,9 +40,24 @@ REQUIRED_DOCUMENTS: tuple[tuple[str, str], ...] = (
 class AccountStatus(str, Enum):
     PENDING_EMAIL = "pending_email"
     PENDING_REVIEW = "pending_review"
+    VERIFICATION_PENDING = "verification_pending"
+    HUMAN_REVIEW = "human_review"
     APPROVED = "approved"
     REJECTED = "rejected"
+    PERMANENTLY_BANNED = "permanently_banned"
     SUSPENDED = "suspended"
+
+
+REJECTED_STATUSES = frozenset(
+    {AccountStatus.REJECTED, AccountStatus.PERMANENTLY_BANNED}
+)
+WAITING_STATUSES = frozenset(
+    {
+        AccountStatus.PENDING_REVIEW,
+        AccountStatus.VERIFICATION_PENDING,
+        AccountStatus.HUMAN_REVIEW,
+    }
+)
 
 
 class AccountServiceErrorKind(str, Enum):

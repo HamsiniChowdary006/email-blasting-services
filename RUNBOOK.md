@@ -463,12 +463,18 @@ itself. Codes expire after 10 minutes (`otp_expiry_minutes`).
 
 The account service has a server-rendered admin area for the owner:
 dashboard, all accounts with verification/risk/licence state, the
-grey-zone review queue (document metadata, approve/reject with a
-required review note), suspend/reactivate, and the audit log. Every
-decision goes through the same use cases as the JSON admin API, so
-approval still needs verified email, domain proof and all four
-documents (open each from the queue before deciding; viewing is
-audit-logged) and every action is audit-logged. Nobody is pre-approved, including the original client.
+review queue (grey-zone accounts plus the hidden human-review queue:
+document metadata, identity attempt history with provider failure
+reasons, duplicate-identity flag, approve/reject with a required
+review note), suspend/reactivate, and the audit log. Every decision
+goes through the same use cases as the JSON admin API. Grey-zone
+approval needs verified email, domain proof and all four documents
+(open each from the queue before deciding; viewing is audit-logged);
+human-review approval needs verified email and domain proof, and
+rejecting a human-review account permanently bans that identity.
+Applicants only ever see a generic verification-in-progress state.
+Every action is audit-logged. Nobody is pre-approved, including the
+original client.
 
 - Sign in at `/admin` with the `SERVICE_ADMIN_TOKEN` value. The token
   is compared in constant time, sign-in is rate-limited, the session
@@ -490,3 +496,51 @@ audit-logged) and every action is audit-logged. Nobody is pre-approved, includin
   insecure cookies even on a loopback bind behind a reverse proxy. The JSON admin API
   (`/admin/login`, `/admin/review-queue`, ...) is unchanged for
   scripting.
+
+
+## 16. Identity verification (Didit) and hidden human review
+
+Flow: register, email OTP, then Didit identity verification (ID
+document plus liveness), at most 3 attempts per account counted on
+the server. A pass with a matching name approves the account once
+email and domain proof are also verified (grey-zone accounts still
+need the business documents and an admin decision). The third failed
+attempt, a provider duplicate-identity flag, the same identity
+document fingerprint as another account, a name mismatch, or a
+provider "In Review" result moves the account silently into the
+hidden human-review queue in section 15; the applicant sees only
+"verification in progress" and sending stays locked. Approving there
+verifies the account; rejecting permanently bans the identity, which
+cannot re-register with the same email or the same document.
+
+Setup, in order:
+
+1. In Didit, create the application and a workflow with ID document
+   verification, liveness, face match, and duplicate-face detection
+   routed to Review. Note the workflow UUID.
+2. Create a webhook destination for `status.updated` events pointing
+   at `https://<account-service>/webhooks/didit` and copy its signing
+   secret. The receiver verifies the HMAC signature
+   (`X-Signature-V2` canonical JSON or `X-Signature` raw body) and a
+   300-second timestamp window, ignores replayed `event_id` values,
+   and refuses everything while no secret is configured.
+3. Set `SERVICE_IDENTITY_CHECK_ENABLED=true`,
+   `SERVICE_DIDIT_API_KEY`, `SERVICE_DIDIT_WORKFLOW_ID`,
+   `SERVICE_DIDIT_WEBHOOK_SECRET` (and optionally
+   `SERVICE_DIDIT_CALLBACK_URL`) in the service environment only.
+   Never put these in the desktop app or the repository. With
+   `SERVICE_ENV=production` the service refuses to start if identity
+   checks are on and any Didit value is missing or a placeholder; in
+   development an unconfigured Didit falls back to manual review.
+4. Test in the Didit sandbox first: one approved session, one
+   declined session repeated to the third attempt (account appears
+   in the hidden queue, applicant still sees "in progress"), and a
+   replayed webhook (ignored, no second transition in the audit log).
+
+Only minimal identity data is stored: session id, decision, document
+type, name-match result, failure-reason codes, duplicate flag, an
+HMAC fingerprint of the document number, and timestamps. ID images
+and biometrics stay with Didit. Uploaded review documents for decided
+accounts are deleted by `POST /admin/documents/purge` once older
+than `SERVICE_IDENTITY_DOCUMENT_RETENTION_DAYS` (default 30 days,
+owner to confirm); run it on a schedule in production hosting.

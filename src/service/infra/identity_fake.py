@@ -1,3 +1,4 @@
+from dataclasses import dataclass, field
 from datetime import timedelta
 
 from mailer.domain.errors import Err, Ok, Result
@@ -13,6 +14,15 @@ from service.domain.identity import (
 )
 
 DEFAULT_TTL_MINUTES = 60
+
+
+@dataclass(frozen=True)
+class ScriptedIdentityDetails:
+    document_type: IdentityDocumentType | None = IdentityDocumentType.PASSPORT
+    name_match: IdentityNameMatch | None = IdentityNameMatch.MATCH
+    failure_reasons: tuple[str, ...] = ()
+    duplicate_identity: bool = False
+    identity_fingerprint: str | None = field(default=None, repr=False)
 
 
 class FakeIdentityProvider:
@@ -42,7 +52,7 @@ class FakeIdentityProvider:
         )
 
     def fetch_outcome(
-        self, provider_session_id: str
+        self, provider_session_id: str, expected_name: str = ""
     ) -> Result[IdentityOutcome | None, IdentityProviderError]:
         if self.fetch_error is not None:
             return Err(self.fetch_error)
@@ -52,15 +62,18 @@ class FakeIdentityProvider:
         self,
         provider_session_id: str,
         decision: IdentityDecision,
-        document_type: IdentityDocumentType | None = IdentityDocumentType.PASSPORT,
-        name_match: IdentityNameMatch | None = IdentityNameMatch.MATCH,
+        details: ScriptedIdentityDetails | None = None,
     ) -> IdentityOutcome:
+        scripted = details or ScriptedIdentityDetails()
         outcome = IdentityOutcome(
             provider_session_id,
             decision,
-            document_type,
-            name_match,
+            scripted.document_type,
+            scripted.name_match,
             self.clock.now(),
+            scripted.failure_reasons,
+            scripted.duplicate_identity,
+            scripted.identity_fingerprint,
         )
         self.outcomes[provider_session_id] = outcome
         return outcome

@@ -1,10 +1,19 @@
-from dataclasses import dataclass
+import hashlib
+import hmac
+from dataclasses import dataclass, replace
 
 from mailer.domain.errors import Err, Ok, Result
-from service.application.accounts import audit, failure
+from service.application.accounts import (
+    approve_if_identity_passed,
+    audit,
+    failure,
+    must_get,
+)
 from service.application.types import Failure, FailureKind, ServiceDeps
 from service.domain.identity import (
+    MAX_IDENTITY_ATTEMPTS,
     IdentityCheckRequest,
+    IdentityNameMatch,
     IdentityOutcome,
     IdentitySession,
     IdentitySessionState,
@@ -19,6 +28,13 @@ from service.domain.records import (
     AccountId,
     AccountStatus,
     DocumentKind,
+)
+
+STARTABLE_STATUSES = frozenset(
+    {AccountStatus.PENDING_REVIEW, AccountStatus.VERIFICATION_PENDING}
+)
+HIDDEN_STATUSES = frozenset(
+    {AccountStatus.HUMAN_REVIEW, AccountStatus.PERMANENTLY_BANNED}
 )
 
 
@@ -37,9 +53,11 @@ def current_identity_session(
     current = expire_if_stale(stored, deps.clock.now())
     if current is not stored:
         deps.identity_sessions.save(current)
+        deps.identity_sessions.record_attempt(current)
         account = deps.accounts.get(account_id)
         if account is not None:
             audit(deps, account, "system", "identity_check_expired", "state=expired")
+            route_after_outcome(deps, account, current)
     return current
 
 
@@ -63,7 +81,7 @@ def start_identity_check(
     blocked = start_blocked(deps, account_id)
     if isinstance(blocked, Err):
         return blocked
-    account, current = blocked.value
+    account = blocked.value
     provider = deps.identity_provider
     if provider is None:
         return provider_unavailable()
@@ -74,6 +92,9 @@ def start_identity_check(
             deps, account, "system", "identity_check_start_failed", started.error.code
         )
         return provider_unavailable()
+    attempt = deps.accounts.increment_verification_attempts(
+        account.id, deps.clock.now()
+    )
     session = IdentitySession(
         account.id,
         started.value.provider_session_id,
@@ -83,40 +104,80 @@ def start_identity_check(
         deps.clock.now(),
         started.value.expires_at,
         None,
+        attempt,
     )
     deps.identity_sessions.save(session)
-    audit(deps, account, "account", "identity_check_started", "state=pending")
+    deps.identity_sessions.record_attempt(session)
+    audit(
+        deps,
+        account,
+        "account",
+        "identity_check_started",
+        f"state=pending attempt={attempt}",
+    )
     return Ok(StartedIdentityCheck(session, started.value.start_url))
 
 
-def start_blocked(
-    deps: ServiceDeps, account_id: AccountId
-) -> Result[tuple[Account, IdentitySession], Failure]:
+def start_blocked(deps: ServiceDeps, account_id: AccountId) -> Result[Account, Failure]:
     if not deps.config.identity_check_enabled:
         return identity_check_disabled()
     account = deps.accounts.get(account_id)
     if account is None:
         return failure(FailureKind.NOT_FOUND, "account_not_found", "No such account.")
-    if account.status is not AccountStatus.PENDING_REVIEW:
+    blocked = account_start_blocked(deps, account)
+    if blocked is not None:
+        return blocked
+    current = current_identity_session(deps, account.id)
+    account = must_get(deps, account.id)
+    if account.status in HIDDEN_STATUSES:
+        return verification_in_progress()
+    blocked = session_start_blocked(current)
+    if blocked is not None:
+        return blocked
+    return Ok(account)
+
+
+def account_start_blocked(deps: ServiceDeps, account: Account) -> Err[Failure] | None:
+    if account.status in HIDDEN_STATUSES or account.duplicate_identity:
+        return verification_in_progress()
+    if account.status not in STARTABLE_STATUSES:
         return failure(
             FailureKind.CONFLICT,
             "not_in_review",
-            "Identity checks apply only to accounts in manual review.",
+            "Identity checks apply only to accounts awaiting verification.",
         )
-    current = current_identity_session(deps, account.id)
-    if current.state is IdentitySessionState.PENDING:
+    if not account.email_verified:
+        return failure(
+            FailureKind.FORBIDDEN, "email_not_verified", "Verify email first."
+        )
+    if account.verification_attempts >= MAX_IDENTITY_ATTEMPTS:
+        move_to_human_review(deps, account, "attempts_exhausted")
+        return verification_in_progress()
+    return None
+
+
+def session_start_blocked(session: IdentitySession) -> Err[Failure] | None:
+    if session.state is IdentitySessionState.PENDING:
         return failure(
             FailureKind.CONFLICT,
             "identity_check_in_progress",
             "An identity check is already in progress for this account.",
         )
-    if not can_start(current.state):
+    if not can_start(session.state):
         return failure(
             FailureKind.CONFLICT,
             "identity_check_already_passed",
             "This account already passed its identity check.",
         )
-    return Ok((account, current))
+    return None
+
+
+def verification_in_progress() -> Err[Failure]:
+    return failure(
+        FailureKind.CONFLICT,
+        "verification_in_progress",
+        "Verification is in progress.",
+    )
 
 
 def record_identity_outcome(
@@ -149,7 +210,9 @@ def record_identity_outcome(
         )
     if updated is stored:
         return Ok(stored)
+    updated = with_stored_fingerprint(deps, updated)
     deps.identity_sessions.save(updated)
+    deps.identity_sessions.record_attempt(updated)
     if account is not None:
         audit(
             deps,
@@ -158,13 +221,100 @@ def record_identity_outcome(
             f"identity_check_{updated.state.value}",
             outcome_detail(updated),
         )
+        route_after_outcome(deps, account, updated)
     return Ok(updated)
+
+
+def with_stored_fingerprint(
+    deps: ServiceDeps, session: IdentitySession
+) -> IdentitySession:
+    if session.identity_fingerprint is None:
+        return session
+    return replace(session, identity_fingerprint=stored_fingerprint(deps, session))
+
+
+def stored_fingerprint(deps: ServiceDeps, session: IdentitySession) -> str:
+    key = hashlib.sha256(
+        b"account-service:fingerprint:" + deps.config.app_secret
+    ).digest()
+    message = str(session.identity_fingerprint).encode()
+    return hmac.new(key, message, hashlib.sha256).hexdigest()
+
+
+def route_after_outcome(
+    deps: ServiceDeps, account: Account, session: IdentitySession
+) -> None:
+    duplicate = mark_identity(deps, account, session)
+    account = must_get(deps, account.id)
+    if account.status not in STARTABLE_STATUSES:
+        return
+    if duplicate:
+        audit(deps, account, "system", "duplicate_identity_flagged", "provider_flag")
+        move_to_human_review(deps, account, "duplicate_identity")
+        return
+    if session.state is IdentitySessionState.IN_REVIEW:
+        move_to_human_review(deps, account, "provider_review")
+        return
+    if session.state is IdentitySessionState.PASSED:
+        route_after_pass(deps, account, session)
+        return
+    if account.verification_attempts >= MAX_IDENTITY_ATTEMPTS:
+        move_to_human_review(deps, account, "attempts_exhausted")
+
+
+def route_after_pass(
+    deps: ServiceDeps, account: Account, session: IdentitySession
+) -> None:
+    if session.name_match is IdentityNameMatch.MATCH:
+        approve_if_identity_passed(deps, account)
+        return
+    if account.status is AccountStatus.VERIFICATION_PENDING:
+        move_to_human_review(deps, account, "name_not_matched")
+
+
+def mark_identity(
+    deps: ServiceDeps, account: Account, session: IdentitySession
+) -> bool:
+    fingerprint = session.identity_fingerprint
+    other = (
+        deps.accounts.account_with_fingerprint(fingerprint)
+        if fingerprint is not None
+        else None
+    )
+    duplicate = session.duplicate_identity or (
+        other is not None and other.id != account.id
+    )
+    if fingerprint is not None or duplicate:
+        deps.accounts.set_identity_markers(
+            account.id,
+            fingerprint or account.identity_fingerprint,
+            duplicate or account.duplicate_identity,
+            deps.clock.now(),
+        )
+    return duplicate
+
+
+def move_to_human_review(deps: ServiceDeps, account: Account, reason: str) -> None:
+    if account.status not in STARTABLE_STATUSES:
+        return
+    deps.accounts.set_status(
+        account.id,
+        AccountStatus.HUMAN_REVIEW,
+        f"human_review:{reason}",
+        deps.clock.now(),
+    )
+    updated = must_get(deps, account.id)
+    audit(deps, updated, "system", "verification_human_review", f"reason={reason}")
 
 
 def outcome_detail(session: IdentitySession) -> str:
     document = session.document_type.value if session.document_type else "unknown"
     name_match = session.name_match.value if session.name_match else "unknown"
-    return f"document_type={document} name_match={name_match}"
+    reasons = ",".join(session.failure_reasons) or "none"
+    return (
+        f"document_type={document} name_match={name_match} "
+        f"attempt={session.attempt_number} reasons={reasons}"
+    )
 
 
 def refresh_identity_check(
@@ -173,13 +323,13 @@ def refresh_identity_check(
     ready = refresh_ready(deps, account_id)
     if isinstance(ready, Err):
         return ready
-    current = ready.value
+    current, account = ready.value
     if current.state is not IdentitySessionState.PENDING:
         return Ok(current)
     provider = deps.identity_provider
     if provider is None or current.provider_session_id is None:
         return provider_unavailable()
-    fetched = provider.fetch_outcome(current.provider_session_id)
+    fetched = provider.fetch_outcome(current.provider_session_id, account.name)
     if isinstance(fetched, Err):
         return provider_unavailable()
     if fetched.value is None:
@@ -189,19 +339,20 @@ def refresh_identity_check(
 
 def refresh_ready(
     deps: ServiceDeps, account_id: AccountId
-) -> Result[IdentitySession, Failure]:
+) -> Result[tuple[IdentitySession, Account], Failure]:
     if not deps.config.identity_check_enabled:
         return identity_check_disabled()
-    if deps.accounts.get(account_id) is None:
+    account = deps.accounts.get(account_id)
+    if account is None:
         return failure(FailureKind.NOT_FOUND, "account_not_found", "No such account.")
-    return Ok(current_identity_session(deps, account_id))
+    return Ok((current_identity_session(deps, account_id), account))
 
 
 def identity_check_disabled() -> Err[Failure]:
     return failure(
         FailureKind.FORBIDDEN,
         "identity_check_disabled",
-        "Identity checks are switched off; manual review applies.",
+        "Identity checks are not available yet.",
     )
 
 
@@ -209,19 +360,20 @@ def provider_unavailable() -> Err[Failure]:
     return failure(
         FailureKind.UNAVAILABLE,
         "identity_provider_unavailable",
-        "Identity checks are not available yet; manual review continues.",
+        "Identity checks are not available yet.",
     )
 
 
 def identity_label(deps: ServiceDeps, session: IdentitySession) -> str:
     if session.state is IdentitySessionState.NOT_STARTED:
-        if not deps.config.identity_check_enabled:
-            return ""
-        return "Identity check: not started."
-    if session.state is IdentitySessionState.PENDING:
-        return "Identity check: pending."
-    if session.state is IdentitySessionState.PASSED:
-        return f"Identity check: passed ({outcome_detail(session)})."
-    if session.state is IdentitySessionState.FAILED:
-        return "Identity check: failed; manual ID review required."
-    return "Identity check: expired; manual ID review required."
+        return (
+            "Identity check: not started." if deps.config.identity_check_enabled else ""
+        )
+    labels = {
+        IdentitySessionState.PENDING: "pending",
+        IdentitySessionState.PASSED: "passed",
+        IdentitySessionState.IN_REVIEW: "provider review",
+        IdentitySessionState.FAILED: "failed",
+        IdentitySessionState.EXPIRED: "expired",
+    }
+    return f"Identity check: {labels[session.state]} ({outcome_detail(session)})."

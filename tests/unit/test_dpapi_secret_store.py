@@ -18,7 +18,7 @@ from mailer.infra.system.dpapi_secret_store import (
 )
 from mailer.infra.system.file_secret_store import FileSecretStore
 
-CANARY_SECRET = "canarysecretphrasenotrealcredential"
+CANARY_SECRET = "canarysec"
 OWNER_ONLY_MODE = 0o600
 EXPECTED_FREES = 2
 

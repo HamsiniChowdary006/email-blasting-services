@@ -20,7 +20,7 @@ from mailer.domain.account import (
 from mailer.domain.errors import Err, Ok, Result
 from tests.fakes.system import FakeClock
 
-ACCOUNT_TOKEN = "account-token-for-tests-1234567890"
+ACCOUNT_TOKEN = "faketoken"
 PROOF = DomainProof("_claims-mailer.acme.test", "claims-mailer-verify=proof-value")
 
 

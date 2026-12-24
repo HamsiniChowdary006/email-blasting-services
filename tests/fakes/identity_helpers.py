@@ -17,7 +17,7 @@ from service.domain.records import (
     DocumentKind,
     NewAccount,
 )
-from service.infra.identity_fake import FakeIdentityProvider
+from service.infra.identity_fake import FakeIdentityProvider, ScriptedIdentityDetails
 from tests.fakes.service_env import START, ServiceEnv
 
 BUSINESS_KINDS = (
@@ -30,13 +30,23 @@ BUSINESS_KINDS = (
 def grey_account(
     env: ServiceEnv, status: AccountStatus = AccountStatus.PENDING_REVIEW
 ) -> Account:
+    return seeded_account(env, status, "asha@asha-traders.example")
+
+
+def seeded_account(
+    env: ServiceEnv,
+    status: AccountStatus,
+    email: str,
+    domain_verified: bool = True,
+) -> Account:
     deps = env.deps
+    domain = email.partition("@")[2]
     account_id = deps.accounts.create(
         NewAccount(
             "Asha Rao",
             "Asha Traders",
-            "asha@asha-traders.example",
-            "asha-traders.example",
+            email,
+            domain,
             "Customer updates",
             "proof-value",
             "token-hash",
@@ -44,8 +54,9 @@ def grey_account(
         START,
     )
     deps.accounts.set_email_verified(account_id, START)
-    deps.accounts.set_domain_verified(account_id, START)
-    deps.accounts.set_status(account_id, status, "grey_zone", START)
+    if domain_verified:
+        deps.accounts.set_domain_verified(account_id, START)
+    deps.accounts.set_status(account_id, status, "seeded", START)
     return must_account(deps, account_id)
 
 
@@ -94,7 +105,9 @@ def decided_session(
     name_match: IdentityNameMatch = IdentityNameMatch.MATCH,
 ) -> IdentitySession:
     session_id = started_session_id(deps, account)
-    outcome = fake.script_outcome(session_id, decision, name_match=name_match)
+    outcome = fake.script_outcome(
+        session_id, decision, ScriptedIdentityDetails(name_match=name_match)
+    )
     result = identity.record_identity_outcome(deps, outcome)
     assert isinstance(result, Ok)
     return result.value

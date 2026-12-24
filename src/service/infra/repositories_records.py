@@ -2,6 +2,7 @@ import sqlite3
 from datetime import datetime
 
 from service.domain.identity import (
+    IdentityAttempt,
     IdentityDocumentType,
     IdentityNameMatch,
     IdentitySession,
@@ -127,7 +128,8 @@ class SqliteIdentitySessionRepository:
     def get_for_account(self, account_id: AccountId) -> IdentitySession | None:
         row = self.database.connection.execute(
             "SELECT account_id, provider_session_id, state, document_type, "
-            "name_match, created_at, expires_at, decided_at "
+            "name_match, created_at, expires_at, decided_at, attempt_number, "
+            "failure_reasons, duplicate_identity, identity_fingerprint "
             "FROM identity_sessions WHERE account_id = ?",
             (int(account_id),),
         ).fetchone()
@@ -138,7 +140,8 @@ class SqliteIdentitySessionRepository:
     ) -> IdentitySession | None:
         row = self.database.connection.execute(
             "SELECT account_id, provider_session_id, state, document_type, "
-            "name_match, created_at, expires_at, decided_at "
+            "name_match, created_at, expires_at, decided_at, attempt_number, "
+            "failure_reasons, duplicate_identity, identity_fingerprint "
             "FROM identity_sessions WHERE provider_session_id = ?",
             (provider_session_id,),
         ).fetchone()
@@ -155,7 +158,9 @@ class SqliteIdentitySessionRepository:
             self.database.connection.execute(
                 "INSERT INTO identity_sessions(account_id, provider_session_id, "
                 "state, document_type, name_match, created_at, expires_at, "
-                "decided_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
+                "decided_at, attempt_number, failure_reasons, "
+                "duplicate_identity, identity_fingerprint) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
                 "ON CONFLICT(account_id) DO UPDATE SET "
                 "provider_session_id = excluded.provider_session_id, "
                 "state = excluded.state, "
@@ -163,7 +168,11 @@ class SqliteIdentitySessionRepository:
                 "name_match = excluded.name_match, "
                 "created_at = excluded.created_at, "
                 "expires_at = excluded.expires_at, "
-                "decided_at = excluded.decided_at",
+                "decided_at = excluded.decided_at, "
+                "attempt_number = excluded.attempt_number, "
+                "failure_reasons = excluded.failure_reasons, "
+                "duplicate_identity = excluded.duplicate_identity, "
+                "identity_fingerprint = excluded.identity_fingerprint",
                 (
                     int(session.account_id),
                     session.provider_session_id,
@@ -173,8 +182,61 @@ class SqliteIdentitySessionRepository:
                     stamp(session.created_at),
                     stamp(session.expires_at),
                     stamp(session.decided_at) if session.decided_at else None,
+                    session.attempt_number,
+                    ",".join(session.failure_reasons),
+                    int(session.duplicate_identity),
+                    session.identity_fingerprint,
                 ),
             )
+
+    def record_attempt(self, session: IdentitySession) -> None:
+        if session.provider_session_id is None or session.created_at is None:
+            raise ValueError("only started identity sessions are recorded")
+        with self.database.transaction():
+            self.database.connection.execute(
+                "INSERT INTO identity_attempts(account_id, attempt_number, "
+                "provider_session_id, state, failure_reasons, "
+                "duplicate_identity, created_at, decided_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
+                "ON CONFLICT(provider_session_id) DO UPDATE SET "
+                "state = excluded.state, "
+                "failure_reasons = excluded.failure_reasons, "
+                "duplicate_identity = excluded.duplicate_identity, "
+                "decided_at = excluded.decided_at",
+                (
+                    int(session.account_id),
+                    session.attempt_number,
+                    session.provider_session_id,
+                    session.state.value,
+                    ",".join(session.failure_reasons),
+                    int(session.duplicate_identity),
+                    stamp(session.created_at),
+                    stamp(session.decided_at) if session.decided_at else None,
+                ),
+            )
+
+    def list_attempts(self, account_id: AccountId) -> tuple[IdentityAttempt, ...]:
+        rows = self.database.connection.execute(
+            "SELECT account_id, attempt_number, provider_session_id, state, "
+            "failure_reasons, duplicate_identity, created_at, decided_at "
+            "FROM identity_attempts WHERE account_id = ? ORDER BY attempt_number",
+            (int(account_id),),
+        ).fetchall()
+        return tuple(attempt_from_row(row) for row in rows)
+
+    def claim_webhook_event(self, event_id: str, at: datetime) -> bool:
+        with self.database.transaction():
+            cursor = self.database.connection.execute(
+                "INSERT OR IGNORE INTO webhook_events(event_id, processed_at) "
+                "VALUES (?, ?)",
+                (event_id, stamp(at)),
+            )
+        return int(cursor.rowcount) == 1
+
+
+def split_reasons(value: object) -> tuple[str, ...]:
+    text = str(value or "")
+    return tuple(part for part in text.split(",") if part)
 
 
 def identity_from_row(row: sqlite3.Row) -> IdentitySession:
@@ -188,5 +250,25 @@ def identity_from_row(row: sqlite3.Row) -> IdentitySession:
         IdentityNameMatch(str(row["name_match"])) if row["name_match"] else None,
         parse_stamp(str(row["created_at"])),
         parse_stamp(str(row["expires_at"])),
+        parse_stamp(str(row["decided_at"])) if row["decided_at"] else None,
+        int(row["attempt_number"]),
+        split_reasons(row["failure_reasons"]),
+        bool(row["duplicate_identity"]),
+        str(row["identity_fingerprint"]) if row["identity_fingerprint"] else None,
+    )
+
+
+def attempt_from_row(row: sqlite3.Row) -> IdentityAttempt:
+    created = parse_stamp(str(row["created_at"]))
+    if created is None:
+        raise ValueError("identity attempt missing creation time")
+    return IdentityAttempt(
+        AccountId(int(row["account_id"])),
+        int(row["attempt_number"]),
+        str(row["provider_session_id"]),
+        IdentitySessionState(str(row["state"])),
+        split_reasons(row["failure_reasons"]),
+        bool(row["duplicate_identity"]),
+        created,
         parse_stamp(str(row["decided_at"])) if row["decided_at"] else None,
     )

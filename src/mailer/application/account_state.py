@@ -240,7 +240,10 @@ def kind_for_status(status: AccountStatus) -> GateKind | None:
     mapping = {
         AccountStatus.PENDING_EMAIL: GateKind.PENDING_EMAIL,
         AccountStatus.PENDING_REVIEW: GateKind.PENDING_REVIEW,
+        AccountStatus.VERIFICATION_PENDING: GateKind.PENDING_REVIEW,
+        AccountStatus.HUMAN_REVIEW: GateKind.PENDING_REVIEW,
         AccountStatus.REJECTED: GateKind.REJECTED,
+        AccountStatus.PERMANENTLY_BANNED: GateKind.REJECTED,
         AccountStatus.SUSPENDED: GateKind.SUSPENDED,
     }
     return mapping.get(status)

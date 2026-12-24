@@ -1,7 +1,14 @@
 from service.application.accounts import txt_name, txt_value
 from service.application.types import Evaluation, LicenseGrant, SignupGrant
-from service.domain.identity import IdentitySession
-from service.domain.records import Account, AuditEvent, DocumentMeta
+from service.domain.identity import IdentityAttempt, IdentitySession
+from service.domain.records import Account, AccountStatus, AuditEvent, DocumentMeta
+
+PUBLIC_STATUS = {
+    AccountStatus.VERIFICATION_PENDING: "pending_review",
+    AccountStatus.HUMAN_REVIEW: "pending_review",
+    AccountStatus.PERMANENTLY_BANNED: "pending_review",
+}
+HIDDEN_STATUSES = frozenset(PUBLIC_STATUS)
 
 
 def account_json(account: Account) -> dict[str, object]:
@@ -11,12 +18,36 @@ def account_json(account: Account) -> dict[str, object]:
         "business_name": account.business_name,
         "business_email": account.business_email,
         "sending_domain": account.sending_domain,
-        "status": account.status.value,
+        "status": PUBLIC_STATUS.get(account.status, account.status.value),
         "email_verified": account.email_verified,
         "domain_verified": account.domain_verified,
+        "risk_score": None,
+        "decision_reason": "",
+    }
+
+
+def admin_account_json(account: Account) -> dict[str, object]:
+    return {
+        **account_json(account),
+        "status": account.status.value,
         "risk_score": account.risk_score,
         "decision_reason": account.decision_reason,
+        "verification_attempts": account.verification_attempts,
+        "duplicate_identity": account.duplicate_identity,
+        "identity_fingerprint_present": account.identity_fingerprint is not None,
     }
+
+
+def verification_json(account: Account) -> dict[str, object]:
+    if account.status is AccountStatus.APPROVED:
+        return {"status": "verified"}
+    if account.status is AccountStatus.PENDING_EMAIL:
+        return {"status": "email_verification_required"}
+    if account.status is AccountStatus.SUSPENDED:
+        return {"status": "suspended"}
+    if account.status is AccountStatus.REJECTED:
+        return {"status": "rejected"}
+    return {"status": "verification_in_progress"}
 
 
 def signup_json(grant: SignupGrant) -> dict[str, object]:
@@ -31,13 +62,21 @@ def signup_json(grant: SignupGrant) -> dict[str, object]:
 
 
 def evaluation_json(evaluation: Evaluation) -> dict[str, object]:
-    return {
-        **account_json(evaluation.account),
-        "risk": {
+    if evaluation.account.status in HIDDEN_STATUSES:
+        risk: dict[str, object] = {
+            "score": None,
+            "outcome": "verification_in_progress",
+            "reasons": [],
+        }
+    else:
+        risk = {
             "score": evaluation.assessment.score,
             "outcome": evaluation.assessment.outcome.value,
             "reasons": list(evaluation.assessment.reasons),
-        },
+        }
+    return {
+        **account_json(evaluation.account),
+        "risk": risk,
         "domain_proof": {
             "txt_name": txt_name(evaluation.account),
             "txt_value": txt_value(evaluation.account),
@@ -70,6 +109,21 @@ def identity_json(session: IdentitySession) -> dict[str, object]:
         "name_match": session.name_match.value if session.name_match else None,
         "decided_at": session.decided_at.isoformat() if session.decided_at else None,
         "expires_at": session.expires_at.isoformat() if session.expires_at else None,
+        "attempt_number": session.attempt_number,
+        "failure_reasons": list(session.failure_reasons),
+        "duplicate_identity": session.duplicate_identity,
+    }
+
+
+def attempt_json(attempt: IdentityAttempt) -> dict[str, object]:
+    return {
+        "attempt_number": attempt.attempt_number,
+        "provider_session_id": attempt.provider_session_id,
+        "state": attempt.state.value,
+        "failure_reasons": list(attempt.failure_reasons),
+        "duplicate_identity": attempt.duplicate_identity,
+        "created_at": attempt.created_at.isoformat(),
+        "decided_at": attempt.decided_at.isoformat() if attempt.decided_at else None,
     }
 
 

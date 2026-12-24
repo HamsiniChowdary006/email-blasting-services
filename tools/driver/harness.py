@@ -174,7 +174,7 @@ def driver_settings(work_dir: Path, port: int) -> Settings:
             "SENDER_ADDRESS": "sender@send.example.com",
             "REPLY_TO_ADDRESS": "reply@example.com",
             "PUBLIC_BASE_URL": f"https://127.0.0.1:{port}",
-            "UNSUBSCRIBE_SECRET": "driver-unsubscribe-secret-0123456789abcdef",
+            "UNSUBSCRIBE_SECRET": "driver-test-unsubscribe-value-0123456789",
             "CLIENT_EMAIL": CLIENT_EMAIL,
             "ADMIN_PASSWORD_HASH": password_hash,
             "SNS_TOPIC_ARN": "arn:aws:sns:us-east-1:123456789012:events",

@@ -62,6 +62,10 @@ def test_only_minimal_identity_fields_are_stored(tmp_path: Path) -> None:
         "created_at",
         "expires_at",
         "decided_at",
+        "attempt_number",
+        "failure_reasons",
+        "duplicate_identity",
+        "identity_fingerprint",
     ]
     rows = env.database.connection.execute(
         "PRAGMA table_info(identity_sessions)"
@@ -75,6 +79,10 @@ def test_only_minimal_identity_fields_are_stored(tmp_path: Path) -> None:
         "created_at",
         "expires_at",
         "decided_at",
+        "attempt_number",
+        "failure_reasons",
+        "duplicate_identity",
+        "identity_fingerprint",
     }
 
 

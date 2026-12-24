@@ -27,7 +27,17 @@ def admin_router(deps: ServiceDeps) -> APIRouter:
     register_queue(router, deps)
     register_document_view(router, deps)
     register_decisions(router, deps)
+    register_purge(router, deps)
     return router
+
+
+def register_purge(router: APIRouter, deps: ServiceDeps) -> None:
+    @router.post("/admin/documents/purge")
+    async def purge_documents(request: Request) -> JSONResponse:
+        ready = await admin_body(deps, request, EMPTY_FIELDS)
+        if isinstance(ready, Err):
+            return parsing.failure_response(ready.error)
+        return JSONResponse({"purged": review.purge_expired_documents(deps)})
 
 
 def register_login(router: APIRouter, deps: ServiceDeps) -> None:
@@ -69,9 +79,12 @@ def register_queue(router: APIRouter, deps: ServiceDeps) -> None:
             return denied
         items = [
             {
-                **serializers.account_json(item.account),
+                **serializers.admin_account_json(item.account),
                 "documents": [serializers.document_json(doc) for doc in item.documents],
                 "identity_check": serializers.identity_json(item.identity),
+                "identity_attempts": [
+                    serializers.attempt_json(attempt) for attempt in item.attempts
+                ],
                 "missing_kinds": sorted(
                     kind.value for kind in review.missing_kinds(deps, item.account)
                 ),
@@ -142,7 +155,7 @@ def register_review(router: APIRouter, deps: ServiceDeps) -> None:
         )
         if isinstance(result, Err):
             return parsing.failure_response(result.error)
-        return JSONResponse(serializers.account_json(result.value))
+        return JSONResponse(serializers.admin_account_json(result.value))
 
 
 def register_suspend(router: APIRouter, deps: ServiceDeps) -> None:
@@ -156,7 +169,7 @@ def register_suspend(router: APIRouter, deps: ServiceDeps) -> None:
         )
         if isinstance(result, Err):
             return parsing.failure_response(result.error)
-        return JSONResponse(serializers.account_json(result.value))
+        return JSONResponse(serializers.admin_account_json(result.value))
 
 
 def register_reinstate(router: APIRouter, deps: ServiceDeps) -> None:
@@ -168,7 +181,7 @@ def register_reinstate(router: APIRouter, deps: ServiceDeps) -> None:
         result = review.reinstate_account(deps, AccountId(account_id))
         if isinstance(result, Err):
             return parsing.failure_response(result.error)
-        return JSONResponse(serializers.account_json(result.value))
+        return JSONResponse(serializers.admin_account_json(result.value))
 
 
 async def admin_body(

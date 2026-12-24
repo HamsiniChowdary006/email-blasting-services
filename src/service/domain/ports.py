@@ -6,6 +6,7 @@ from mailer.domain.ports import Clock as Clock
 from mailer.domain.ports import RateLimiter as RateLimiter
 from mailer.domain.ports import SecretSource as SecretSource
 from service.domain.identity import (
+    IdentityAttempt,
     IdentityCheckRequest,
     IdentityOutcome,
     IdentityProviderError,
@@ -56,6 +57,20 @@ class AccountRepository(Protocol):
 
     def list_all(self) -> tuple[Account, ...]: ...
 
+    def increment_verification_attempts(
+        self, account_id: AccountId, now: datetime
+    ) -> int: ...
+
+    def set_identity_markers(
+        self,
+        account_id: AccountId,
+        fingerprint: str | None,
+        duplicate: bool,
+        now: datetime,
+    ) -> None: ...
+
+    def account_with_fingerprint(self, fingerprint: str) -> Account | None: ...
+
 
 class OtpRepository(Protocol):
     def create(self, challenge: OtpChallenge) -> None: ...
@@ -79,6 +94,8 @@ class DocumentRepository(Protocol):
     def list_for_account(self, account_id: AccountId) -> tuple[DocumentMeta, ...]: ...
 
     def storage_key(self, document_id: DocumentId) -> str | None: ...
+
+    def delete_for_account(self, account_id: AccountId) -> int: ...
 
 
 class AuditRepository(Protocol):
@@ -125,7 +142,7 @@ class IdentityProvider(Protocol):
     ) -> Result[StartedIdentitySession, IdentityProviderError]: ...
 
     def fetch_outcome(
-        self, provider_session_id: str
+        self, provider_session_id: str, expected_name: str = ""
     ) -> Result[IdentityOutcome | None, IdentityProviderError]: ...
 
 
@@ -137,3 +154,9 @@ class IdentitySessionRepository(Protocol):
     ) -> IdentitySession | None: ...
 
     def save(self, session: IdentitySession) -> None: ...
+
+    def record_attempt(self, session: IdentitySession) -> None: ...
+
+    def list_attempts(self, account_id: AccountId) -> tuple[IdentityAttempt, ...]: ...
+
+    def claim_webhook_event(self, event_id: str, at: datetime) -> bool: ...

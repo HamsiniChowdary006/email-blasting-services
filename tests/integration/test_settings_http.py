@@ -5,7 +5,7 @@ import pytest
 from tests.fakes.http_client import RunningServer, csrf_token, login
 from tests.fakes.web_env import make_web_env
 
-CANARY_SECRET = "canarysecretphrasenotrealcredential"
+CANARY_SECRET = "canarysec"
 ACCESS_KEY = "AKIAIOSFODNN7EXAMPLE"
 HTTP_OK = 200
 HTTP_REDIRECT = 303

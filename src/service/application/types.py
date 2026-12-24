@@ -2,7 +2,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
 
-from service.domain.identity import IdentitySession
+from service.domain.identity import IdentityAttempt, IdentitySession
 from service.domain.ports import (
     AccountRepository,
     AuditRepository,
@@ -43,6 +43,11 @@ class ServiceConfig:
     evaluate_limit: int = 10
     verification_window_seconds: int = 3600
     identity_check_enabled: bool = False
+    didit_api_key: str = field(default="", repr=False)
+    didit_workflow_id: str = ""
+    didit_webhook_secret: str = field(default="", repr=False)
+    didit_callback_url: str = ""
+    identity_document_retention_days: int = 30
 
 
 @dataclass(frozen=True)
@@ -121,6 +126,7 @@ class ReviewQueueItem:
     account: Account
     documents: tuple[DocumentMeta, ...]
     identity: IdentitySession
+    attempts: tuple[IdentityAttempt, ...] = ()
 
 
 @dataclass(frozen=True)

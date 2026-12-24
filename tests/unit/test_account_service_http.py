@@ -22,7 +22,7 @@ ACCOUNT_JSON = {
     "domain_verified": False,
     "risk_score": None,
     "decision_reason": "",
-    "account_token": "account-token-1234567890",
+    "account_token": "account-test-token-1234567890",
     "domain_proof": {
         "txt_name": "_claims-mailer.acme.test",
         "txt_value": "claims-mailer-verify=proof",

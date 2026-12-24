@@ -20,7 +20,7 @@ from mailer.domain.user_config import (
     sender_identity,
 )
 
-CANARY_SECRET = "canarysecretphrasenotrealcredential"
+CANARY_SECRET = "canarysec"
 PARSED_CAP = 250
 EFFECTIVE_CAP = 80
 

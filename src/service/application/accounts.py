@@ -13,6 +13,7 @@ from service.application.types import (
     SignupGrant,
     SignupRequest,
 )
+from service.domain.identity import person_half_satisfied
 from service.domain.records import (
     Account,
     AccountId,
@@ -73,7 +74,10 @@ def validate_signup(deps: ServiceDeps, request: SignupRequest) -> Err[Failure] |
     if not valid_domain(request.sending_domain.strip().lower()):
         return failure(FailureKind.VALIDATION, "bad_domain", "Invalid sending domain.")
     email = request.business_email.strip().lower()
-    if deps.accounts.get_by_email(email) is not None:
+    existing = deps.accounts.get_by_email(email)
+    if existing is not None:
+        if existing.status is AccountStatus.PERMANENTLY_BANNED:
+            audit(deps, existing, "system", "signup_blocked_banned_email", "refused")
         return failure(FailureKind.CONFLICT, "email_taken", "Email already registered.")
     return None
 
@@ -213,15 +217,17 @@ def verify_domain(
     deps.accounts.set_domain_verified(account.id, now)
     audit(deps, account, "account", "domain_verified", account.sending_domain)
     updated = must_get(deps, account.id)
-    if updated.status is AccountStatus.PENDING_REVIEW:
-        return Ok(Evaluation(updated, assess(signals_for(deps, updated))))
-    return evaluate(deps, updated, ip)
+    if updated.status is AccountStatus.PENDING_EMAIL:
+        return evaluate(deps, updated, ip)
+    approved = approve_if_identity_passed(deps, updated)
+    return Ok(Evaluation(approved, assess(signals_for(deps, approved))))
 
 
 def domain_verification_blocked(account: Account) -> Err[Failure] | None:
     if account.status in (
         AccountStatus.APPROVED,
         AccountStatus.REJECTED,
+        AccountStatus.PERMANENTLY_BANNED,
         AccountStatus.SUSPENDED,
     ):
         return failure(FailureKind.CONFLICT, "already_decided", "Already decided.")
@@ -268,7 +274,7 @@ def evaluate(
     now = deps.clock.now()
     reason = ",".join(assessment.reasons) or "all_signals_clear"
     deps.accounts.set_risk(account.id, assessment.score, reason, now)
-    status = status_for(assessment.outcome)
+    status = status_for(assessment.outcome, deps.config.identity_check_enabled)
     deps.accounts.set_status(account.id, status, reason, now)
     updated = must_get(deps, account.id)
     audit(
@@ -312,13 +318,34 @@ def signals_for(deps: ServiceDeps, account: Account) -> Signals:
     )
 
 
-def status_for(outcome: RiskOutcome) -> AccountStatus:
+def status_for(outcome: RiskOutcome, identity_enabled: bool = False) -> AccountStatus:
+    if outcome is RiskOutcome.AUTO_APPROVE and identity_enabled:
+        return AccountStatus.VERIFICATION_PENDING
     mapping = {
         RiskOutcome.AUTO_APPROVE: AccountStatus.APPROVED,
         RiskOutcome.AUTO_REJECT: AccountStatus.REJECTED,
         RiskOutcome.GREY_ZONE: AccountStatus.PENDING_REVIEW,
     }
     return mapping[outcome]
+
+
+def approve_if_identity_passed(deps: ServiceDeps, account: Account) -> Account:
+    if account.status is not AccountStatus.VERIFICATION_PENDING:
+        return account
+    if not (account.email_verified and account.domain_verified):
+        return account
+    if account.duplicate_identity:
+        return account
+    session = deps.identity_sessions.get_for_account(account.id)
+    if session is None or not person_half_satisfied(session):
+        return account
+    now = deps.clock.now()
+    deps.accounts.set_status(
+        account.id, AccountStatus.APPROVED, "identity_verified", now
+    )
+    updated = must_get(deps, account.id)
+    audit(deps, updated, "system", "account_verified", "identity_check_passed")
+    return updated
 
 
 def authenticate_account(
