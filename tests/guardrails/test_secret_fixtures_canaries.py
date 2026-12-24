@@ -31,6 +31,31 @@ def test_clearly_fake_fixtures_pass() -> None:
     assert secret_fixtures.check_source(source, "tests/example.py") == []
 
 
+def test_long_hyphenated_fake_fixture_still_fails_the_check() -> None:
+    source = "FAKE_API_KEY = " + repr("fake-" + "hyphenated-phrase-" * 2) + "\n"
+
+    failures = secret_fixtures.check_source(source, "tests/example.py")
+
+    assert failures
+
+
+def test_spaceless_fake_phrase_secret_fixture_fails_the_check() -> None:
+    source = "FAKE_WEBHOOK_SECRET = " + repr("fake" + "webhooksecret") + "\n"
+
+    failures = secret_fixtures.check_source(source, "tests/example.py")
+
+    assert failures
+
+
+def test_high_entropy_dict_entry_fails_the_check() -> None:
+    source = 'VALUES = {"SERVICE_APP_SECRET": ' + repr("Ab3" + "xY9" * 10) + "}\n"
+
+    failures = secret_fixtures.check_source(source, "tests/example.py")
+
+    assert failures
+    assert "obviously fake" in failures[0]
+
+
 def test_secret_fixtures_check_is_registered() -> None:
     assert secret_fixtures.check in CHECKS
 

@@ -10,8 +10,11 @@ DocumentId = NewType("DocumentId", int)
 class AccountStatus(Enum):
     PENDING_EMAIL = "pending_email"
     PENDING_REVIEW = "pending_review"
+    VERIFICATION_PENDING = "verification_pending"
+    HUMAN_REVIEW = "human_review"
     APPROVED = "approved"
     REJECTED = "rejected"
+    PERMANENTLY_BANNED = "permanently_banned"
     SUSPENDED = "suspended"
 
 
@@ -54,6 +57,9 @@ class Account:
     decision_reason: str = ""
     created_at: datetime | None = None
     updated_at: datetime | None = None
+    verification_attempts: int = 0
+    identity_fingerprint: str | None = field(default=None, repr=False)
+    duplicate_identity: bool = False
 
 
 @dataclass(frozen=True)

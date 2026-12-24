@@ -24,7 +24,7 @@ def valid_mapping() -> dict[str, str]:
         "SENDER_ADDRESS": "sender@example.com",
         "REPLY_TO_ADDRESS": "reply@example.com",
         "PUBLIC_BASE_URL": "https://mailer.example.com",
-        "UNSUBSCRIBE_SECRET": "k7Q2m9Xv4Lp8Rz1Nw6Tb3Hs5Yd0Cf9Gj2",
+        "UNSUBSCRIBE_SECRET": "unit-test-app-value-0123456789-abcd",
         "CLIENT_EMAIL": "client@example.com",
         "SNS_TOPIC_ARN": "arn:aws:sns:us-east-1:123456789012:events",
         "AWS_REGION": "us-east-1",
@@ -77,7 +77,7 @@ def test_complete_mapping_builds_settings_with_architecture_defaults() -> None:
     }
 
     assert settings.send_timezone.key == "America/New_York"
-    assert settings.unsubscribe_secret == "k7Q2m9Xv4Lp8Rz1Nw6Tb3Hs5Yd0Cf9Gj2"
+    assert settings.unsubscribe_secret == "unit-test-app-value-0123456789-abcd"
     for name, value in expected.items():
         assert getattr(settings, name) == value
 
@@ -341,7 +341,7 @@ def test_user_config_seed_settings_parse_and_hide_secret() -> None:
         FROM_NAME="Example Team",
         BUSINESS_DOMAIN="example.com",
         AWS_ACCESS_KEY_ID="AKIAIOSFODNN7EXAMPLE",
-        AWS_SECRET_ACCESS_KEY="fakeawssecretphrasenotrealvalue",
+        AWS_SECRET_ACCESS_KEY="fakeawssec",
     )
 
     settings = settings_from_mapping(values)
@@ -349,7 +349,7 @@ def test_user_config_seed_settings_parse_and_hide_secret() -> None:
     assert settings.from_name == "Example Team"
     assert settings.business_domain == "example.com"
     assert settings.aws_access_key_id == "AKIAIOSFODNN7EXAMPLE"
-    assert "canary-secret-value-1234567890" not in repr(settings)
+    assert "fakeawssec" not in repr(settings)
 
 
 @pytest.mark.parametrize(
@@ -357,7 +357,7 @@ def test_user_config_seed_settings_parse_and_hide_secret() -> None:
     [
         ("DAILY_CAP", "301"),
         ("BUSINESS_DOMAIN", "other.example.org"),
-        ("AWS_SECRET_ACCESS_KEY", "canary-secret-value-1234567890"),
+        ("AWS_SECRET_ACCESS_KEY", "x"),
         ("AWS_ACCESS_KEY_ID", "not-a-key"),
     ],
 )

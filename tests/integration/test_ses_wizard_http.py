@@ -11,7 +11,7 @@ from mailer.domain.errors import Err, Ok
 HTTP_OK = 200
 HTTP_REDIRECT = 303
 HTTP_FORBIDDEN = 403
-CANARY_SECRET = "canarysecretphrasenotrealcredential"
+CANARY_SECRET = "canarysec"
 ACCESS_KEY = "AKIAEXAMPLE1234567"
 
 
@@ -34,7 +34,7 @@ def test_wizard_requires_login_and_csrf(tmp_path: Path) -> None:
         forged = client.request(
             "POST",
             "/ses-setup/region",
-            {"csrf_token": "forged-token", "region": "eu-west-1"},
+            {"csrf_token": "forged-test-token", "region": "eu-west-1"},
         )
 
     assert anonymous.status == HTTP_REDIRECT

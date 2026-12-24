@@ -26,7 +26,7 @@ from service.web.app import create_app
 from tests.fakes.http_client import RunningServer
 from tests.fakes.system import FakeClock
 
-ADMIN_TOKEN = "admin-token-for-tests-123456"
+ADMIN_TOKEN = "fakeadmin"
 START = datetime(2026, 12, 16, 12, 0, tzinfo=UTC)
 
 
@@ -103,8 +103,17 @@ class JsonClient:
     ) -> JsonResponse:
         data = json.dumps(payload).encode() if payload is not None else None
         all_headers = {"Content-Type": "application/json", **(headers or {})}
+        return self.request_raw(method, path, data, all_headers)
+
+    def request_raw(
+        self,
+        method: str,
+        path: str,
+        data: bytes | None,
+        headers: dict[str, str],
+    ) -> JsonResponse:
         request = urllib.request.Request(
-            self.base_url + path, data=data, method=method, headers=all_headers
+            self.base_url + path, data=data, method=method, headers=headers
         )
         try:
             with urllib.request.urlopen(request, timeout=5) as response:

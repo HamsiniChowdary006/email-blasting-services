@@ -12,7 +12,7 @@ from mailer.domain.user_config import (
 from mailer.domain.values import EmailAddress, ProviderMessageId
 from mailer.infra.mail.configured_gateway import ConfiguredSesGateway
 
-CANARY_SECRET = "canarysecretphrasenotrealcredential"
+CANARY_SECRET = "canarysec"
 EXPECTED_BUILDS = 2
 
 

@@ -20,7 +20,10 @@ CREATE TABLE IF NOT EXISTS accounts (
     risk_score INTEGER,
     decision_reason TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
+    updated_at TEXT NOT NULL,
+    verification_attempts INTEGER NOT NULL DEFAULT 0,
+    identity_fingerprint TEXT,
+    duplicate_identity INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS otp_challenges (
     account_id INTEGER PRIMARY KEY REFERENCES accounts(id),
@@ -58,7 +61,26 @@ CREATE TABLE IF NOT EXISTS identity_sessions (
     name_match TEXT,
     created_at TEXT NOT NULL,
     expires_at TEXT NOT NULL,
+    decided_at TEXT,
+    attempt_number INTEGER NOT NULL DEFAULT 0,
+    failure_reasons TEXT NOT NULL DEFAULT '',
+    duplicate_identity INTEGER NOT NULL DEFAULT 0,
+    identity_fingerprint TEXT
+);
+CREATE TABLE IF NOT EXISTS identity_attempts (
+    id INTEGER PRIMARY KEY,
+    account_id INTEGER NOT NULL REFERENCES accounts(id),
+    attempt_number INTEGER NOT NULL,
+    provider_session_id TEXT NOT NULL UNIQUE,
+    state TEXT NOT NULL,
+    failure_reasons TEXT NOT NULL DEFAULT '',
+    duplicate_identity INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
     decided_at TEXT
+);
+CREATE TABLE IF NOT EXISTS webhook_events (
+    event_id TEXT PRIMARY KEY,
+    processed_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS licenses (
     token_id TEXT PRIMARY KEY,
@@ -88,6 +110,50 @@ class ServiceDatabase:
             self.connection.execute("PRAGMA foreign_keys=ON")
             self.connection.execute("PRAGMA busy_timeout=5000")
             self.connection.executescript(SCHEMA)
+            self._migrate()
+
+    def _columns(self, table: str) -> set[str]:
+        rows = self.connection.execute(
+            "SELECT name FROM pragma_table_info(?)", (table,)
+        ).fetchall()
+        return {str(row["name"]) for row in rows}
+
+    def _migrate(self) -> None:
+        accounts = self._columns("accounts")
+        if "verification_attempts" not in accounts:
+            self.connection.execute(
+                "ALTER TABLE accounts ADD COLUMN verification_attempts "
+                "INTEGER NOT NULL DEFAULT 0"
+            )
+        if "identity_fingerprint" not in accounts:
+            self.connection.execute(
+                "ALTER TABLE accounts ADD COLUMN identity_fingerprint TEXT"
+            )
+        if "duplicate_identity" not in accounts:
+            self.connection.execute(
+                "ALTER TABLE accounts ADD COLUMN duplicate_identity "
+                "INTEGER NOT NULL DEFAULT 0"
+            )
+        sessions = self._columns("identity_sessions")
+        if "attempt_number" not in sessions:
+            self.connection.execute(
+                "ALTER TABLE identity_sessions ADD COLUMN attempt_number "
+                "INTEGER NOT NULL DEFAULT 0"
+            )
+        if "failure_reasons" not in sessions:
+            self.connection.execute(
+                "ALTER TABLE identity_sessions ADD COLUMN failure_reasons "
+                "TEXT NOT NULL DEFAULT ''"
+            )
+        if "duplicate_identity" not in sessions:
+            self.connection.execute(
+                "ALTER TABLE identity_sessions ADD COLUMN duplicate_identity "
+                "INTEGER NOT NULL DEFAULT 0"
+            )
+        if "identity_fingerprint" not in sessions:
+            self.connection.execute(
+                "ALTER TABLE identity_sessions ADD COLUMN identity_fingerprint TEXT"
+            )
 
     @contextmanager
     def transaction(self) -> Iterator[None]:

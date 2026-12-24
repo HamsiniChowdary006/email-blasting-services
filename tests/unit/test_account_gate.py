@@ -67,7 +67,7 @@ def test_signup_stores_account_in_secret_store_and_blocks_sending() -> None:
     assert env.gate.status() is LicenseStatus.SUSPENDED
     stored = env.secrets.get(ACCOUNT_TOKEN_SECRET_NAME)
     assert stored is not None
-    assert "account-token-for-tests" in stored.value
+    assert "faketoken" in stored.value
 
 
 def test_verify_code_approves_and_activates_48_hour_license() -> None:

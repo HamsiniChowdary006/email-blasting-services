@@ -7,6 +7,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from service.application import review
 from service.application.identity import identity_label
 from service.application.types import AdminAccountRow, ReviewQueueItem, ServiceDeps
+from service.domain.identity import IdentityAttempt
 from service.domain.records import AccountStatus, AuditEvent, DocumentMeta
 
 TEMPLATES = Environment(
@@ -20,6 +21,9 @@ BADGE_BY_STATUS = {
     AccountStatus.PENDING_EMAIL: "badge-todo",
     AccountStatus.REJECTED: "badge-danger",
     AccountStatus.SUSPENDED: "badge-danger",
+    AccountStatus.VERIFICATION_PENDING: "badge-todo",
+    AccountStatus.HUMAN_REVIEW: "badge-warning",
+    AccountStatus.PERMANENTLY_BANNED: "badge-danger",
 }
 
 
@@ -94,11 +98,29 @@ def review_item(
         "status": account.status.value,
         "risk_score": account.risk_score if account.risk_score is not None else "—",
         "decision_reason": account.decision_reason,
-        "missing_kinds": ", ".join(row.missing_kinds),
+        "missing_kinds": (
+            ""
+            if account.status is AccountStatus.HUMAN_REVIEW
+            else ", ".join(row.missing_kinds)
+        ),
         "email_verified": "yes" if account.email_verified else "no",
         "domain_verified": "yes" if account.domain_verified else "no",
         "documents": [document_row(doc) for doc in item.documents],
         "identity_label": identity_label(deps, item.identity),
+        "verification_attempts": account.verification_attempts,
+        "duplicate_identity": "yes" if account.duplicate_identity else "no",
+        "attempt_rows": [attempt_row(attempt) for attempt in item.attempts],
+    }
+
+
+def attempt_row(attempt: IdentityAttempt) -> dict[str, object]:
+    return {
+        "attempt_number": attempt.attempt_number,
+        "state": attempt.state.value,
+        "failure_reasons": ", ".join(attempt.failure_reasons) or "none",
+        "duplicate_identity": "yes" if attempt.duplicate_identity else "no",
+        "created_at": attempt.created_at.isoformat(),
+        "decided_at": attempt.decided_at.isoformat() if attempt.decided_at else "—",
     }
 
 

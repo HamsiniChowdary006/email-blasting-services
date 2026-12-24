@@ -51,6 +51,8 @@ def settings_from_mapping(values: Mapping[str, str]) -> ServiceSettings:
     port = parse_port(values.get("SERVICE_PORT", "8100"), issues)
     cookie_secure = parse_cookie_secure(values, host, issues)
     identity_check_enabled = parse_identity_check_enabled(values, issues)
+    retention_days = parse_retention_days(values, issues)
+    didit_issues(values, identity_check_enabled, issues)
     otp_issues(values, provider, host, issues)
     production_issues(values, cookie_secure, issues)
     if issues:
@@ -70,6 +72,11 @@ def settings_from_mapping(values: Mapping[str, str]) -> ServiceSettings:
             otp_provider=provider,
             cookie_secure=cookie_secure,
             identity_check_enabled=identity_check_enabled,
+            didit_api_key=values.get("SERVICE_DIDIT_API_KEY", "").strip(),
+            didit_workflow_id=values.get("SERVICE_DIDIT_WORKFLOW_ID", "").strip(),
+            didit_webhook_secret=values.get("SERVICE_DIDIT_WEBHOOK_SECRET", "").strip(),
+            didit_callback_url=values.get("SERVICE_DIDIT_CALLBACK_URL", "").strip(),
+            identity_document_retention_days=retention_days,
         ),
     )
 
@@ -168,6 +175,11 @@ def service_environment_fields() -> tuple[tuple[str, bool], ...]:
         ("SERVICE_COOKIE_SECURE", False),
         ("SERVICE_ENV", False),
         ("SERVICE_IDENTITY_CHECK_ENABLED", False),
+        ("SERVICE_DIDIT_API_KEY", False),
+        ("SERVICE_DIDIT_WORKFLOW_ID", False),
+        ("SERVICE_DIDIT_WEBHOOK_SECRET", False),
+        ("SERVICE_DIDIT_CALLBACK_URL", False),
+        ("SERVICE_IDENTITY_DOCUMENT_RETENTION_DAYS", False),
     )
 
 
@@ -211,4 +223,46 @@ def production_issues(
             issues.append(
                 f"{name}: placeholder or example values are refused outside "
                 "loopback development; generate a fresh random value."
+            )
+
+
+DIDIT_FIELDS = (
+    "SERVICE_DIDIT_API_KEY",
+    "SERVICE_DIDIT_WORKFLOW_ID",
+    "SERVICE_DIDIT_WEBHOOK_SECRET",
+)
+
+
+def parse_retention_days(values: Mapping[str, str], issues: list[str]) -> int:
+    raw = values.get("SERVICE_IDENTITY_DOCUMENT_RETENTION_DAYS", "30").strip()
+    try:
+        days = int(raw)
+    except ValueError:
+        days = 0
+    if days < 1:
+        issues.append(
+            "SERVICE_IDENTITY_DOCUMENT_RETENTION_DAYS: Use a positive number of days."
+        )
+        return 30
+    return days
+
+
+def didit_issues(
+    values: Mapping[str, str], identity_enabled: bool, issues: list[str]
+) -> None:
+    environment = values.get("SERVICE_ENV", "").strip().lower()
+    if environment != "production" or not identity_enabled:
+        return
+    missing = [name for name in DIDIT_FIELDS if not values.get(name, "").strip()]
+    if missing:
+        issues.append(
+            "SERVICE_DIDIT: production identity checks require "
+            + ", ".join(missing)
+            + "; manual review fallback is development only."
+        )
+    for name in ("SERVICE_DIDIT_API_KEY", "SERVICE_DIDIT_WEBHOOK_SECRET"):
+        if is_placeholder_secret(values.get(name, "")):
+            issues.append(
+                f"{name}: placeholder or example values are refused in "
+                "production; use the real Didit value."
             )

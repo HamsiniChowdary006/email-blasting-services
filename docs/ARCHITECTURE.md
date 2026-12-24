@@ -369,21 +369,34 @@ machine, sending pipeline, compliance machinery, data model and checks in sectio
 
 ### 18.3 Verification states and risk signals
 
-States: `pending_email` (OTP not yet proven), `pending_review` (grey zone,
-documents requested or under manual check), `approved`, `rejected`, `suspended`.
-Only `approved` accounts receive licence tokens. There is no pre-approved path for
-anyone, including the original client.
+States: `pending_email` (OTP not yet proven), `verification_pending` (email
+proven, identity check outstanding), `pending_review` (grey zone, documents
+requested or under manual check), `human_review` (hidden queue after failed,
+duplicate, mismatched, or provider-review identity checks), `approved`,
+`rejected`, `permanently_banned`, `suspended`. Only `approved` accounts receive
+licence tokens. There is no pre-approved path for anyone, including the
+original client. The user-facing API maps `verification_pending`,
+`human_review`, and `permanently_banned` to a generic pending state and never
+exposes reviewer notes, risk scores, or attempt internals.
 
 Signals feeding the risk score: email OTP result; domain-ownership proof via a
 DNS TXT record we generate; business email matching the sending domain;
 disposable-email rejection; domain age and live website presence; impersonation
 screening of business and display name against the government/bank/brand
-blocklist; optional phone OTP. Low risk auto-approves, high risk auto-rejects, and
-the grey zone requires manual document review before approval — automated checks
-alone never approve a grey-zone account. Gateway self-defence: rate limits, one
-account per verified domain by default, CAPTCHA if abuse appears. Paid
-identity-verification providers may later fill the grey-zone step-up slot; they are
-out of scope by 24 December 2026.
+blocklist; optional phone OTP. With identity checks enabled (ADR-23), low risk
+routes to `verification_pending` instead of auto-approving: register, email
+OTP, then Didit ID plus liveness, at most 3 server-counted attempts per
+account. A pass with a matching name approves once email and domain proof are
+verified; the third failure, a duplicate-identity flag or fingerprint match, a
+name mismatch, or a provider In Review result routes silently to
+`human_review`, where admin approve verifies and admin reject permanently bans
+the identity. High risk still auto-rejects, and the grey zone still requires
+manual business-document review before approval — Didit verifies the person
+only, so automated checks alone never approve a grey-zone account. With
+identity checks disabled or Didit unconfigured in development, the previous
+auto-approve and manual grey-zone behaviour applies; production refuses the
+flag without Didit configuration. Gateway self-defence: rate limits, one
+account per verified domain by default, CAPTCHA if abuse appears.
 
 ### 18.4 Licence token design
 
@@ -442,11 +455,16 @@ app: server-rendered pages at `/admin` (dashboard), `/admin/ui/accounts`,
 language (`app.css`) without redesigning product screens. Sign-in uses
 `SERVICE_ADMIN_TOKEN` (constant-time compare, rate-limited, fail-closed
 when unconfigured), an `HttpOnly`/`SameSite=Strict` session cookie and
-CSRF tokens on every form, including the pre-auth login form. Review,
+CSRF tokens on every form, including the pre-auth login form. The review queue lists grey-zone and hidden human-review accounts with
+documents, identity attempt history, provider failure reasons, and the
+duplicate-identity flag. Review,
 suspend and reinstate call the same application use cases as the JSON
 admin API, so document completeness, the no-pre-approval rule and audit
 logging cannot diverge between UI and API; UI sign-in/out are also
-audit-logged. A test-mode banner shows whenever the OTP provider is
+audit-logged. The signed Didit webhook receiver (`POST /webhooks/didit`,
+ADR-23) is the one unauthenticated state-changing route besides the public
+unsubscribe POST; it verifies the HMAC signature and timestamp, ignores
+replayed event ids, and fails closed when no secret is configured. A test-mode banner shows whenever the OTP provider is
 `dev` or `fake`. `SERVICE_COOKIE_SECURE=false` exists only for local
 HTTP testing and is refused on a non-loopback bind. Operator steps are
 in RUNBOOK section 15.

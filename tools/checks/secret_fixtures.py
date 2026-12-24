@@ -10,21 +10,6 @@ SECRET_NAME = re.compile(
     r"(secret|token|password|passwd|api[_-]?key|private[_-]?key)", re.IGNORECASE
 )
 TOKEN_CANDIDATE = re.compile(r"[A-Za-z0-9+/=_-]{28,}")
-CLEARLY_FAKE_MARKERS = (
-    "test",
-    "fake",
-    "example",
-    "placeholder",
-    "change-me",
-    "changeme",
-    "replace",
-    "correct horse",
-    "purple monkey",
-    "not-a-real",
-    "dummy",
-    "canary",
-    "sample",
-)
 HEX_DIGEST = re.compile(r"^[0-9a-f]{32,}$")
 MAX_DISTINCT_FOR_FAKE = 3
 ENTROPY_THRESHOLD = 4.2
@@ -40,12 +25,11 @@ def shannon_entropy(value: str) -> float:
 
 
 def clearly_fake(value: str) -> bool:
-    lowered = value.lower()
-    if any(marker in lowered for marker in CLEARLY_FAKE_MARKERS):
+    if " " in value.strip():
         return True
-    if len(set(value)) <= MAX_DISTINCT_FOR_FAKE:
+    if value.startswith("$argon2"):
         return True
-    return " " in value.strip()
+    return len(set(value)) <= MAX_DISTINCT_FOR_FAKE
 
 
 def high_entropy(value: str) -> bool:
@@ -111,13 +95,84 @@ def failure_for(node: ast.AST, label: str) -> str | None:
     return None
 
 
+FAKE_MARKERS = ("test", "fake", "example", "placeholder", "canary")
+
+
+def hyphenated_fake_phrase(value: str) -> bool:
+    lowered = value.lower()
+    return "-" in value and any(marker in lowered for marker in FAKE_MARKERS)
+
+
+def dict_entry_failure(
+    key: str | None, value: str | None, line: int, label: str
+) -> str | None:
+    if key is None or value is None or clearly_fake(value):
+        return None
+    if not SECRET_NAME.search(key):
+        return None
+    if len(value) < MIN_SECRET_LITERAL_LENGTH:
+        return None
+    if hyphenated_fake_phrase(value):
+        return None
+    return (
+        f"{label}:{line}: Use an obviously fake low-entropy fixture "
+        f"for {key} instead of a secret-looking literal; secret "
+        "scanners flag it and block the pull request."
+    )
+
+
+def dict_failure(node: ast.AST, label: str) -> str | None:
+    if not isinstance(node, ast.Dict):
+        return None
+    for key_node, value_node in zip(node.keys, node.values, strict=True):
+        if key_node is None:
+            continue
+        failure = dict_entry_failure(
+            string_value(key_node),
+            string_value(value_node),
+            getattr(value_node, "lineno", 1),
+            label,
+        )
+        if failure is not None:
+            return failure
+    return None
+
+
+def constant_failure(node: ast.AST, label: str) -> str | None:
+    value = string_value(node)
+    if value is None or clearly_fake(value):
+        return None
+    if any(high_entropy(candidate) for candidate in TOKEN_CANDIDATE.findall(value)):
+        line = getattr(node, "lineno", 1)
+        return (
+            f"{label}:{line}: Replace the high-entropy literal "
+            "here with an obviously fake low-entropy phrase; secret "
+            "scanners flag it and block the pull request."
+        )
+    return None
+
+
 def check_source(source: str, label: str) -> list[str]:
     try:
         tree = ast.parse(source)
     except SyntaxError:
         return []
-    failures = [failure_for(node, label) for node in ast.walk(tree)]
-    return [failure for failure in failures if failure is not None]
+    failures: list[str] = []
+    seen_lines: set[int] = set()
+    for node in ast.walk(tree):
+        failure = (
+            failure_for(node, label)
+            or dict_failure(node, label)
+            or constant_failure(node, label)
+        )
+        if failure is None:
+            continue
+        line = getattr(node, "lineno", 1)
+        if line in seen_lines:
+            continue
+        seen_lines.add(line)
+        failures.append(failure)
+    return failures
 
 
 def check(root: Path) -> list[str]:

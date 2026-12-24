@@ -2,7 +2,7 @@
 {% block title %}Review queue{% endblock %}
 {% block content %}
 <h1>Review queue</h1>
-<p>Grey-zone accounts wait here. Approval needs verified email, domain proof, all four documents, and a review note; nobody is pre-approved.</p>
+<p>Grey-zone and hidden human-review accounts wait here. The applicant only ever sees a generic verification-in-progress state. Rejecting a human-review account permanently bans that identity; nobody is pre-approved.</p>
 {% if items %}
 {% for item in items %}
 <section class="card">
@@ -12,6 +12,13 @@
 <p>Email verified: {{ item.email_verified }} · Domain proof: {{ item.domain_verified }}</p>
 {% if item.decision_reason %}<p>Decision so far: {{ item.decision_reason }}</p>{% endif %}
 {% if item.identity_label %}<p>{{ item.identity_label }}</p>{% endif %}
+<p>Identity attempts used: {{ item.verification_attempts }} · Duplicate identity flagged: {{ item.duplicate_identity }}</p>
+{% if item.attempt_rows %}<h3>Identity attempt history</h3>
+<div class="table-scroll" tabindex="0"><table>
+<thead><tr><th scope="col">Attempt</th><th scope="col">Result</th><th scope="col">Failure reasons</th><th scope="col">Duplicate</th><th scope="col">Started (UTC)</th><th scope="col">Decided (UTC)</th></tr></thead>
+<tbody>
+{% for attempt in item.attempt_rows %}<tr><td class="count">{{ attempt.attempt_number }}</td><td>{{ attempt.state }}</td><td>{{ attempt.failure_reasons }}</td><td>{{ attempt.duplicate_identity }}</td><td class="count">{{ attempt.created_at }}</td><td class="count">{{ attempt.decided_at }}</td></tr>{% endfor %}
+</tbody></table></div>{% endif %}
 <h3>Documents</h3>
 {% if item.documents %}
 <div class="table-scroll" tabindex="0"><table>

@@ -10,6 +10,8 @@ from mailer.application.account_state import (
 )
 from mailer.domain.account import (
     ALL_ACCOUNT_SECRET_NAMES,
+    REJECTED_STATUSES,
+    WAITING_STATUSES,
     AccountGrant,
     AccountProfile,
     AccountServiceError,
@@ -180,9 +182,9 @@ class AccountGateService:
         profile = stored.profile
         if profile.status is AccountStatus.APPROVED:
             return self.refresh(force=True)
-        if profile.status is AccountStatus.REJECTED:
+        if profile.status in REJECTED_STATUSES:
             return self.state()
-        if profile.status is AccountStatus.PENDING_REVIEW and profile.domain_verified:
+        if profile.domain_verified and profile.status in WAITING_STATUSES:
             return self.state()
         if not profile.email_verified:
             return self.state()

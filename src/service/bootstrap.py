@@ -9,9 +9,10 @@ from mailer.infra.system.rate_limiter import SingleProcessRateLimiter
 from mailer.infra.system.secrets import SystemSecretSource
 from service.application.types import ServiceConfig, ServiceDeps
 from service.config import ServiceSettings, load_settings
-from service.domain.ports import DnsResolver, DomainIntel, OtpMailer
+from service.domain.ports import DnsResolver, DomainIntel, IdentityProvider, OtpMailer
 from service.infra.adapters import FakeOtpMailer, HttpDomainIntel, UdpDnsResolver
 from service.infra.db import ServiceDatabase
+from service.infra.didit import DiditIdentityProvider, DiditSettings
 from service.infra.otp_mail import (
     DevOtpMailer,
     OtpMailIdentity,
@@ -66,6 +67,7 @@ def build_service(
         rate_limiter=SingleProcessRateLimiter(clock),
         config=config,
         identity_sessions=SqliteIdentitySessionRepository(database),
+        identity_provider=identity_provider_from_config(config, clock),
     )
     return BuiltService(create_app(deps), deps, database)
 
@@ -100,3 +102,22 @@ def build_from_settings(settings: ServiceSettings) -> BuiltService:
 
 def build_default() -> BuiltService:
     return build_from_settings(load_settings())
+
+
+def identity_provider_from_config(
+    config: ServiceConfig, clock: SystemClock
+) -> IdentityProvider | None:
+    if not config.identity_check_enabled:
+        return None
+    if not (
+        config.didit_api_key
+        and config.didit_workflow_id
+        and config.didit_webhook_secret
+    ):
+        return None
+    settings = DiditSettings(
+        api_key=config.didit_api_key,
+        workflow_id=config.didit_workflow_id,
+        callback_url=config.didit_callback_url,
+    )
+    return DiditIdentityProvider(settings, clock)

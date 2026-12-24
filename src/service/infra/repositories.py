@@ -41,6 +41,9 @@ def account_from_row(row: sqlite3.Row) -> Account:
         str(row["decision_reason"]),
         parse_stamp(str(row["created_at"])),
         parse_stamp(str(row["updated_at"])),
+        int(row["verification_attempts"]),
+        str(row["identity_fingerprint"]) if row["identity_fingerprint"] else None,
+        bool(row["duplicate_identity"]),
     )
 
 
@@ -75,7 +78,8 @@ class SqliteAccountRepository:
             "SELECT id, name, business_name, business_email, sending_domain, "
             "intended_use, status, email_verified, domain_verified, "
             "domain_proof_value, account_token_hash, risk_score, "
-            "decision_reason, created_at, updated_at FROM accounts WHERE id = ?",
+            "decision_reason, created_at, updated_at, verification_attempts, "
+            "identity_fingerprint, duplicate_identity FROM accounts WHERE id = ?",
             (int(account_id),),
         ).fetchone()
         return account_from_row(row) if row is not None else None
@@ -85,7 +89,8 @@ class SqliteAccountRepository:
             "SELECT id, name, business_name, business_email, sending_domain, "
             "intended_use, status, email_verified, domain_verified, "
             "domain_proof_value, account_token_hash, risk_score, "
-            "decision_reason, created_at, updated_at FROM accounts "
+            "decision_reason, created_at, updated_at, verification_attempts, "
+            "identity_fingerprint, duplicate_identity FROM accounts "
             "WHERE business_email = ?",
             (email,),
         ).fetchone()
@@ -96,7 +101,8 @@ class SqliteAccountRepository:
             "SELECT id, name, business_name, business_email, sending_domain, "
             "intended_use, status, email_verified, domain_verified, "
             "domain_proof_value, account_token_hash, risk_score, "
-            "decision_reason, created_at, updated_at FROM accounts "
+            "decision_reason, created_at, updated_at, verification_attempts, "
+            "identity_fingerprint, duplicate_identity FROM accounts "
             "WHERE sending_domain = ? AND domain_verified = 1 ORDER BY id LIMIT 1",
             (domain,),
         ).fetchone()
@@ -151,7 +157,8 @@ class SqliteAccountRepository:
             "SELECT id, name, business_name, business_email, sending_domain, "
             "intended_use, status, email_verified, domain_verified, "
             "domain_proof_value, account_token_hash, risk_score, "
-            "decision_reason, created_at, updated_at FROM accounts "
+            "decision_reason, created_at, updated_at, verification_attempts, "
+            "identity_fingerprint, duplicate_identity FROM accounts "
             "WHERE status = ? ORDER BY id",
             (status.value,),
         ).fetchall()
@@ -162,9 +169,52 @@ class SqliteAccountRepository:
             "SELECT id, name, business_name, business_email, sending_domain, "
             "intended_use, status, email_verified, domain_verified, "
             "domain_proof_value, account_token_hash, risk_score, "
-            "decision_reason, created_at, updated_at FROM accounts ORDER BY id"
+            "decision_reason, created_at, updated_at, verification_attempts, "
+            "identity_fingerprint, duplicate_identity FROM accounts ORDER BY id"
         ).fetchall()
         return tuple(account_from_row(row) for row in rows)
+
+    def increment_verification_attempts(
+        self, account_id: AccountId, now: datetime
+    ) -> int:
+        with self.database.transaction():
+            self.database.connection.execute(
+                "UPDATE accounts SET verification_attempts = "
+                "verification_attempts + 1, updated_at = ? WHERE id = ?",
+                (stamp(now), int(account_id)),
+            )
+            row = self.database.connection.execute(
+                "SELECT verification_attempts FROM accounts WHERE id = ?",
+                (int(account_id),),
+            ).fetchone()
+        return int(row["verification_attempts"]) if row is not None else 0
+
+    def set_identity_markers(
+        self,
+        account_id: AccountId,
+        fingerprint: str | None,
+        duplicate: bool,
+        now: datetime,
+    ) -> None:
+        with self.database.transaction():
+            self.database.connection.execute(
+                "UPDATE accounts SET identity_fingerprint = ?, "
+                "duplicate_identity = ?, "
+                "updated_at = ? WHERE id = ?",
+                (fingerprint, int(duplicate), stamp(now), int(account_id)),
+            )
+
+    def account_with_fingerprint(self, fingerprint: str) -> Account | None:
+        row = self.database.connection.execute(
+            "SELECT id, name, business_name, business_email, sending_domain, "
+            "intended_use, status, email_verified, domain_verified, "
+            "domain_proof_value, account_token_hash, risk_score, "
+            "decision_reason, created_at, updated_at, verification_attempts, "
+            "identity_fingerprint, duplicate_identity FROM accounts "
+            "WHERE identity_fingerprint = ? ORDER BY id LIMIT 1",
+            (fingerprint,),
+        ).fetchone()
+        return account_from_row(row) if row is not None else None
 
 
 class SqliteOtpRepository:
@@ -260,6 +310,14 @@ class SqliteDocumentRepository:
             (int(account_id),),
         ).fetchall()
         return tuple(document_from_row(row) for row in rows)
+
+    def delete_for_account(self, account_id: AccountId) -> int:
+        with self.database.transaction():
+            cursor = self.database.connection.execute(
+                "DELETE FROM documents WHERE account_id = ?",
+                (int(account_id),),
+            )
+        return int(cursor.rowcount)
 
     def storage_key(self, document_id: DocumentId) -> str | None:
         row = self.database.connection.execute(
