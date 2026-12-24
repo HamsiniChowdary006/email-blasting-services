@@ -29,7 +29,7 @@
 {% if show_continue %}
 <form method="post" action="/setup/continue">
 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-<button class="button-primary" type="submit">{{ labels.continue_app }}</button>
+<button class="{% if signed_in %}button-primary{% else %}button-secondary{% endif %}" type="submit">{{ labels.continue_app }}</button>
 </form>
 <form method="post" action="/setup/sign-out">
 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -37,6 +37,32 @@
 </form>
 {% endif %}
 </section>
+{% if show_identity %}
+<section class="card" aria-labelledby="identity-heading">
+<h2 id="identity-heading">{{ labels.identity_heading }}</h2>
+<p>{{ labels.identity_intro }}</p>
+<form method="post" action="/setup/identity-check">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<button class="button-primary" type="submit">{{ labels.start_identity }}</button>
+</form>
+</section>
+{% endif %}
+{% if show_identity_ready %}
+<section class="card" aria-labelledby="identity-ready-heading">
+<h2 id="identity-ready-heading">{{ labels.identity_ready_heading }}</h2>
+<p>{{ labels.identity_ready_intro }}</p>
+<p><a class="button-primary" href="{{ identity_start_url }}" target="_blank" rel="noopener noreferrer">{{ labels.open_identity }}</a></p>
+</section>
+{% endif %}
+{% if show_verification_wait %}
+<section class="card" aria-labelledby="verification-wait-heading" aria-live="polite">
+<h2 id="verification-wait-heading">{{ labels.verification_wait_heading }}</h2>
+<p>{{ labels.verification_wait_intro }}</p>
+</section>
+{% endif %}
+{% if show_verification_poll %}
+<div data-verification-poll data-signature="{{ verification_signature }}" data-csrf-token="{{ csrf_token }}" hidden></div>
+{% endif %}
 {% if show_code %}
 <section class="card" aria-labelledby="code-heading">
 <h2 id="code-heading">{{ labels.code_heading }}</h2>

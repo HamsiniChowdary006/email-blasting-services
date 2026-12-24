@@ -39,6 +39,8 @@ class StoredAccount:
     pending_account_id: int = 0
     pending_email: str = ""
     last_detail: str = ""
+    identity_check_available: bool = False
+    documents_required: bool = False
 
 
 def stored_secret_values(stored: StoredAccount) -> dict[SecretName, str]:
@@ -83,6 +85,8 @@ def stored_from_secret_values(
         pending_account_id=int_value(pending, "id"),
         pending_email=text_value(pending, "email"),
         last_detail=decode_text(values.get(ACCOUNT_DETAIL_SECRET_NAME, "")),
+        identity_check_available=bool_value(pending, "identity"),
+        documents_required=bool_value(pending, "documents"),
     )
 
 
@@ -109,7 +113,12 @@ def proof_json(proof: DomainProof | None) -> dict[str, object] | None:
 def pending_json(stored: StoredAccount) -> dict[str, object] | None:
     if stored.pending_account_id <= 0 and not stored.pending_email:
         return None
-    return {"id": stored.pending_account_id, "email": stored.pending_email}
+    return {
+        "id": stored.pending_account_id,
+        "email": stored.pending_email,
+        "identity": stored.identity_check_available,
+        "documents": stored.documents_required,
+    }
 
 
 def profile_from(value: dict[str, object]) -> AccountProfile | None:
@@ -263,4 +272,8 @@ def stored_from_grant(previous: StoredAccount, grant: AccountGrant) -> StoredAcc
         blocked_reason=previous.blocked_reason if same_account else "",
         pending_account_id=grant.profile.account_id,
         pending_email=grant.profile.business_email,
+        identity_check_available=(
+            previous.identity_check_available if same_account else False
+        ),
+        documents_required=previous.documents_required if same_account else False,
     )

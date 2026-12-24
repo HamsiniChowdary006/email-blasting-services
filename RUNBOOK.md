@@ -532,7 +532,12 @@ Setup, in order:
    `SERVICE_ENV=production` the service refuses to start if identity
    checks are on and any Didit value is missing or a placeholder; in
    development an unconfigured Didit falls back to manual review.
-4. Test in the Didit sandbox first: one approved session, one
+4. In the desktop app, the Account page offers "Start identity
+   check" when that is the next step, opens the hosted Didit check
+   in a new tab, and updates itself while verification is pending.
+   Applicants with no available step see only "Verification in
+   progress".
+5. Test in the Didit sandbox first: one approved session, one
    declined session repeated to the third attempt (account appears
    in the hidden queue, applicant still sees "in progress"), and a
    replayed webhook (ignored, no second transition in the audit log).

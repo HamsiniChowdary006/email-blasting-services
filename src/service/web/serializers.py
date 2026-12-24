@@ -1,4 +1,5 @@
 from service.application.accounts import txt_name, txt_value
+from service.application.identity_progress import PublicVerificationProgress
 from service.application.types import Evaluation, LicenseGrant, SignupGrant
 from service.domain.identity import IdentityAttempt, IdentitySession
 from service.domain.records import Account, AccountStatus, AuditEvent, DocumentMeta
@@ -38,16 +39,12 @@ def admin_account_json(account: Account) -> dict[str, object]:
     }
 
 
-def verification_json(account: Account) -> dict[str, object]:
-    if account.status is AccountStatus.APPROVED:
-        return {"status": "verified"}
-    if account.status is AccountStatus.PENDING_EMAIL:
-        return {"status": "email_verification_required"}
-    if account.status is AccountStatus.SUSPENDED:
-        return {"status": "suspended"}
-    if account.status is AccountStatus.REJECTED:
-        return {"status": "rejected"}
-    return {"status": "verification_in_progress"}
+def verification_json(progress: PublicVerificationProgress) -> dict[str, object]:
+    return {
+        "status": progress.status,
+        "identity_check_available": progress.identity_check_available,
+        "documents_required": progress.documents_required,
+    }
 
 
 def signup_json(grant: SignupGrant) -> dict[str, object]:

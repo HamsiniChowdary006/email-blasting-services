@@ -1,15 +1,10 @@
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 
-from mailer.application.account_state import (
-    StoredAccount,
-    gate_state_for,
-    stored_from_grant,
-    stored_from_secret_values,
-    stored_secret_values,
-)
+from mailer.application.account_identity import IdentityCheckGate, not_configured_error
+from mailer.application.account_state import StoredAccount, gate_state_for
+from mailer.application.account_storage import AccountStorage
 from mailer.domain.account import (
-    ALL_ACCOUNT_SECRET_NAMES,
     REJECTED_STATUSES,
     WAITING_STATUSES,
     AccountGrant,
@@ -20,6 +15,7 @@ from mailer.domain.account import (
     DocumentUpload,
     GateKind,
     GateState,
+    IdentityCheckLaunch,
     LicenseGrant,
     SignupDetails,
     account_id_required_error,
@@ -35,7 +31,6 @@ from mailer.domain.ports import (
     LicenseTokenVerifier,
     SecretStore,
 )
-from mailer.domain.user_config import SecretValue
 
 REFRESH_INTERVAL = timedelta(minutes=15)
 
@@ -55,24 +50,20 @@ class AccountGateService:
         self._deps = deps
         self._last_refresh_attempt: datetime | None = None
         self._last_audited_kind: GateKind | None = None
+        self._storage = AccountStorage(deps.secret_store)
+        self._identity = IdentityCheckGate(
+            lambda: self._deps.service, self.snapshot, self.save, self.audit
+        )
 
     @property
     def enabled(self) -> bool:
         return self._deps.service is not None
 
     def snapshot(self) -> StoredAccount | None:
-        values = {}
-        for name in ALL_ACCOUNT_SECRET_NAMES:
-            raw = self._deps.secret_store.get(name)
-            if raw is not None:
-                values[name] = raw.value
-        return stored_from_secret_values(values)
+        return self._storage.snapshot()
 
     def has_stored_account(self) -> bool:
-        return any(
-            self._deps.secret_store.get(name) is not None
-            for name in ALL_ACCOUNT_SECRET_NAMES
-        )
+        return self._storage.has_stored_account()
 
     def profile(self) -> AccountProfile | None:
         stored = self.snapshot()
@@ -175,7 +166,19 @@ class AccountGateService:
         self.save(replace(stored, profile=fetched.value, last_detail=""))
         return Ok(self.advance_verification())
 
+    def start_identity_check(
+        self,
+    ) -> Result[IdentityCheckLaunch, AccountServiceError]:
+        return self._identity.start()
+
     def advance_verification(self) -> GateState:
+        state = self.advance_verification_step()
+        if state.kind is GateKind.PENDING_REVIEW:
+            self._identity.refresh_progress()
+            return self.state()
+        return state
+
+    def advance_verification_step(self) -> GateState:
         stored = self.snapshot()
         if stored is None or stored.profile is None:
             return self.state()
@@ -357,34 +360,20 @@ class AccountGateService:
         return self.refresh_failed(stored, error)
 
     def sign_out_account(self) -> None:
-        for name in ALL_ACCOUNT_SECRET_NAMES:
-            self._deps.secret_store.delete(name)
+        self._storage.clear()
         self._last_refresh_attempt = None
         self.audit("account_signed_out", {})
 
     def require_service(self) -> Result[AccountService, AccountServiceError]:
         if self._deps.service is None:
-            return Err(
-                AccountServiceError(
-                    AccountServiceErrorKind.VALIDATION,
-                    "account_service_not_configured",
-                    "The account service is not configured in this app.",
-                )
-            )
+            return Err(not_configured_error())
         return Ok(self._deps.service)
 
     def store_grant(self, grant: AccountGrant) -> None:
-        previous = self.snapshot() or StoredAccount()
-        self.save(stored_from_grant(previous, grant))
+        self._storage.store_grant(grant)
 
     def save(self, stored: StoredAccount) -> None:
-        values = stored_secret_values(stored)
-        for name in ALL_ACCOUNT_SECRET_NAMES:
-            value = values.get(name)
-            if value is None:
-                self._deps.secret_store.delete(name)
-            else:
-                self._deps.secret_store.set(name, SecretValue(value))
+        self._storage.save(stored)
 
     def audit(self, action: str, detail: dict[str, str]) -> None:
         if self._deps.audit is not None:

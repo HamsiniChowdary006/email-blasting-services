@@ -19,6 +19,8 @@ AUTH_ALLOWLIST = frozenset(
         "/setup/login",
         "/setup/verify",
         "/setup/check",
+        "/setup/identity-check",
+        "/setup/verification-status",
         "/setup/document",
         "/setup/continue",
         "/setup/sign-out",

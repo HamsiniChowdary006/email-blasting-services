@@ -50,7 +50,8 @@ def register_state(router: APIRouter, deps: ServiceDeps) -> None:
         )
         if isinstance(account, Err):
             return parsing.failure_response(account.error)
-        return JSONResponse(serializers.verification_json(account.value))
+        progress = identity.public_verification_progress(deps, account.value)
+        return JSONResponse(serializers.verification_json(progress))
 
 
 def register_webhook(router: APIRouter, deps: ServiceDeps) -> None:

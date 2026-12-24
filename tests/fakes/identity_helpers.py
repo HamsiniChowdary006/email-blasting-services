@@ -20,6 +20,11 @@ from service.domain.records import (
 from service.infra.identity_fake import FakeIdentityProvider, ScriptedIdentityDetails
 from tests.fakes.service_env import START, ServiceEnv
 
+GENERIC_WAIT = {
+    "status": "verification_in_progress",
+    "identity_check_available": False,
+    "documents_required": False,
+}
 BUSINESS_KINDS = (
     DocumentKind.BUSINESS_REGISTRATION,
     DocumentKind.AUTHORISATION_PROOF,
