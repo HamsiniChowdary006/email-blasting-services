@@ -53,7 +53,7 @@ def settings_from_mapping(values: Mapping[str, str]) -> ServiceSettings:
     if provider not in OTP_PROVIDERS:
         issues.append("SERVICE_OTP_PROVIDER: Use fake, dev, ses, or resend.")
     host = values.get("SERVICE_HOST", "127.0.0.1").strip()
-    port = parse_port(values.get("SERVICE_PORT", "8100"), issues)
+    port = service_port(values, issues)
     cookie_secure = parse_cookie_secure(values, host, issues)
     identity_check_enabled = parse_identity_check_enabled(values, issues)
     retention_days = parse_retention_days(values, issues)
@@ -156,14 +156,22 @@ def otp_region(values: Mapping[str, str]) -> str:
     return region or values.get("AWS_REGION", "").strip()
 
 
-def parse_port(raw: str, issues: list[str]) -> int:
+def service_port(values: Mapping[str, str], issues: list[str]) -> int:
+    if values.get("SERVICE_PORT", "").strip():
+        return parse_port(values["SERVICE_PORT"], "SERVICE_PORT", issues)
+    if values.get("PORT", "").strip():
+        return parse_port(values["PORT"], "PORT", issues)
+    return 8100
+
+
+def parse_port(raw: str, name: str, issues: list[str]) -> int:
     try:
         port = int(raw)
     except ValueError:
-        issues.append("SERVICE_PORT: Use a number.")
+        issues.append(f"{name}: Use a number.")
         return 8100
     if not 1 <= port <= MAX_PORT:
-        issues.append("SERVICE_PORT: Use 1 to 65535.")
+        issues.append(f"{name}: Use 1 to 65535.")
     return port
 
 
@@ -188,6 +196,7 @@ def service_environment_fields() -> tuple[tuple[str, bool], ...]:
         ("SERVICE_DIDIT_WEBHOOK_SECRET", False),
         ("SERVICE_DIDIT_CALLBACK_URL", False),
         ("SERVICE_IDENTITY_DOCUMENT_RETENTION_DAYS", False),
+        ("PORT", False),
     )
 
 
