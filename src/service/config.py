@@ -3,6 +3,7 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Mapping
+from urllib.parse import SplitResult, parse_qs, urlsplit
 
 from mailer.domain.errors import Err
 from mailer.domain.placeholder_secrets import is_placeholder_secret
@@ -15,6 +16,9 @@ LOOPBACK_HOSTS = frozenset({"127.0.0.1", "::1", "localhost"})
 MIN_SECRET_LENGTH = 32
 MIN_ADMIN_TOKEN_LENGTH = 24
 MAX_PORT = 65535
+DATABASE_URL_SCHEMES = frozenset({"postgres", "postgresql"})
+STRONG_SSLMODES = frozenset({"require", "verify-ca", "verify-full"})
+KNOWN_SSLMODES = STRONG_SSLMODES | {"disable", "allow", "prefer"}
 
 
 class ServiceConfigurationError(ValueError):
@@ -31,6 +35,7 @@ class ServiceSettings:
     otp_region: str
     otp_api_key: str = field(repr=False)
     config: ServiceConfig = field(repr=False)
+    database_url: str = field(default="", repr=False)
 
 
 def settings_from_mapping(values: Mapping[str, str]) -> ServiceSettings:
@@ -53,6 +58,7 @@ def settings_from_mapping(values: Mapping[str, str]) -> ServiceSettings:
     identity_check_enabled = parse_identity_check_enabled(values, issues)
     retention_days = parse_retention_days(values, issues)
     didit_issues(values, identity_check_enabled, issues)
+    database_url_issues(values, issues)
     otp_issues(values, provider, host, issues)
     production_issues(values, cookie_secure, issues)
     if issues:
@@ -65,6 +71,7 @@ def settings_from_mapping(values: Mapping[str, str]) -> ServiceSettings:
         otp_from_address=values.get("SERVICE_OTP_FROM_ADDRESS", "").strip().lower(),
         otp_region=otp_region(values),
         otp_api_key=values.get("SERVICE_OTP_API_KEY", "").strip(),
+        database_url=values.get("SERVICE_DATABASE_URL", "").strip(),
         config=ServiceConfig(
             app_secret=secret.encode(),
             admin_token_hash=hashlib.sha256(admin_token.encode()).hexdigest(),
@@ -165,6 +172,7 @@ def service_environment_fields() -> tuple[tuple[str, bool], ...]:
         ("SERVICE_APP_SECRET", True),
         ("SERVICE_ADMIN_TOKEN", True),
         ("SERVICE_DATABASE_PATH", False),
+        ("SERVICE_DATABASE_URL", False),
         ("SERVICE_HOST", False),
         ("SERVICE_PORT", False),
         ("SERVICE_PRODUCT_NAME", False),
@@ -266,3 +274,75 @@ def didit_issues(
                 f"{name}: placeholder or example values are refused in "
                 "production; use the real Didit value."
             )
+
+
+def database_url_issues(values: Mapping[str, str], issues: list[str]) -> None:
+    url = values.get("SERVICE_DATABASE_URL", "").strip()
+    if not url:
+        return
+    if values.get("SERVICE_DATABASE_PATH", "").strip():
+        issues.append(
+            "SERVICE_DATABASE_URL: set either SERVICE_DATABASE_URL for "
+            "Postgres or SERVICE_DATABASE_PATH for local SQLite, not both."
+        )
+    parts = parsed_database_url(url, issues)
+    if parts is None or not parts.hostname or not parts.password:
+        return
+    if parts.path.strip("/") == "":
+        issues.append("SERVICE_DATABASE_URL: include the database name after the host.")
+    sslmode_issues(values, parts.hostname, parts.query, issues)
+    if production_shaped_from_values(values) and is_placeholder_secret(parts.password):
+        issues.append(
+            "SERVICE_DATABASE_URL: placeholder or example passwords are "
+            "refused outside loopback development; use the real database "
+            "password from the provider."
+        )
+
+
+def parsed_database_url(url: str, issues: list[str]) -> SplitResult | None:
+    try:
+        parts = urlsplit(url)
+        port = parts.port
+    except ValueError:
+        issues.append("SERVICE_DATABASE_URL: use a valid Postgres connection URL.")
+        return None
+    if parts.scheme.lower() not in DATABASE_URL_SCHEMES:
+        issues.append("SERVICE_DATABASE_URL: use a postgresql:// connection URL.")
+        return None
+    if not parts.hostname or not parts.username or not parts.password:
+        issues.append(
+            "SERVICE_DATABASE_URL: include the user, password and host from "
+            "the database provider connection string."
+        )
+        return None
+    if port is not None and not 1 <= port <= MAX_PORT:
+        issues.append("SERVICE_DATABASE_URL: use a valid port.")
+    return parts
+
+
+def production_shaped_from_values(values: Mapping[str, str]) -> bool:
+    environment = values.get("SERVICE_ENV", "").strip().lower()
+    provider = values.get("SERVICE_OTP_PROVIDER", "fake").strip().lower()
+    host = values.get("SERVICE_HOST", "127.0.0.1").strip()
+    return production_shaped(environment, provider, host)
+
+
+def sslmode_issues(
+    values: Mapping[str, str], database_host: str, query: str, issues: list[str]
+) -> None:
+    sslmodes = parse_qs(query).get("sslmode", [])
+    sslmode = sslmodes[0].strip().lower() if sslmodes else ""
+    if sslmode and sslmode not in KNOWN_SSLMODES:
+        issues.append(
+            "SERVICE_DATABASE_URL: sslmode must be require, verify-ca or verify-full."
+        )
+        return
+    remote_database = database_host.lower() not in LOOPBACK_HOSTS
+    if (remote_database or production_shaped_from_values(values)) and (
+        sslmode not in STRONG_SSLMODES
+    ):
+        issues.append(
+            "SERVICE_DATABASE_URL: append ?sslmode=require (or verify-ca / "
+            "verify-full) so the database connection is encrypted; it is "
+            "required for a remote database and in production."
+        )

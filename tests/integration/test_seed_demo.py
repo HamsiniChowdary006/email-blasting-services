@@ -8,7 +8,7 @@ from service.application.licensing import issue_for_account
 from service.config import settings_from_mapping
 from service.domain.records import AccountStatus
 from service.infra.db import ServiceDatabase
-from service.infra.repositories import SqliteAccountRepository
+from service.infra.repositories import AccountRepository
 from service.seed_demo import DEMO_EMAIL, guard_issues, seed_demo_account
 
 
@@ -34,10 +34,10 @@ def test_seed_creates_approved_licensed_account_idempotently(tmp_path: Path) -> 
     assert second.email_verified is True
     assert second.domain_verified is True
     database = ServiceDatabase(settings.database_path)
-    accounts = SqliteAccountRepository(database).list_all()
+    accounts = AccountRepository(database).list_all()
     assert len(accounts) == 1
     env = make_service_env(tmp_path)
-    env.deps = replace(env.deps, accounts=SqliteAccountRepository(database))
+    env.deps = replace(env.deps, accounts=AccountRepository(database))
     grant = issue_for_account(env.deps, second)
     assert isinstance(grant, Ok)
 

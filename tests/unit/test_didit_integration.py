@@ -366,7 +366,7 @@ def test_existing_database_gains_verification_columns(tmp_path: Path) -> None:
     import sqlite3
 
     from service.infra.db import ServiceDatabase
-    from service.infra.repositories import SqliteAccountRepository
+    from service.infra.repositories import AccountRepository
 
     path = tmp_path / "old.db"
     connection = sqlite3.connect(path)
@@ -391,7 +391,7 @@ def test_existing_database_gains_verification_columns(tmp_path: Path) -> None:
     connection.commit()
     connection.close()
     database = ServiceDatabase(path)
-    account = SqliteAccountRepository(database).get_by_email("asha@asha.example")
+    account = AccountRepository(database).get_by_email("asha@asha.example")
     assert account is not None
     assert account.verification_attempts == 0
     assert account.duplicate_identity is False

@@ -549,3 +549,44 @@ and biometrics stay with Didit. Uploaded review documents for decided
 accounts are deleted by `POST /admin/documents/purge` once older
 than `SERVICE_IDENTITY_DOCUMENT_RETENTION_DAYS` (default 30 days,
 owner to confirm); run it on a schedule in production hosting.
+
+## 17. Account service database (Postgres / Supabase)
+
+By default the account service uses a local SQLite file
+(`SERVICE_DATABASE_PATH`, default `./data/service.db`). That is the
+local development setup and needs no database server.
+
+For hosting, set `SERVICE_DATABASE_URL` in the host environment (for
+example the Render service's environment settings) to the Postgres
+connection string from Supabase: project `claims-mailer-accounts`,
+session pooler, with `?sslmode=require` at the end. The URL contains
+the database password, so it goes only in the host environment:
+never in the repository, a chat, a screenshot, or the desktop app.
+
+Rules the service enforces at startup (it refuses to start and names
+the problem instead of guessing):
+
+- Set `SERVICE_DATABASE_URL` or `SERVICE_DATABASE_PATH`, never both.
+- The URL must be a complete `postgresql://` connection string with
+  user, password, host and database name.
+- A remote database must use `sslmode=require` (or `verify-ca` /
+  `verify-full`); production requires a strong sslmode even on
+  loopback, and placeholder passwords are refused outside loopback
+  development.
+- The demo seed (`service.seed_demo`) refuses to run while
+  `SERVICE_DATABASE_URL` is set, so demo data cannot reach Postgres.
+
+On first start against a fresh Supabase project the service creates
+its tables and any later-added columns automatically, in one
+transaction; restarts change nothing. No manual SQL is needed. To
+verify the first hosted start, sign up a test account end to end
+(signup, OTP, identity check, licence) and check the rows appear in
+the Supabase table editor (`accounts`, `otp_challenges`,
+`identity_sessions`, `licenses`, `audit_log`).
+
+Rollback: before real accounts exist, unset `SERVICE_DATABASE_URL`
+and the service returns to the local SQLite file (Postgres rows are
+not copied back). After launch, Postgres is the record: restore from
+a Supabase backup instead of switching variables, and rotate the
+database password in Supabase if the connection string was ever
+shared anywhere it should not have been.

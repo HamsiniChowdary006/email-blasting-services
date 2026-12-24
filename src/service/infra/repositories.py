@@ -1,4 +1,3 @@
-import sqlite3
 from datetime import UTC, datetime
 
 from service.domain.records import (
@@ -11,7 +10,15 @@ from service.domain.records import (
     NewAccount,
     OtpChallenge,
 )
-from service.infra.db import ServiceDatabase
+from service.infra.db import AccountDatabase, DatabaseRow
+from service.infra.row_values import (
+    row_bytes,
+    row_flag,
+    row_int,
+    row_optional_int,
+    row_optional_text,
+    row_text,
+)
 
 
 def stamp(value: datetime) -> str:
@@ -24,31 +31,31 @@ def parse_stamp(value: str | None) -> datetime | None:
     return datetime.fromisoformat(value)
 
 
-def account_from_row(row: sqlite3.Row) -> Account:
+def account_from_row(row: DatabaseRow) -> Account:
     return Account(
-        AccountId(int(row["id"])),
-        str(row["name"]),
-        str(row["business_name"]),
-        str(row["business_email"]),
-        str(row["sending_domain"]),
-        str(row["intended_use"]),
-        AccountStatus(str(row["status"])),
-        bool(row["email_verified"]),
-        bool(row["domain_verified"]),
-        str(row["domain_proof_value"]),
-        str(row["account_token_hash"]),
-        int(row["risk_score"]) if row["risk_score"] is not None else None,
-        str(row["decision_reason"]),
-        parse_stamp(str(row["created_at"])),
-        parse_stamp(str(row["updated_at"])),
-        int(row["verification_attempts"]),
-        str(row["identity_fingerprint"]) if row["identity_fingerprint"] else None,
-        bool(row["duplicate_identity"]),
+        AccountId(row_int(row, "id")),
+        row_text(row, "name"),
+        row_text(row, "business_name"),
+        row_text(row, "business_email"),
+        row_text(row, "sending_domain"),
+        row_text(row, "intended_use"),
+        AccountStatus(row_text(row, "status")),
+        row_flag(row, "email_verified"),
+        row_flag(row, "domain_verified"),
+        row_text(row, "domain_proof_value"),
+        row_text(row, "account_token_hash"),
+        row_optional_int(row, "risk_score"),
+        row_text(row, "decision_reason"),
+        parse_stamp(row_text(row, "created_at")),
+        parse_stamp(row_text(row, "updated_at")),
+        row_int(row, "verification_attempts"),
+        row_optional_text(row, "identity_fingerprint"),
+        row_flag(row, "duplicate_identity"),
     )
 
 
-class SqliteAccountRepository:
-    def __init__(self, database: ServiceDatabase) -> None:
+class AccountRepository:
+    def __init__(self, database: AccountDatabase) -> None:
         self.database = database
 
     def create(self, account: NewAccount, now: datetime) -> AccountId:
@@ -187,7 +194,7 @@ class SqliteAccountRepository:
                 "SELECT verification_attempts FROM accounts WHERE id = ?",
                 (int(account_id),),
             ).fetchone()
-        return int(row["verification_attempts"]) if row is not None else 0
+        return row_int(row, "verification_attempts") if row is not None else 0
 
     def set_identity_markers(
         self,
@@ -217,8 +224,8 @@ class SqliteAccountRepository:
         return account_from_row(row) if row is not None else None
 
 
-class SqliteOtpRepository:
-    def __init__(self, database: ServiceDatabase) -> None:
+class OtpRepository:
+    def __init__(self, database: AccountDatabase) -> None:
         self.database = database
 
     def create(self, challenge: OtpChallenge) -> None:
@@ -251,12 +258,12 @@ class SqliteOtpRepository:
         if row is None:
             return None
         return OtpChallenge(
-            AccountId(int(row["account_id"])),
-            str(row["code_hash"]),
-            int(row["attempts"]),
-            parse_stamp(str(row["created_at"])),
-            parse_stamp(str(row["expires_at"])),
-            parse_stamp(str(row["consumed_at"])) if row["consumed_at"] else None,
+            AccountId(row_int(row, "account_id")),
+            row_text(row, "code_hash"),
+            row_int(row, "attempts"),
+            parse_stamp(row_text(row, "created_at")),
+            parse_stamp(row_text(row, "expires_at")),
+            parse_stamp(row_optional_text(row, "consumed_at")),
         )
 
     def record_attempt(self, account_id: AccountId, attempts: int) -> None:
@@ -274,8 +281,8 @@ class SqliteOtpRepository:
             )
 
 
-class SqliteDocumentRepository:
-    def __init__(self, database: ServiceDatabase) -> None:
+class DocumentRepository:
+    def __init__(self, database: AccountDatabase) -> None:
         self.database = database
         self._pending: dict[str, bytes] = {}
 
@@ -324,34 +331,34 @@ class SqliteDocumentRepository:
             "SELECT storage_key FROM documents WHERE id = ?",
             (int(document_id),),
         ).fetchone()
-        return str(row["storage_key"]) if row is not None else None
+        return row_text(row, "storage_key") if row is not None else None
 
     def content_for_key(self, storage_key: str) -> bytes | None:
         row = self.database.connection.execute(
             "SELECT content FROM documents WHERE storage_key = ?",
             (storage_key,),
         ).fetchone()
-        return bytes(row["content"]) if row is not None else None
+        return row_bytes(row, "content") if row is not None else None
 
 
-def document_from_row(row: sqlite3.Row) -> DocumentMeta:
-    uploaded = parse_stamp(str(row["uploaded_at"]))
+def document_from_row(row: DatabaseRow) -> DocumentMeta:
+    uploaded = parse_stamp(row_text(row, "uploaded_at"))
     if uploaded is None:
         raise ValueError("document missing upload time")
     return DocumentMeta(
-        DocumentId(int(row["id"])),
-        AccountId(int(row["account_id"])),
-        DocumentKind(str(row["kind"])),
-        str(row["filename"]),
-        str(row["content_type"]),
-        int(row["size_bytes"]),
-        str(row["sha256"]),
+        DocumentId(row_int(row, "id")),
+        AccountId(row_int(row, "account_id")),
+        DocumentKind(row_text(row, "kind")),
+        row_text(row, "filename"),
+        row_text(row, "content_type"),
+        row_int(row, "size_bytes"),
+        row_text(row, "sha256"),
         uploaded,
     )
 
 
-class SqliteDocumentStore:
-    def __init__(self, documents: SqliteDocumentRepository) -> None:
+class DocumentStore:
+    def __init__(self, documents: DocumentRepository) -> None:
         self.documents = documents
         self.counter = 0
 

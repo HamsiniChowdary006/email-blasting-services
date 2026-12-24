@@ -1,6 +1,5 @@
 import logging
 from dataclasses import dataclass
-from pathlib import Path
 
 from fastapi import FastAPI
 
@@ -11,7 +10,7 @@ from service.application.types import ServiceConfig, ServiceDeps
 from service.config import ServiceSettings, load_settings
 from service.domain.ports import DnsResolver, DomainIntel, IdentityProvider, OtpMailer
 from service.infra.adapters import FakeOtpMailer, HttpDomainIntel, UdpDnsResolver
-from service.infra.db import ServiceDatabase
+from service.infra.db import AccountDatabase, ServiceDatabase
 from service.infra.didit import DiditIdentityProvider, DiditSettings
 from service.infra.otp_mail import (
     DevOtpMailer,
@@ -19,16 +18,17 @@ from service.infra.otp_mail import (
     ResendOtpMailer,
     build_ses_otp_mailer,
 )
+from service.infra.postgres_db import PostgresServiceDatabase
 from service.infra.repositories import (
-    SqliteAccountRepository,
-    SqliteDocumentRepository,
-    SqliteDocumentStore,
-    SqliteOtpRepository,
+    AccountRepository,
+    DocumentRepository,
+    DocumentStore,
+    OtpRepository,
 )
 from service.infra.repositories_records import (
-    SqliteAuditRepository,
-    SqliteIdentitySessionRepository,
-    SqliteLicenseRepository,
+    AuditRepository,
+    IdentitySessionRepository,
+    LicenseRepository,
 )
 from service.web.app import create_app
 
@@ -39,26 +39,31 @@ logger = logging.getLogger(__name__)
 class BuiltService:
     app: FastAPI
     deps: ServiceDeps
-    database: ServiceDatabase
+    database: AccountDatabase
+
+
+def database_from_settings(settings: ServiceSettings) -> AccountDatabase:
+    if settings.database_url:
+        return PostgresServiceDatabase(settings.database_url)
+    return ServiceDatabase(settings.database_path)
 
 
 def build_service(
     config: ServiceConfig,
-    database_path: Path,
+    database: AccountDatabase,
     mailer: OtpMailer,
     dns: DnsResolver,
     intel: DomainIntel,
 ) -> BuiltService:
-    database = ServiceDatabase(database_path)
-    documents = SqliteDocumentRepository(database)
+    documents = DocumentRepository(database)
     clock = SystemClock()
     deps = ServiceDeps(
-        accounts=SqliteAccountRepository(database),
-        otps=SqliteOtpRepository(database),
+        accounts=AccountRepository(database),
+        otps=OtpRepository(database),
         documents=documents,
-        document_store=SqliteDocumentStore(documents),
-        audit=SqliteAuditRepository(database),
-        licenses=SqliteLicenseRepository(database),
+        document_store=DocumentStore(documents),
+        audit=AuditRepository(database),
+        licenses=LicenseRepository(database),
         mailer=mailer,
         dns=dns,
         intel=intel,
@@ -66,7 +71,7 @@ def build_service(
         secrets=SystemSecretSource(),
         rate_limiter=SingleProcessRateLimiter(clock),
         config=config,
-        identity_sessions=SqliteIdentitySessionRepository(database),
+        identity_sessions=IdentitySessionRepository(database),
         identity_provider=identity_provider_from_config(config, clock),
     )
     return BuiltService(create_app(deps), deps, database)
@@ -93,7 +98,7 @@ def otp_mailer_from_settings(settings: ServiceSettings) -> OtpMailer:
 def build_from_settings(settings: ServiceSettings) -> BuiltService:
     return build_service(
         settings.config,
-        settings.database_path,
+        database_from_settings(settings),
         otp_mailer_from_settings(settings),
         UdpDnsResolver(),
         HttpDomainIntel(),

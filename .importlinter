@@ -116,8 +116,6 @@ source_modules = service
 forbidden_modules = sqlite3
 ignore_imports =
     service.infra.db -> sqlite3
-    service.infra.repositories -> sqlite3
-    service.infra.repositories_records -> sqlite3
 unmatched_ignore_imports_alerting = none
 
 [importlinter:contract:service-boto3]
@@ -131,4 +129,13 @@ ignore_imports =
     service.infra.otp_mail -> boto3
     service.infra.otp_mail -> botocore
     service.infra.otp_mail -> mailer.infra.mail.ses_gateway
+unmatched_ignore_imports_alerting = none
+
+[importlinter:contract:service-psycopg]
+name = psycopg is isolated to the service Postgres adapter
+type = forbidden
+source_modules = service
+forbidden_modules = psycopg
+ignore_imports =
+    service.infra.postgres_db -> psycopg
 unmatched_ignore_imports_alerting = none

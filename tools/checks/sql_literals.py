@@ -3,9 +3,18 @@ from pathlib import Path
 
 from tools.checks.common import python_files, relative_name
 
+EXEMPT_ADAPTERS = frozenset(
+    {
+        "src/mailer/infra/db/migrator.py",
+        "src/service/infra/db.py",
+        "src/service/infra/postgres_db.py",
+        "tests/unit/test_service_postgres_db.py",
+    }
+)
+
 
 def inspect_source(path: Path, root: Path) -> list[str]:
-    if relative_name(path, root) == "src/mailer/infra/db/migrator.py":
+    if relative_name(path, root) in EXEMPT_ADAPTERS:
         return []
     module = ast.parse(path.read_text(encoding="utf-8"))
     filename = relative_name(path, root)

@@ -13,8 +13,8 @@ from service.config import (
 )
 from service.domain.records import Account, AccountStatus, AuditRecord, NewAccount
 from service.infra.db import ServiceDatabase
-from service.infra.repositories import SqliteAccountRepository
-from service.infra.repositories_records import SqliteAuditRepository
+from service.infra.repositories import AccountRepository
+from service.infra.repositories_records import AuditRepository
 
 DEMO_EMAIL = "demo@demo.example.com"
 DEMO_DOMAIN = "demo.example.com"
@@ -38,13 +38,22 @@ def guard_issues(values: Mapping[str, str]) -> tuple[str, ...]:
     host = values.get("SERVICE_HOST", "127.0.0.1").strip().lower()
     if host not in LOOPBACK_HOSTS:
         issues.append("SERVICE_HOST: demo seed requires a loopback bind.")
+    if values.get("SERVICE_DATABASE_URL", "").strip():
+        issues.append(
+            "SERVICE_DATABASE_URL: demo seed is local SQLite only and "
+            "never writes to Postgres."
+        )
     return tuple(issues)
 
 
 def seed_demo_account(settings: ServiceSettings) -> Account:
+    if settings.database_url:
+        raise DemoSeedRefused(
+            "demo seed is local SQLite only and never writes to Postgres"
+        )
     database = ServiceDatabase(settings.database_path)
-    accounts = SqliteAccountRepository(database)
-    audit = SqliteAuditRepository(database)
+    accounts = AccountRepository(database)
+    audit = AuditRepository(database)
     now = SystemClock().now()
     secrets = SystemSecretSource()
     existing = accounts.get_by_email(DEMO_EMAIL)

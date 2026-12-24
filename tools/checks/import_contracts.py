@@ -18,9 +18,8 @@ THIRD_PARTY_ALLOWED_PREFIXES = {
     "sqlite3": (
         "mailer.infra.db",
         "service.infra.db",
-        "service.infra.repositories",
-        "service.infra.repositories_records",
     ),
+    "psycopg": ("service.infra.postgres_db",),
     "openpyxl": ("mailer.infra.files",),
     "csv": ("mailer.infra.files",),
 }
@@ -29,6 +28,7 @@ THIRD_PARTY_MODULES = {
     "sqlite3": {"sqlite3"},
     "openpyxl": {"openpyxl"},
     "csv": {"csv"},
+    "psycopg": {"psycopg"},
 }
 CONTRACT_NAMES = (
     "domain",
@@ -46,6 +46,7 @@ CONTRACT_NAMES = (
     "service-infra",
     "service-sqlite3",
     "service-boto3",
+    "service-psycopg",
 )
 
 
