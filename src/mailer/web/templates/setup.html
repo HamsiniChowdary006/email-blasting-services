@@ -121,6 +121,7 @@
 <p class="field-help">{{ labels.sending_domain_help }}</p>
 <label for="intended_use">{{ labels.intended_use }}</label>
 <textarea id="intended_use" name="intended_use" rows="3" maxlength="500" required></textarea>
+<label for="terms_accepted"><input id="terms_accepted" name="terms_accepted" type="checkbox" value="yes" required>{{ labels.terms_consent }} <a href="{{ terms_url }}" target="_blank" rel="noopener noreferrer">{{ labels.terms_link }}</a>, <a href="{{ privacy_url }}" target="_blank" rel="noopener noreferrer">{{ labels.privacy_link }}</a> and <a href="{{ rules_url }}" target="_blank" rel="noopener noreferrer">{{ labels.rules_link }}</a>.</label>
 <button class="button-primary" type="submit">{{ labels.create_account }}</button>
 </form>
 </section>

@@ -16,6 +16,17 @@ SENDING_DOMAIN_LABEL = "Sending domain"
 SENDING_DOMAIN_HELP = "For example acme.com. You will prove you own this domain."
 INTENDED_USE_LABEL = "What will you send?"
 CREATE_ACCOUNT_BUTTON = "Create account and email me a code"
+TERMS_URL = "https://agentsforyou.co/terms.html"
+PRIVACY_URL = "https://agentsforyou.co/privacy.html"
+RULES_URL = "https://agentsforyou.co/rules.html"
+TERMS_CONSENT_LABEL = "I agree to the"
+TERMS_LINK_LABEL = "terms of use"
+PRIVACY_LINK_LABEL = "privacy notice"
+RULES_LINK_LABEL = "sending rules"
+TERMS_CONSENT_REQUIRED = (
+    "Agree to the terms of use, privacy notice and sending rules "
+    "to create your account."
+)
 SEND_LOGIN_CODE_BUTTON = "Email me a login code"
 CODE_HEADING = "Enter the code we emailed you"
 CODE_LABEL = "6-digit code"
@@ -204,6 +215,10 @@ def setup_labels() -> dict[str, str]:
         "sending_domain_help": SENDING_DOMAIN_HELP,
         "intended_use": INTENDED_USE_LABEL,
         "create_account": CREATE_ACCOUNT_BUTTON,
+        "terms_consent": TERMS_CONSENT_LABEL,
+        "terms_link": TERMS_LINK_LABEL,
+        "privacy_link": PRIVACY_LINK_LABEL,
+        "rules_link": RULES_LINK_LABEL,
         "send_login_code": SEND_LOGIN_CODE_BUTTON,
         "code_heading": CODE_HEADING,
         "code": CODE_LABEL,

@@ -91,6 +91,7 @@ def signup(client: HttpClient, email: str, domain: str, business: str) -> str:
             "business_email": email,
             "sending_domain": domain,
             "intended_use": "Send invoices and updates to our customers.",
+            "terms_accepted": "yes",
         },
     )
     assert signed_up.status == HTTP_OK, signed_up.body

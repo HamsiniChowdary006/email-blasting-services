@@ -19,6 +19,7 @@ def signup_form(token: str) -> dict[str, str]:
         "business_email": "ada@acme.test",
         "sending_domain": "acme.test",
         "intended_use": "Send claim updates to our customers.",
+        "terms_accepted": "yes",
     }
 
 
@@ -168,4 +169,21 @@ def test_unreachable_service_is_plain_language(tmp_path: Path) -> None:
             "POST", "/setup/signup", signup_form(csrf_token(setup.body))
         )
         assert "could not reach the account service" in signed_up.body
+    env.database.close()
+
+
+def test_signup_requires_terms_consent(tmp_path: Path) -> None:
+    env = make_web_env(tmp_path, WebEnvOptions(with_account_service=True))
+    with RunningServer(env.app) as client:
+        setup = client.request("GET", "/setup")
+        assert "https://agentsforyou.co/terms.html" in setup.body
+        assert "https://agentsforyou.co/privacy.html" in setup.body
+        assert "https://agentsforyou.co/rules.html" in setup.body
+        form = signup_form(csrf_token(setup.body))
+        del form["terms_accepted"]
+        refused = client.request("POST", "/setup/signup", form)
+        assert refused.status == HTTP_OK
+        assert "Agree to the terms of use" in refused.body
+        assert "Enter the code we emailed you" not in refused.body
+        assert "Create an account" in refused.body
     env.database.close()

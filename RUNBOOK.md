@@ -548,7 +548,28 @@ HMAC fingerprint of the document number, and timestamps. ID images
 and biometrics stay with Didit. Uploaded review documents for decided
 accounts are deleted by `POST /admin/documents/purge` once older
 than `SERVICE_IDENTITY_DOCUMENT_RETENTION_DAYS` (default 30 days,
-owner to confirm); run it on a schedule in production hosting.
+UNCONFIRMED — owner to confirm before launch, see
+`docs/RELEASE_CHECKLIST.md`; the privacy and verification pages state
+30 days, so change the setting and the pages together); run it on a
+schedule in production hosting, and verify each run deleted what it
+should from the audit log entry the purge writes.
+
+Reviewer and support rules:
+
+- Who reviews the queue is a pending owner decision (owner,
+  co-founder, or both); whoever holds the admin token is a reviewer,
+  so issue it only to confirmed reviewers.
+- Approve verifies the account and makes it licence-issuable; reject
+  from human review permanently bans the identity. A duplicate-identity
+  flag means the same person already has an account: review that
+  account, never grant fresh attempts on a second one.
+- Never tell an applicant a human reviewed them, which check failed,
+  or how many attempts they have used. Support replies use only the
+  generic wording the site uses: additional verification or review may
+  be required, verification is in progress, or verification could not
+  be completed. The public disclosure is `site/terms.html`,
+  `site/privacy.html` and `site/verification.html`; `make check`
+  rejects review-mechanics language on the site.
 
 ## 17. Account service database (Postgres / Supabase)
 

@@ -16,6 +16,8 @@ REQUIRED_FILES = (
     "site/ses-setup.html",
     "site/rules.html",
     "site/support.html",
+    "site/terms.html",
+    "site/privacy.html",
     "site/assets/site.css",
     "site/assets/site.js",
     "site/assets/favicon.svg",
@@ -40,12 +42,15 @@ PAGE_MARKERS: dict[str, tuple[str, ...]] = {
     ),
     "site/verification.html": (
         "DNS TXT record",
-        "Government-issued ID",
-        "Business registration",
-        "Authorisation proof",
-        "sample email",
-        "pending-review",
+        "government ID plus a live selfie check",
+        "Didit",
+        "up to three\nattempts",
+        "One account per person",
+        "Additional verification or review may be\nrequired",
         "no pre-approved accounts",
+        "we do not store\nID images or biometrics",
+        "deleted 30 days after the verification decision",
+        "sign-in is by one-time code",
     ),
     "site/ses-setup.html": (
         "first-run wizard",
@@ -61,12 +66,47 @@ PAGE_MARKERS: dict[str, tuple[str, ...]] = {
         "postal address",
         "daily cap",
         "suspended",
+        "closed\npermanently",
     ),
     "site/support.html": (
         "Never send us secrets",
         "SHA-256 checksum",
     ),
+    "site/terms.html": (
+        "One account per person",
+        "no\npre-approved accounts",
+        "Additional\nverification or review may be required",
+        "your own Amazon SES account",
+        "You pay Amazon directly",
+        "must not impersonate any government body or private organisation",
+        "No\nspam, and no bought or scraped lists",
+        "unsubscribe link",
+        "Suppressed\naddresses",
+        "closed\npermanently",
+        "data-support-email",
+    ),
+    "site/privacy.html": (
+        "Account details",
+        "verification status and outcome",
+        "Didit",
+        "we do not store ID images or biometrics",
+        "deleted 30 days after the\nverification decision",
+        "never sees your recipients, your templates",
+        "one-time code",
+        "data-support-email",
+    ),
 }
+FORBIDDEN_DISCLOSURES = (
+    "hidden human review",
+    "human review queue",
+    "manual review",
+    "grey zone",
+    "gray zone",
+    "review queue",
+    "checked by a person",
+    "a person reviews",
+    "pending-review",
+)
 CHECKLIST_MARKERS = (
     "Flip the GitHub repository to private",
     "before any",
@@ -77,6 +117,8 @@ CHECKLIST_MARKERS = (
     "Get-FileHash",
     "SmartScreen",
     "Code signing is the first post-launch upgrade",
+    "legal review of the terms and privacy pages",
+    "30-day identity document retention",
 )
 LINK_ATTRIBUTE = re.compile(r'(?:href|src)="(?P<target>[^"]+)"')
 
@@ -192,6 +234,8 @@ def check_page_shell(relative: str, source: str) -> list[str]:
         ('<a class="skip-link" href="#main">', "Add a skip link instead."),
         ('<main id="main">', "Wrap the content in one main landmark instead."),
         ('<nav aria-label="Site">', "Label the navigation landmark instead."),
+        ('href="terms.html"', "Link the terms of use from every page instead."),
+        ('href="privacy.html"', "Link the privacy notice from every page instead."),
     )
     for marker, fix in requirements:
         if marker not in source:
@@ -202,6 +246,13 @@ def check_page_shell(relative: str, source: str) -> list[str]:
         if marker not in source:
             failures.append(
                 f"{relative}:1: Keep the required guidance {marker!r} instead."
+            )
+    lowered = source.lower()
+    for phrase in FORBIDDEN_DISCLOSURES:
+        if phrase in lowered:
+            failures.append(
+                f"{relative}:1: Describe verification generically as "
+                f"additional verification or review instead of {phrase!r}."
             )
     return failures
 
