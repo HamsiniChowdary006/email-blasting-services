@@ -137,3 +137,65 @@ def test_external_asset_and_broken_link_fail(tmp_path: Path) -> None:
 
     assert any("external assets" in failure for failure in failures)
     assert any("existing site file" in failure for failure in failures)
+
+
+def test_terms_impersonation_rule_removal_fails(tmp_path: Path) -> None:
+    root = copied_site(tmp_path)
+    terms = root / "site" / "terms.html"
+    terms.write_text(
+        terms.read_text(encoding="utf-8").replace(
+            "must not impersonate any government body or private organisation",
+            "should be careful with names",
+        ),
+        encoding="utf-8",
+    )
+
+    failures = download_site.check(root)
+
+    assert any("terms.html" in failure for failure in failures)
+
+
+def test_privacy_retention_removal_fails(tmp_path: Path) -> None:
+    root = copied_site(tmp_path)
+    privacy = root / "site" / "privacy.html"
+    privacy.write_text(
+        privacy.read_text(encoding="utf-8").replace(
+            "deleted 30 days after the\nverification decision",
+            "kept as long as we like",
+        ),
+        encoding="utf-8",
+    )
+
+    failures = download_site.check(root)
+
+    assert any("privacy.html" in failure for failure in failures)
+
+
+def test_review_mechanics_disclosure_fails(tmp_path: Path) -> None:
+    root = copied_site(tmp_path)
+    verification = root / "site" / "verification.html"
+    verification.write_text(
+        verification.read_text(encoding="utf-8")
+        + "<p>Failed checks go to the hidden human review queue.</p>\n",
+        encoding="utf-8",
+    )
+
+    failures = download_site.check(root)
+
+    assert any("additional verification or review" in failure for failure in failures)
+
+
+def test_page_without_legal_links_fails(tmp_path: Path) -> None:
+    root = copied_site(tmp_path)
+    support = root / "site" / "support.html"
+    support.write_text(
+        support.read_text(encoding="utf-8")
+        .replace('href="terms.html"', 'href="rules.html"')
+        .replace('href="privacy.html"', 'href="rules.html"'),
+        encoding="utf-8",
+    )
+
+    failures = download_site.check(root)
+
+    assert any("terms of use" in failure for failure in failures)
+    assert any("privacy notice" in failure for failure in failures)

@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy notice — Claims Mailer</title>
+<meta name="description" content="What data Claims Mailer handles: account and verification records, identity checks through Didit, and what never leaves your PC.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/config.js" defer></script>
+<script src="assets/site.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to main content</a>
+<header>
+<a class="brand" href="index.html">Claims Mailer</a>
+<nav aria-label="Site">
+<ul>
+<li><a href="index.html">Download</a></li>
+<li><a href="verification.html">Account verification</a></li>
+<li><a href="ses-setup.html">SES setup</a></li>
+<li><a href="rules.html">Sending rules</a></li>
+<li><a href="support.html">Support</a></li>
+<li><a href="terms.html">Terms</a></li>
+<li><a href="privacy.html" aria-current="page">Privacy</a></li>
+</ul>
+</nav>
+</header>
+<main id="main">
+<h1>Privacy notice</h1>
+<p class="lede">Claims Mailer is built so that your mailing data stays on
+your PC. This notice explains the much smaller set of data our account
+service handles, why, and how long it is kept.</p>
+<p>Last updated: 24 December 2026.</p>
+
+<h2>What our account service holds</h2>
+<ul>
+<li><strong>Account details:</strong> your name, business name, business
+email address, sending domain and what you told us you intend to send.</li>
+<li><strong>Verification records:</strong> whether your email and domain
+are verified, your verification status and outcome, and an audit log of
+account events such as signup, verification decisions and licence
+changes.</li>
+<li><strong>Licence state:</strong> whether your account is approved,
+suspended or revoked.</li>
+</ul>
+<p>We use this data to verify accounts, keep scammers and impersonators
+out, issue and enforce licences, and answer support questions. We do not
+sell personal data, and this site carries no advertising or trackers.</p>
+
+<h2>Identity verification through Didit</h2>
+<p>Identity verification (government ID plus a live selfie check) is run by
+our verification provider, Didit, on its hosted pages. Your ID document and
+selfie go to Didit for the check; we do not store ID images or biometrics.
+What we keep is the minimum needed to defend the decision: the check's
+reference, its outcome, the document type, whether the name matched,
+reason codes if a check did not pass, a duplicate-identity flag, a one-way
+fingerprint of the document number (never the number itself), and
+timestamps. The fingerprint lets us enforce one account per person and
+stop a permanently closed account registering again under a new email.</p>
+<p>If additional verification is required, we may ask you to upload
+documents such as business registration or proof that you may act for the
+business. Those uploads are held by the account service, access to them is
+limited, and every view and decision is audit-logged.</p>
+
+<h2>How long data is kept</h2>
+<ul>
+<li>Uploaded verification documents are deleted 30 days after the
+verification decision.</li>
+<li>Your account record, verification outcome and audit log are kept for
+the life of the account, so we can operate the licence and show why an
+account was approved, refused or closed.</li>
+<li>Sign-in is by one-time code sent to your account email. Codes expire;
+there is no password for us to store.</li>
+</ul>
+
+<h2>What never reaches us</h2>
+<p>The account service never sees your recipients, your templates, your
+campaigns or your AWS credentials. Those stay on your PC, with your AWS
+secret key encrypted at rest. Your mail is sent through your own Amazon
+SES account, so Amazon processes it under your agreement with Amazon.</p>
+
+<h2>Who else processes data for us</h2>
+<ul>
+<li>Didit, for identity verification, as described above.</li>
+<li>An email delivery provider, to send signup and sign-in codes to your
+account email.</li>
+<li>Hosting and database providers that run the account service and this
+site.</li>
+</ul>
+<p>These providers process data only to provide their service to us.</p>
+
+<h2>Your choices</h2>
+<p>Contact
+<span data-support-email>the support address published here at launch</span>
+from your account email address to ask what account data we hold, correct
+it, or ask for your account to be deleted. Deleting an account ends its
+licence and stops sending. Where an account was closed permanently for
+fraud or impersonation, we may keep the minimum verification record needed
+to stop the same identity registering again.</p>
+
+<h2>Changes and contact</h2>
+<p>If this notice changes, the updated version will be published on this
+page with a new date. Questions:
+<span data-support-email>the support address published here at launch</span>.</p>
+</main>
+<footer>
+<p>Claims Mailer — download only from <span data-site-domain>this site</span>.
+Questions: <span data-support-email>the support address published here at launch</span>.</p>
+<p><a href="terms.html">Terms of use</a> ·
+<a href="privacy.html">Privacy notice</a></p>
+</footer>
+</body>
+</html>

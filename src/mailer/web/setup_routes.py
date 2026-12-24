@@ -98,6 +98,9 @@ def setup_context(
         "documents": [
             {"kind": kind, "label": label} for kind, label in REQUIRED_DOCUMENTS
         ],
+        "terms_url": setup_messages.TERMS_URL,
+        "privacy_url": setup_messages.PRIVACY_URL,
+        "rules_url": setup_messages.RULES_URL,
         "labels": setup_messages.setup_labels(),
     }
 
@@ -184,6 +187,9 @@ def make_signup_submit(
             form_text(form, "sending_domain").lower(),
             form_text(form, "intended_use"),
         )
+        if form_text(form, "terms_accepted") != "yes":
+            page = SetupPage(error=setup_messages.TERMS_CONSENT_REQUIRED)
+            return render_setup(deps, request, page)
         if not all(
             (
                 details.name,

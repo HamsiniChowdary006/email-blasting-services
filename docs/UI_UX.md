@@ -256,7 +256,10 @@ Six steps, one screen each, reachable from the top-bar SES setup link: choose re
 
 ### 4.10 Account verification and identity check (desktop pivot F-17, F-18)
 
-The Account page shows exactly one verification state at a time. When
+The signup form requires ticking agreement to the terms of use, privacy
+notice and sending rules (linked to the download site pages, opened in a
+new tab); the server refuses signup without it. The Account page shows
+exactly one verification state at a time. When
 an identity check is the next step, a card explains that a secure
 check opens with the verification partner (Didit), that a government
 ID and camera are needed, and offers "Start identity check". Starting

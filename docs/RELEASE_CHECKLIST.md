@@ -45,6 +45,18 @@ installer and its `SHA256SUMS.txt` when they are present.
       against the published checksum with `Get-FileHash`, and run it once
       to confirm the SmartScreen guidance on the download page matches
       what Windows actually shows.
+- [ ] Complete a legal review of the terms and privacy pages
+      (`site/terms.html`, `site/privacy.html`, and the verification
+      disclosure in `site/verification.html`). They are an internal draft,
+      not lawyer-approved; do not enable the download until a lawyer has
+      reviewed them or the owner explicitly accepts the risk in writing.
+- [ ] Confirm the 30-day identity document retention period stated on the
+      privacy and verification pages. It is an UNCONFIRMED default
+      (`SERVICE_IDENTITY_DOCUMENT_RETENTION_DAYS`, ADR-23); confirm it, or
+      change the service setting and both pages together.
+- [ ] Confirm who reviews verification cases that need additional review
+      (owner, co-founder, or both); admin token holders are the reviewers
+      (RUNBOOK section 16).
 - [ ] Set `download_enabled: true` in `site/release-manifest.json` and
       `downloadEnabled: true` in `site/assets/config.js`, run
       `make check`, and redeploy. The download button appears only when

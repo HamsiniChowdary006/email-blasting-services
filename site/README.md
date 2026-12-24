@@ -2,7 +2,12 @@
 
 Static product and download site. No build step, no external assets, no
 CDN fonts, no trackers: plain HTML, one stylesheet, two scripts, and
-`release-manifest.json`.
+`release-manifest.json`. Pages: download (`index.html`), account
+verification, SES setup, sending rules, support, terms of use
+(`terms.html`) and privacy notice (`privacy.html`); every page links the
+terms and privacy pages. Public verification copy stays generic
+("additional verification or review may be required") — `make check`
+rejects review-mechanics language on the site.
 
 ## Shape (Cloudflare Pages + R2)
 

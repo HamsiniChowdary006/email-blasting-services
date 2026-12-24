@@ -25,6 +25,7 @@ def signup_form(token: str) -> dict[str, str]:
         "business_email": "ada@acme.test",
         "sending_domain": "acme.test",
         "intended_use": "Send claim updates to our customers.",
+        "terms_accepted": "yes",
     }
 
 

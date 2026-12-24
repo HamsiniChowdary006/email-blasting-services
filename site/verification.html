@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Account verification — Claims Mailer</title>
-<meta name="description" content="How Claims Mailer verifies accounts, including the documents asked for in manual review.">
+<meta name="description" content="How Claims Mailer verifies accounts: email and domain proof, identity verification through Didit, and what is kept afterwards.">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/site.css">
 <script src="assets/config.js" defer></script>
@@ -21,6 +21,8 @@
 <li><a href="ses-setup.html">SES setup</a></li>
 <li><a href="rules.html">Sending rules</a></li>
 <li><a href="support.html">Support</a></li>
+<li><a href="terms.html">Terms</a></li>
+<li><a href="privacy.html">Privacy</a></li>
 </ul>
 </nav>
 </header>
@@ -52,23 +54,42 @@ whether it has a live website.</li>
 names are checked against government, bank and major-brand names. See the
 <a href="rules.html">sending rules</a>.</li>
 </ul>
-<p>Low-risk accounts are approved automatically. High-risk signups are
-rejected automatically. Everything in between goes to manual review.</p>
+<p>Accounts that pass every check are approved. Accounts that fail a
+check outright are refused. Additional verification or review may be
+required for accounts in between, and sending stays locked until
+verification is complete.</p>
 
-<h2>Manual review (the grey zone)</h2>
-<p>If your account lands in the grey zone, automated checks alone will not
-approve it. A person reviews these documents before any licence is
-issued:</p>
-<ul>
-<li>Government-issued ID for the person signing up.</li>
-<li>Business registration for the business named on the account.</li>
-<li>Authorisation proof that you may act for the business and its sending
-domain.</li>
-<li>A sample email of what you intend to send, checked manually.</li>
-</ul>
-<p>Your account stays in a pending-review state until that check is done.
-Only approved accounts receive a licence token, and a licence can be
-revoked if the <a href="rules.html">sending rules</a> are broken.</p>
+<h2>Identity verification</h2>
+<p>Before an account can send, the person signing up completes identity
+verification — a government ID plus a live selfie check — through our
+verification provider, Didit, on its hosted pages. You get up to three
+attempts. One account per person: the same identity cannot be used to
+register a second account to get fresh attempts.</p>
+<p>Additional verification or review may be required after the identity
+check, and we may ask for documents such as business registration, proof
+that you may act for the business and its sending domain, or a sample of
+what you intend to send. While verification is in progress your account
+shows as verification in progress and sending stays locked. If an account
+does not meet our requirements it is refused; fraud, impersonation or
+false signup information can lead to the account being closed permanently,
+and the same identity being unable to register again. Only approved
+accounts receive a licence token, and a licence can be revoked if the
+<a href="rules.html">sending rules</a> are broken.</p>
+
+<h2>What is kept, and for how long</h2>
+<p>Your ID document and selfie go to Didit for the check; we do not store
+ID images or biometrics. We keep the minimum verification record needed to
+defend the decision — the outcome, document type, whether the name
+matched, reason codes, a duplicate-identity flag and a one-way fingerprint
+of the document number, never the number itself. Uploaded verification
+documents are deleted 30 days after the verification decision. Your
+account record, verification outcome and audit log are kept for the life
+of the account. The <a href="privacy.html">privacy notice</a> explains this
+in full.</p>
+
+<h2>Login</h2>
+<p>After verification, sign-in is by one-time code sent to your account
+email. There is no password to leak or reuse.</p>
 
 <h2>What verification never sees</h2>
 <p>The account service never sees your recipients, your templates or your
@@ -79,12 +100,14 @@ events.</p>
 <h2>If you are rejected or stuck</h2>
 <p>Contact <span data-support-email>the support address published here at
 launch</span> from your signup email address and explain what you send and
-from which domain. Never send your password, one-time codes or AWS secret
+from which domain. Never send one-time codes or AWS secret
 keys — support will never ask for them.</p>
 </main>
 <footer>
 <p>Claims Mailer — download only from <span data-site-domain>this site</span>.
 Questions: <span data-support-email>the support address published here at launch</span>.</p>
+<p><a href="terms.html">Terms of use</a> ·
+<a href="privacy.html">Privacy notice</a></p>
 </footer>
 </body>
 </html>
