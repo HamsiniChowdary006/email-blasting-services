@@ -26,8 +26,28 @@ SETTINGS_BUTTON = "Continue to sending settings"
 SIGN_OUT_ACCOUNT_BUTTON = "Use a different account"
 DOCUMENTS_HEADING = "Documents we need from you"
 DOCUMENTS_INTRO = (
-    "Your account needs a manual check before it can send. "
-    "Upload each document below; a person reviews them before any licence is issued."
+    "Upload each document below so we can finish verifying your business. "
+    "Sending stays off until verification is complete."
+)
+IDENTITY_HEADING = "Verify your identity"
+IDENTITY_INTRO = (
+    "We will open a secure identity check with our verification partner, "
+    "Didit. You will need a government ID and a camera for a quick "
+    "liveness check. It usually takes a few minutes."
+)
+START_IDENTITY_BUTTON = "Start identity check"
+IDENTITY_READY_HEADING = "Your identity check is ready"
+IDENTITY_READY_INTRO = (
+    "Open the identity check in a new tab and keep this tab open. "
+    "This page updates automatically when verification finishes or "
+    "there is a next step."
+)
+OPEN_IDENTITY_BUTTON = "Open identity check"
+VERIFICATION_WAIT_HEADING = "Nothing to do right now"
+VERIFICATION_WAIT_INTRO = (
+    "There is nothing you need to do right now. This page updates "
+    "automatically when there is a next step or your account is "
+    "approved. Sending stays off until then."
 )
 DOCUMENT_KIND_LABEL = "Document type"
 DOCUMENT_FILE_LABEL = "Choose a file"
@@ -58,7 +78,7 @@ def gate_heading(state: GateState) -> str:
     headings = {
         GateKind.NOT_SIGNED_IN: "Create your account to get started",
         GateKind.PENDING_EMAIL: "Finish verifying your account",
-        GateKind.PENDING_REVIEW: "Your account is being reviewed",
+        GateKind.PENDING_REVIEW: "Verification in progress",
         GateKind.REJECTED: "Your account was not approved",
         GateKind.SUSPENDED: "Your account is suspended",
         GateKind.REVOKED: "Your licence was revoked",
@@ -78,8 +98,8 @@ def gate_body(state: GateState) -> str:
         ),
         GateKind.PENDING_EMAIL: pending_email_body(state),
         GateKind.PENDING_REVIEW: (
-            "Sending is off while we review your account. "
-            "Upload the documents on the Account page if you have not already."
+            "Sending stays off until verification is complete. "
+            "Finish any step shown below."
         ),
         GateKind.REJECTED: (
             "Sending is off. Contact support if you believe this is a mistake."
@@ -145,6 +165,22 @@ ERROR_TEXTS = {
         "then check again."
     ),
     "rate_limited": "Too many tries. Wait a few minutes and try again.",
+    "identity_check_disabled": (
+        "Identity checks are not available yet. "
+        "Upload the documents below if they are shown, then check again later."
+    ),
+    "identity_provider_unavailable": (
+        "The identity check could not be started right now. "
+        "Wait a moment and try again. Sending stays off until verification "
+        "is complete."
+    ),
+    "not_in_review": (
+        "This account does not need an identity check right now. "
+        "Check verification again to see the next step."
+    ),
+    "email_not_verified": (
+        "Verify your business email first, then start the identity check."
+    ),
 }
 
 
@@ -155,3 +191,42 @@ def error_text(code: str, message: str) -> str:
     if message:
         return message
     return "Something went wrong. Try again in a moment."
+
+
+def setup_labels() -> dict[str, str]:
+    return {
+        "signup_heading": SIGNUP_HEADING,
+        "login_heading": LOGIN_HEADING,
+        "name": NAME_LABEL,
+        "business_name": BUSINESS_NAME_LABEL,
+        "business_email": BUSINESS_EMAIL_LABEL,
+        "sending_domain": SENDING_DOMAIN_LABEL,
+        "sending_domain_help": SENDING_DOMAIN_HELP,
+        "intended_use": INTENDED_USE_LABEL,
+        "create_account": CREATE_ACCOUNT_BUTTON,
+        "send_login_code": SEND_LOGIN_CODE_BUTTON,
+        "code_heading": CODE_HEADING,
+        "code": CODE_LABEL,
+        "verify": VERIFY_BUTTON,
+        "check": CHECK_BUTTON,
+        "continue_app": CONTINUE_BUTTON,
+        "settings": SETTINGS_BUTTON,
+        "sign_out_account": SIGN_OUT_ACCOUNT_BUTTON,
+        "identity_heading": IDENTITY_HEADING,
+        "identity_intro": IDENTITY_INTRO,
+        "start_identity": START_IDENTITY_BUTTON,
+        "identity_ready_heading": IDENTITY_READY_HEADING,
+        "identity_ready_intro": IDENTITY_READY_INTRO,
+        "open_identity": OPEN_IDENTITY_BUTTON,
+        "verification_wait_heading": VERIFICATION_WAIT_HEADING,
+        "verification_wait_intro": VERIFICATION_WAIT_INTRO,
+        "documents_heading": DOCUMENTS_HEADING,
+        "documents_intro": DOCUMENTS_INTRO,
+        "document_kind": DOCUMENT_KIND_LABEL,
+        "document_file": DOCUMENT_FILE_LABEL,
+        "upload_document": UPLOAD_DOCUMENT_BUTTON,
+        "domain_proof_heading": DOMAIN_PROOF_HEADING,
+        "domain_proof_intro": DOMAIN_PROOF_INTRO,
+        "txt_name": TXT_NAME_LABEL,
+        "txt_value": TXT_VALUE_LABEL,
+    }

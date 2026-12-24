@@ -86,3 +86,34 @@
     });
   });
 })();
+
+(function () {
+  var marker = document.querySelector("[data-verification-poll]");
+  if (!marker) {
+    return;
+  }
+  var signature = marker.getAttribute("data-signature");
+  var polling = false;
+  function poll() {
+    if (polling || document.hidden) {
+      return;
+    }
+    polling = true;
+    var body = new FormData();
+    body.append("csrf_token", marker.getAttribute("data-csrf-token") || "");
+    fetch("/setup/verification-status", { method: "POST", body: body })
+      .then(function (response) {
+        return response.ok ? response.json() : null;
+      })
+      .then(function (payload) {
+        if (payload && payload.signature !== signature) {
+          window.location.reload();
+        }
+      })
+      .catch(function () {})
+      .finally(function () {
+        polling = false;
+      });
+  }
+  setInterval(poll, 10000);
+})();

@@ -6,9 +6,11 @@ from mailer.domain.account import (
     AccountProfile,
     AccountServiceError,
     DocumentUpload,
+    IdentityCheckLaunch,
     LicenseClaims,
     LicenseGrant,
     SignupDetails,
+    VerificationProgress,
 )
 from mailer.domain.errors import Result
 from mailer.domain.records import LicenseStatus
@@ -52,6 +54,14 @@ class AccountService(Protocol):
     def evaluate(
         self, account_id: int, account_token: str
     ) -> Result[AccountGrant, AccountServiceError]: ...
+
+    def start_identity_check(
+        self, account_id: int, account_token: str
+    ) -> Result[IdentityCheckLaunch, AccountServiceError]: ...
+
+    def verification_progress(
+        self, account_id: int, account_token: str
+    ) -> Result[VerificationProgress, AccountServiceError]: ...
 
     def upload_document(
         self, account_id: int, account_token: str, upload: DocumentUpload

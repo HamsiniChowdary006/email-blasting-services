@@ -89,12 +89,12 @@ def test_grey_zone_wizard_shows_documents_and_uploads(
             "/setup/verify",
             {"csrf_token": csrf_token(signed_up.body), "code": "123456"},
         )
-        assert "being reviewed" in verified.body
+        assert "Verification in progress" in verified.body
         assert "Government ID" in verified.body
         assert "Business registration" in verified.body
         assert "authorised to act" in verified.body
         assert "sample of the email" in verified.body
-        assert "Sending is off" in verified.body
+        assert "Sending stays off" in verified.body
 
         uploaded = client.upload_document(
             "/setup/document",
@@ -106,7 +106,7 @@ def test_grey_zone_wizard_shows_documents_and_uploads(
         assert env.account_service.documents == [("government_id", "id.pdf")]
 
         dashboard = client.request("GET", "/")
-        assert "being reviewed" in dashboard.body
+        assert "Verification in progress" in dashboard.body
     env.database.close()
 
 

@@ -14,8 +14,12 @@ from mailer.domain.account import (
     AccountStatus,
     DocumentUpload,
     DomainProof,
+    IdentityCheckLaunch,
     LicenseGrant,
     SignupDetails,
+    VerificationOutcome,
+    VerificationProgress,
+    trusted_identity_start_url,
 )
 from mailer.domain.errors import Err, Ok, Result
 from mailer.infra.system.license_token import (
@@ -42,6 +46,8 @@ KIND_BY_CODE = {
     "bad_account_token": AccountServiceErrorKind.UNAUTHORIZED,
     "otp_delivery_failed": AccountServiceErrorKind.DELIVERY_FAILED,
     "email_not_verified": AccountServiceErrorKind.FORBIDDEN,
+    "identity_check_disabled": AccountServiceErrorKind.FORBIDDEN,
+    "identity_provider_unavailable": AccountServiceErrorKind.UNREACHABLE,
 }
 
 
@@ -117,6 +123,30 @@ class HttpAccountService:
         path = f"/accounts/{account_id}/evaluate"
         result = self.call("POST", path, {}, account_token)
         return self.grant_result(result, account_token)
+
+    def start_identity_check(
+        self, account_id: int, account_token: str
+    ) -> Result[IdentityCheckLaunch, AccountServiceError]:
+        path = f"/accounts/{account_id}/identity-check"
+        result = self.call("POST", path, {}, account_token)
+        if isinstance(result, Err):
+            return result
+        start_url = text_value(result.value, "start_url")
+        if not trusted_identity_start_url(start_url):
+            return Err(bad_response())
+        return Ok(IdentityCheckLaunch(start_url))
+
+    def verification_progress(
+        self, account_id: int, account_token: str
+    ) -> Result[VerificationProgress, AccountServiceError]:
+        path = f"/accounts/{account_id}/verification"
+        result = self.call("GET", path, None, account_token)
+        if isinstance(result, Err):
+            return result
+        progress = progress_from(result.value)
+        if progress is None:
+            return Err(bad_response())
+        return Ok(progress)
 
     def upload_document(
         self, account_id: int, account_token: str, upload: DocumentUpload
@@ -292,6 +322,18 @@ def profile_from(parsed: dict[str, object]) -> AccountProfile | None:
         email_verified=parsed.get("email_verified") is True,
         domain_verified=parsed.get("domain_verified") is True,
         decision_reason=text_value(parsed, "decision_reason"),
+    )
+
+
+def progress_from(parsed: dict[str, object]) -> VerificationProgress | None:
+    try:
+        outcome = VerificationOutcome(text_value(parsed, "status"))
+    except ValueError:
+        return None
+    return VerificationProgress(
+        outcome=outcome,
+        identity_check_available=parsed.get("identity_check_available") is True,
+        documents_required=parsed.get("documents_required") is True,
     )
 
 

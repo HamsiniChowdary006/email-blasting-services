@@ -106,7 +106,7 @@ def test_grey_zone_documents_admin_approve_then_license(tmp_path: Path) -> None:
                 "POST", "/setup/check", {"csrf_token": csrf_token(body)}
             )
             body = checked.body
-            assert "being reviewed" in body
+            assert "Verification in progress" in body
             assert "Government ID" in body
             health = client.request("GET", "/healthz")
             assert '"license":"active"' not in health.body

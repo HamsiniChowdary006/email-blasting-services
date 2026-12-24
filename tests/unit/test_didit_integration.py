@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 from tests.fakes.http_client import RunningServer
 from tests.fakes.identity_helpers import (
+    GENERIC_WAIT,
     audit_actions,
     enabled_deps,
     must_account,
@@ -198,7 +199,7 @@ def test_user_api_shows_only_generic_state_in_human_review(
             None,
             bearer("faketoken"),
         )
-        assert verification.body == {"status": "verification_in_progress"}
+        assert verification.body == GENERIC_WAIT
     assert "human_review" not in str(response.body)
     assert "secret reviewer note" not in str(response.body)
     assert "human_review" not in str(verification.body)
@@ -232,7 +233,7 @@ def test_identity_check_start_endpoint_returns_generic_state(
             None,
             bearer("faketoken"),
         )
-        assert state.body == {"status": "verification_in_progress"}
+        assert state.body == GENERIC_WAIT
 
 
 class RecordingTransport:

@@ -468,3 +468,22 @@ replayed event ids, and fails closed when no secret is configured. A test-mode b
 `dev` or `fake`. `SERVICE_COOKIE_SECURE=false` exists only for local
 HTTP testing and is refused on a non-loopback bind. Operator steps are
 in RUNBOOK section 15.
+
+### 18.9 Desktop identity-check launch
+
+The desktop Account page never talks to Didit directly and holds no
+Didit secret. It asks the account service to start a session
+(`POST /accounts/{id}/identity-check`, account-token authenticated),
+validates that the returned start URL is HTTPS on a `didit.me` host
+before showing it, and opens it in a new browser tab; the URL is
+never stored or logged. Progress comes from
+`GET /accounts/{id}/verification`, which returns only a generic
+status plus the two actionable next steps
+(`identity_check_available`, `documents_required`); hidden
+human-review, exhausted-attempt and permanently banned accounts
+return neither step, so the desktop can only render the generic
+verification-in-progress state for them. The page polls that endpoint
+through the local app every 10 seconds while verification is pending
+and reloads when the next step changes; approval then flows through
+the existing licence refresh. A start refused as already in progress
+is shown as the same generic state, never as an error with detail.

@@ -29,6 +29,15 @@ from mailer.web.auth_routes import (
 )
 from mailer.web.page_context import redirect
 from mailer.web.rendering import business_name, render_page
+from mailer.web.setup_identity_routes import (
+    make_identity_submit,
+    make_verification_status_submit,
+    show_documents,
+    show_identity,
+    show_verification_poll,
+    show_verification_wait,
+    verification_signature,
+)
 
 if TYPE_CHECKING:
     from mailer.web.app import AppDeps
@@ -42,6 +51,7 @@ class SetupPage:
     error: str = ""
     notice: str = ""
     show_code: bool = False
+    identity_start_url: str = ""
 
 
 def setup_context(
@@ -70,7 +80,13 @@ def setup_context(
         "show_login": show_login(state),
         "show_code": show_code(deps, state, page),
         "show_domain_proof": show_domain_proof(state),
-        "show_documents": state.kind is GateKind.PENDING_REVIEW,
+        "show_identity": show_identity(deps, state, page),
+        "show_identity_ready": bool(page.identity_start_url),
+        "identity_start_url": page.identity_start_url,
+        "show_documents": show_documents(deps, state),
+        "show_verification_wait": show_verification_wait(deps, state, page),
+        "show_verification_poll": show_verification_poll(state),
+        "verification_signature": verification_signature(deps, state),
         "show_check": profile is not None,
         "show_continue": profile is not None,
         "account_id": profile.account_id if profile is not None else 0,
@@ -82,38 +98,7 @@ def setup_context(
         "documents": [
             {"kind": kind, "label": label} for kind, label in REQUIRED_DOCUMENTS
         ],
-        "labels": labels(),
-    }
-
-
-def labels() -> dict[str, str]:
-    return {
-        "signup_heading": setup_messages.SIGNUP_HEADING,
-        "login_heading": setup_messages.LOGIN_HEADING,
-        "name": setup_messages.NAME_LABEL,
-        "business_name": setup_messages.BUSINESS_NAME_LABEL,
-        "business_email": setup_messages.BUSINESS_EMAIL_LABEL,
-        "sending_domain": setup_messages.SENDING_DOMAIN_LABEL,
-        "sending_domain_help": setup_messages.SENDING_DOMAIN_HELP,
-        "intended_use": setup_messages.INTENDED_USE_LABEL,
-        "create_account": setup_messages.CREATE_ACCOUNT_BUTTON,
-        "send_login_code": setup_messages.SEND_LOGIN_CODE_BUTTON,
-        "code_heading": setup_messages.CODE_HEADING,
-        "code": setup_messages.CODE_LABEL,
-        "verify": setup_messages.VERIFY_BUTTON,
-        "check": setup_messages.CHECK_BUTTON,
-        "continue_app": setup_messages.CONTINUE_BUTTON,
-        "settings": setup_messages.SETTINGS_BUTTON,
-        "sign_out_account": setup_messages.SIGN_OUT_ACCOUNT_BUTTON,
-        "documents_heading": setup_messages.DOCUMENTS_HEADING,
-        "documents_intro": setup_messages.DOCUMENTS_INTRO,
-        "document_kind": setup_messages.DOCUMENT_KIND_LABEL,
-        "document_file": setup_messages.DOCUMENT_FILE_LABEL,
-        "upload_document": setup_messages.UPLOAD_DOCUMENT_BUTTON,
-        "domain_proof_heading": setup_messages.DOMAIN_PROOF_HEADING,
-        "domain_proof_intro": setup_messages.DOMAIN_PROOF_INTRO,
-        "txt_name": setup_messages.TXT_NAME_LABEL,
-        "txt_value": setup_messages.TXT_VALUE_LABEL,
+        "labels": setup_messages.setup_labels(),
     }
 
 
@@ -366,6 +351,14 @@ def create_setup_router(deps: "AppDeps") -> APIRouter:
         ("/setup/login", make_login_submit(deps)),
         ("/setup/verify", make_verify_submit(deps)),
         ("/setup/check", make_check_submit(deps)),
+        (
+            "/setup/identity-check",
+            make_identity_submit(deps, render_setup, SetupPage),
+        ),
+        (
+            "/setup/verification-status",
+            make_verification_status_submit(deps, grant_local_session),
+        ),
         ("/setup/document", make_document_submit(deps)),
         ("/setup/continue", make_continue_submit(deps)),
         ("/setup/sign-out", make_sign_out_submit(deps)),

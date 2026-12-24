@@ -331,6 +331,15 @@ button:hover:not(:disabled) {
   box-shadow: var(--shadow);
 }
 
+a.button-primary {
+  display: inline-block;
+  font-weight: 700;
+  padding: 13px 26px;
+  border-radius: 999px;
+  text-decoration: none;
+  margin-top: 6px;
+}
+
 .button-link {
   display: inline-block;
   font-weight: 700;

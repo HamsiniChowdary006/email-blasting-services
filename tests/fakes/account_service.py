@@ -14,8 +14,11 @@ from mailer.domain.account import (
     AccountStatus,
     DocumentUpload,
     DomainProof,
+    IdentityCheckLaunch,
     LicenseGrant,
     SignupDetails,
+    VerificationOutcome,
+    VerificationProgress,
 )
 from mailer.domain.errors import Err, Ok, Result
 from tests.fakes.system import FakeClock
@@ -64,6 +67,10 @@ class FakeAccountService:
         self.calls: list[str] = []
         self.documents: list[tuple[str, str]] = []
         self.token_counter = 0
+        self.identity_check_available = False
+        self.documents_required = True
+        self.identity_start_error: AccountServiceError | None = None
+        self.identity_start_url = "https://verify.didit.me/session/test-session"
 
     def rotate_key(self) -> None:
         self.key = Ed25519PrivateKey.from_private_bytes(bytes(range(32, 64)))
@@ -178,6 +185,39 @@ class FakeAccountService:
             return self.unreachable_error()
         self.profile = replace(self.profile, status=self.evaluation_status)
         return Ok(self.grant())
+
+    def start_identity_check(
+        self, account_id: int, account_token: str
+    ) -> Result[IdentityCheckLaunch, AccountServiceError]:
+        self.calls.append("start_identity_check")
+        if self.unreachable:
+            return self.unreachable_error()
+        if self.identity_start_error is not None:
+            return Err(self.identity_start_error)
+        self.identity_check_available = False
+        return Ok(IdentityCheckLaunch(self.identity_start_url))
+
+    def verification_progress(
+        self, account_id: int, account_token: str
+    ) -> Result[VerificationProgress, AccountServiceError]:
+        self.calls.append("verification_progress")
+        if self.unreachable:
+            return self.unreachable_error()
+        outcomes = {
+            AccountStatus.APPROVED: VerificationOutcome.VERIFIED,
+            AccountStatus.PENDING_EMAIL: VerificationOutcome.EMAIL_REQUIRED,
+            AccountStatus.REJECTED: VerificationOutcome.REJECTED,
+            AccountStatus.SUSPENDED: VerificationOutcome.SUSPENDED,
+        }
+        outcome = outcomes.get(self.profile.status, VerificationOutcome.IN_PROGRESS)
+        waiting = outcome is VerificationOutcome.IN_PROGRESS
+        return Ok(
+            VerificationProgress(
+                outcome=outcome,
+                identity_check_available=waiting and self.identity_check_available,
+                documents_required=waiting and self.documents_required,
+            )
+        )
 
     def upload_document(
         self, account_id: int, account_token: str, upload: DocumentUpload

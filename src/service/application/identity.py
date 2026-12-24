@@ -9,6 +9,14 @@ from service.application.accounts import (
     failure,
     must_get,
 )
+from service.application.identity_progress import (
+    HIDDEN_STATUSES,
+    STARTABLE_STATUSES,
+    PublicVerificationProgress,
+)
+from service.application.identity_progress import (
+    public_verification_progress as progress_for_session,
+)
 from service.application.types import Failure, FailureKind, ServiceDeps
 from service.domain.identity import (
     MAX_IDENTITY_ATTEMPTS,
@@ -28,13 +36,6 @@ from service.domain.records import (
     AccountId,
     AccountStatus,
     DocumentKind,
-)
-
-STARTABLE_STATUSES = frozenset(
-    {AccountStatus.PENDING_REVIEW, AccountStatus.VERIFICATION_PENDING}
-)
-HIDDEN_STATUSES = frozenset(
-    {AccountStatus.HUMAN_REVIEW, AccountStatus.PERMANENTLY_BANNED}
 )
 
 
@@ -73,6 +74,16 @@ def required_document_kinds(
     if identity_person_half_satisfied(deps, account):
         return REQUIRED_DOCUMENT_KINDS - {DocumentKind.GOVERNMENT_ID}
     return REQUIRED_DOCUMENT_KINDS
+
+
+def public_verification_progress(
+    deps: ServiceDeps, account: Account
+) -> PublicVerificationProgress:
+    if account.status in STARTABLE_STATUSES and not account.duplicate_identity:
+        session = current_identity_session(deps, account.id)
+    else:
+        session = IdentitySession.not_started(account.id)
+    return progress_for_session(deps, account, session)
 
 
 def start_identity_check(

@@ -1,6 +1,7 @@
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import Enum
+from urllib.parse import urlsplit
 
 from mailer.domain.user_config import SecretName
 
@@ -151,6 +152,46 @@ class AccountServiceError:
     kind: AccountServiceErrorKind
     code: str
     message: str
+
+
+class VerificationOutcome(str, Enum):
+    VERIFIED = "verified"
+    IN_PROGRESS = "verification_in_progress"
+    EMAIL_REQUIRED = "email_verification_required"
+    REJECTED = "rejected"
+    SUSPENDED = "suspended"
+
+
+@dataclass(frozen=True)
+class VerificationProgress:
+    outcome: VerificationOutcome
+    identity_check_available: bool = False
+    documents_required: bool = False
+
+
+@dataclass(frozen=True)
+class IdentityCheckLaunch:
+    start_url: str = field(repr=False)
+
+
+def trusted_identity_start_url(value: str) -> bool:
+    try:
+        parsed = urlsplit(value)
+        port = parsed.port
+    except ValueError:
+        return False
+    return (
+        parsed.scheme == "https"
+        and trusted_identity_host(parsed.hostname or "")
+        and not parsed.username
+        and not parsed.password
+        and port in (None, 443)
+        and parsed.path not in ("", "/")
+    )
+
+
+def trusted_identity_host(hostname: str) -> bool:
+    return hostname == "didit.me" or hostname.endswith(".didit.me")
 
 
 @dataclass(frozen=True)

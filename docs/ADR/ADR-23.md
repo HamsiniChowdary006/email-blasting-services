@@ -43,5 +43,6 @@ audit-logged.
 Open confirmations before live use: the Didit workflow configuration
 (duplicate-face routing, document coverage for the client's country),
 the callback page, document retention period, and who reviews the
-hidden queue. The desktop wizard does not yet start the Didit flow;
-that wiring is a separate slice.
+hidden queue. The desktop wizard starts the flow through the account
+service, opens the hosted check in a new tab, and polls the generic
+verification state (ARCHITECTURE 18.9).
