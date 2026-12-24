@@ -18,6 +18,8 @@ dependencies = [
     "pyotp==2.9.0",
     "cryptography==51.0.1",
     "tzdata==2025.2",
+    "psycopg==3.3.11",
+    "psycopg-binary==3.3.11",
 ]
 
 [project.optional-dependencies]

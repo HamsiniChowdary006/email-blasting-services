@@ -32,6 +32,7 @@ EXPECTED_CONTRACTS = {
     "service-infra": ("service.infra", {"service.application", "service.web"}),
     "service-sqlite3": ("service", {"sqlite3"}),
     "service-boto3": ("service", {"boto3", "botocore"}),
+    "service-psycopg": ("service", {"psycopg"}),
 }
 EXPECTED_IMPORT_ALLOWANCES = {
     "boto3": {
@@ -52,8 +53,9 @@ EXPECTED_IMPORT_ALLOWANCES = {
     },
     "service-sqlite3": {
         "service.infra.db -> sqlite3",
-        "service.infra.repositories -> sqlite3",
-        "service.infra.repositories_records -> sqlite3",
+    },
+    "service-psycopg": {
+        "service.infra.postgres_db -> psycopg",
     },
     "service-boto3": {
         "service.infra.otp_mail -> boto3",
@@ -138,6 +140,8 @@ def test_import_contract_checker_uses_package_relative_module_names(
         ("service.infra.db", "service.application.accounts", "service-infra"),
         ("service.domain.risk", "sqlite3", "service-sqlite3"),
         ("service.web.app", "boto3", "service-boto3"),
+        ("service.web.app", "psycopg", "service-psycopg"),
+        ("service.infra.repositories", "psycopg", "service-psycopg"),
     ],
 )
 def test_service_import_contract_canary(

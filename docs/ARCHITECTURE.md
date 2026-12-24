@@ -487,3 +487,22 @@ through the local app every 10 seconds while verification is pending
 and reloads when the next step changes; approval then flows through
 the existing licence refresh. A start refused as already in progress
 is shown as the same generic state, never as an error with detail.
+
+### 18.10 Account service database (ADR-24)
+
+The account service stores accounts, OTP challenges, documents, audit
+log, identity sessions and attempts, webhook events and licences in
+SQLite locally (`SERVICE_DATABASE_PATH`, the default) or in Postgres
+when `SERVICE_DATABASE_URL` is set in the host environment, which is
+how the hosted service uses Supabase through its session pooler with
+`sslmode=require`. Setting both variables, a malformed URL, a remote
+database without a strong sslmode, or a placeholder password outside
+loopback development all refuse startup. One repository layer serves
+both backends; `service/infra/postgres_db.py` is the only psycopg
+import site and translates the dialect differences (placeholders,
+`RETURNING id`, webhook `ON CONFLICT DO NOTHING`), with prepared
+statements disabled (`prepare_threshold=None`) so the pooler can move
+statements between server connections safely. Schema creation and
+additive column migrations run idempotently at startup in one
+transaction on both backends. Operator steps are in RUNBOOK
+section 17.

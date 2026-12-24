@@ -12,15 +12,15 @@ from service.application.types import ServiceConfig, ServiceDeps
 from service.infra.adapters import FakeDnsResolver, FakeDomainIntel, FakeOtpMailer
 from service.infra.db import ServiceDatabase
 from service.infra.repositories import (
-    SqliteAccountRepository,
-    SqliteDocumentRepository,
-    SqliteDocumentStore,
-    SqliteOtpRepository,
+    AccountRepository,
+    DocumentRepository,
+    DocumentStore,
+    OtpRepository,
 )
 from service.infra.repositories_records import (
-    SqliteAuditRepository,
-    SqliteIdentitySessionRepository,
-    SqliteLicenseRepository,
+    AuditRepository,
+    IdentitySessionRepository,
+    LicenseRepository,
 )
 from service.web.app import create_app
 from tests.fakes.http_client import RunningServer
@@ -55,7 +55,7 @@ def make_service_env(
     tmp_path: Path, intel: FakeDomainIntel | None = None
 ) -> ServiceEnv:
     database = ServiceDatabase(tmp_path / "service.db")
-    documents = SqliteDocumentRepository(database)
+    documents = DocumentRepository(database)
     clock = FakeClock(START)
     mailer = FakeOtpMailer()
     dns = FakeDnsResolver()
@@ -65,12 +65,12 @@ def make_service_env(
         cookie_secure=False,
     )
     deps = ServiceDeps(
-        accounts=SqliteAccountRepository(database),
-        otps=SqliteOtpRepository(database),
+        accounts=AccountRepository(database),
+        otps=OtpRepository(database),
         documents=documents,
-        document_store=SqliteDocumentStore(documents),
-        audit=SqliteAuditRepository(database),
-        licenses=SqliteLicenseRepository(database),
+        document_store=DocumentStore(documents),
+        audit=AuditRepository(database),
+        licenses=LicenseRepository(database),
         mailer=mailer,
         dns=dns,
         intel=intel or FakeDomainIntel(),
@@ -78,7 +78,7 @@ def make_service_env(
         secrets=CountingSecretSource(),
         rate_limiter=SingleProcessRateLimiter(clock),
         config=config,
-        identity_sessions=SqliteIdentitySessionRepository(database),
+        identity_sessions=IdentitySessionRepository(database),
     )
     return ServiceEnv(deps, database, mailer, dns, clock)
 

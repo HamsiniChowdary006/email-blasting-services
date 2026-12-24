@@ -1,4 +1,3 @@
-import sqlite3
 from datetime import datetime
 
 from service.domain.identity import (
@@ -14,12 +13,19 @@ from service.domain.records import (
     AuditRecord,
     LicenseRecord,
 )
-from service.infra.db import ServiceDatabase
+from service.infra.db import AccountDatabase, DatabaseRow
 from service.infra.repositories import parse_stamp, stamp
+from service.infra.row_values import (
+    row_flag,
+    row_int,
+    row_optional_int,
+    row_optional_text,
+    row_text,
+)
 
 
-class SqliteAuditRepository:
-    def __init__(self, database: ServiceDatabase) -> None:
+class AuditRepository:
+    def __init__(self, database: AccountDatabase) -> None:
         self.database = database
 
     def append(self, record: AuditRecord) -> None:
@@ -54,22 +60,23 @@ class SqliteAuditRepository:
         return tuple(audit_from_row(row) for row in rows)
 
 
-def audit_from_row(row: sqlite3.Row) -> AuditEvent:
-    at = parse_stamp(str(row["at"]))
+def audit_from_row(row: DatabaseRow) -> AuditEvent:
+    at = parse_stamp(row_text(row, "at"))
     if at is None:
         raise ValueError("audit event missing time")
+    account_id = row_optional_int(row, "account_id")
     return AuditEvent(
-        int(row["id"]),
-        AccountId(int(row["account_id"])) if row["account_id"] is not None else None,
+        row_int(row, "id"),
+        AccountId(account_id) if account_id is not None else None,
         at,
-        str(row["actor"]),
-        str(row["action"]),
-        str(row["detail"]),
+        row_text(row, "actor"),
+        row_text(row, "action"),
+        row_text(row, "detail"),
     )
 
 
-class SqliteLicenseRepository:
-    def __init__(self, database: ServiceDatabase) -> None:
+class LicenseRepository:
+    def __init__(self, database: AccountDatabase) -> None:
         self.database = database
 
     def record_issued(
@@ -114,15 +121,15 @@ class SqliteLicenseRepository:
         ).fetchone()
         if row is None:
             return None
-        expires = parse_stamp(str(row["expires_at"]))
+        expires = parse_stamp(row_text(row, "expires_at"))
         if expires is None:
             return None
-        revoked = parse_stamp(str(row["revoked_at"])) if row["revoked_at"] else None
+        revoked = parse_stamp(row_optional_text(row, "revoked_at"))
         return LicenseRecord(expires, revoked)
 
 
-class SqliteIdentitySessionRepository:
-    def __init__(self, database: ServiceDatabase) -> None:
+class IdentitySessionRepository:
+    def __init__(self, database: AccountDatabase) -> None:
         self.database = database
 
     def get_for_account(self, account_id: AccountId) -> IdentitySession | None:
@@ -239,36 +246,36 @@ def split_reasons(value: object) -> tuple[str, ...]:
     return tuple(part for part in text.split(",") if part)
 
 
-def identity_from_row(row: sqlite3.Row) -> IdentitySession:
+def identity_from_row(row: DatabaseRow) -> IdentitySession:
+    document_type = row_optional_text(row, "document_type")
+    name_match = row_optional_text(row, "name_match")
     return IdentitySession(
-        AccountId(int(row["account_id"])),
-        str(row["provider_session_id"]),
-        IdentitySessionState(str(row["state"])),
-        IdentityDocumentType(str(row["document_type"]))
-        if row["document_type"]
-        else None,
-        IdentityNameMatch(str(row["name_match"])) if row["name_match"] else None,
-        parse_stamp(str(row["created_at"])),
-        parse_stamp(str(row["expires_at"])),
-        parse_stamp(str(row["decided_at"])) if row["decided_at"] else None,
-        int(row["attempt_number"]),
+        AccountId(row_int(row, "account_id")),
+        row_text(row, "provider_session_id"),
+        IdentitySessionState(row_text(row, "state")),
+        IdentityDocumentType(document_type) if document_type else None,
+        IdentityNameMatch(name_match) if name_match else None,
+        parse_stamp(row_text(row, "created_at")),
+        parse_stamp(row_text(row, "expires_at")),
+        parse_stamp(row_optional_text(row, "decided_at")),
+        row_int(row, "attempt_number"),
         split_reasons(row["failure_reasons"]),
-        bool(row["duplicate_identity"]),
-        str(row["identity_fingerprint"]) if row["identity_fingerprint"] else None,
+        row_flag(row, "duplicate_identity"),
+        row_optional_text(row, "identity_fingerprint"),
     )
 
 
-def attempt_from_row(row: sqlite3.Row) -> IdentityAttempt:
-    created = parse_stamp(str(row["created_at"]))
+def attempt_from_row(row: DatabaseRow) -> IdentityAttempt:
+    created = parse_stamp(row_text(row, "created_at"))
     if created is None:
         raise ValueError("identity attempt missing creation time")
     return IdentityAttempt(
-        AccountId(int(row["account_id"])),
-        int(row["attempt_number"]),
-        str(row["provider_session_id"]),
-        IdentitySessionState(str(row["state"])),
+        AccountId(row_int(row, "account_id")),
+        row_int(row, "attempt_number"),
+        row_text(row, "provider_session_id"),
+        IdentitySessionState(row_text(row, "state")),
         split_reasons(row["failure_reasons"]),
-        bool(row["duplicate_identity"]),
+        row_flag(row, "duplicate_identity"),
         created,
-        parse_stamp(str(row["decided_at"])) if row["decided_at"] else None,
+        parse_stamp(row_optional_text(row, "decided_at")),
     )
