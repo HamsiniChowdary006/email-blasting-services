@@ -10,6 +10,7 @@ from tools.checks import (
     download_site,
     env_files,
     header_navigation,
+    http_user_agent,
     import_contracts,
     light_default_theme,
     limits,
@@ -37,6 +38,7 @@ CHECKS: tuple[Callable[[Path], list[str]], ...] = (
     daily_cap.check,
     light_default_theme.check,
     header_navigation.check,
+    http_user_agent.check,
     render_blueprint.check,
     secret_fixtures.check,
 )

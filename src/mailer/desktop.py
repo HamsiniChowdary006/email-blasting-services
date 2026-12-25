@@ -25,6 +25,7 @@ from mailer.domain.values import EmailAddress
 from mailer.infra.db.database import Database
 from mailer.infra.db.process_lock import ProcessLock
 from mailer.infra.system.dpapi_secret_store import DataProtector, build_secret_store
+from mailer.infra.system.http_client import http_request
 
 APP_DIRECTORY_NAME = "ClaimsMailer"
 HOST = "127.0.0.1"
@@ -218,7 +219,8 @@ def wait_until_ready(url: str) -> None:
 
 def healthz_ok(url: str) -> bool:
     try:
-        with urllib.request.urlopen(f"{url}/healthz", timeout=2) as response:
+        request = http_request(f"{url}/healthz")
+        with urllib.request.urlopen(request, timeout=2) as response:
             return bool(response.status == HTTP_OK)
     except (OSError, urllib.error.URLError):
         return False

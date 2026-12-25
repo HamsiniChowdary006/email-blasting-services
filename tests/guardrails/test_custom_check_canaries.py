@@ -4,6 +4,7 @@ from tools.checks import (
     banned_calls,
     deps_allowlist,
     desktop_packaging,
+    http_user_agent,
     limits,
     no_comments,
     no_safe_filter,
@@ -238,3 +239,27 @@ def test_single_send_site_covers_service_tree(tmp_path: Path) -> None:
     )
     assert single_send_site.inspect_source(allowed, tmp_path) == []
     assert single_send_site.inspect_source(rejected, tmp_path)
+
+
+def test_http_user_agent_rejects_raw_urllib_request(tmp_path: Path) -> None:
+    sample = tmp_path / "src" / "service" / "infra" / "client.py"
+    sample.parent.mkdir(parents=True)
+    sample.write_text(
+        "import urllib.request\n"
+        "request = urllib.request.Request('https://example.invalid')\n",
+        encoding="utf-8",
+    )
+
+    assert http_user_agent.inspect_source(sample, tmp_path)
+
+
+def test_http_user_agent_allows_shared_helper(tmp_path: Path) -> None:
+    allowed = tmp_path / "src" / "mailer" / "infra" / "system" / "http_client.py"
+    allowed.parent.mkdir(parents=True)
+    allowed.write_text(
+        "import urllib.request\n"
+        "request = urllib.request.Request('https://example.invalid')\n",
+        encoding="utf-8",
+    )
+
+    assert http_user_agent.inspect_source(allowed, tmp_path) == []

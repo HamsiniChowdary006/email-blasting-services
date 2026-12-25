@@ -1,3 +1,4 @@
+import io
 import json
 import logging
 import urllib.error
@@ -59,6 +60,8 @@ def test_resend_sends_code_over_https_with_bearer_key() -> None:
     assert request.get_method() == "POST"
     assert request.get_header("Authorization") == "Bearer re_test_key"
     assert request.get_header("Content-type") == "application/json"
+    assert request.get_header("User-agent") == "ClaimsMailer/0.1.0"
+    assert request.get_header("Accept") == "application/json"
     data = request.data
     assert isinstance(data, bytes)
     body = json.loads(data.decode())
@@ -90,6 +93,47 @@ def test_resend_http_failure_is_classified(status: int, kind: ErrorClass) -> Non
     assert result.error.kind is kind
     assert result.error.code == f"resend_http_{status}"
     assert CODE not in result.error.message
+
+
+def test_resend_error_body_name_and_message_are_captured() -> None:
+    body = json.dumps(
+        {
+            "statusCode": 403,
+            "name": "validation_error",
+            "message": "The from field is not verified.",
+        }
+    ).encode()
+    failure = urllib.error.HTTPError(
+        "https://api.resend.com/emails",
+        403,
+        "rejected",
+        hdrs=Message(),
+        fp=io.BytesIO(body),
+    )
+    result = resend_mailer(RecordingTransport(failure=failure)).deliver_otp(
+        TO_ADDRESS, CODE
+    )
+    assert isinstance(result, Err)
+    assert result.error.code.startswith("resend_http_403")
+    assert "validation_error" in result.error.code
+    assert "The from field is not verified." in result.error.code
+    assert CODE not in result.error.code
+    assert "fake-key" not in result.error.code
+
+
+def test_resend_malformed_error_body_falls_back_to_status_code() -> None:
+    failure = urllib.error.HTTPError(
+        "https://api.resend.com/emails",
+        403,
+        "rejected",
+        hdrs=Message(),
+        fp=io.BytesIO(b"<html>blocked</html>"),
+    )
+    result = resend_mailer(RecordingTransport(failure=failure)).deliver_otp(
+        TO_ADDRESS, CODE
+    )
+    assert isinstance(result, Err)
+    assert result.error.code == "resend_http_403"
 
 
 def test_resend_network_failure_is_transient() -> None:

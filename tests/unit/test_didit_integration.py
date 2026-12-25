@@ -271,6 +271,7 @@ def test_didit_session_creation_request_shape(tmp_path: Path) -> None:
     request = transport.requests[0]
     assert request.full_url == "https://verification.didit.me/v3/session/"
     assert request.get_header("X-api-key") == FAKE_API_KEY
+    assert request.get_header("User-agent") == "ClaimsMailer/0.1.0"
     raw = request.data if isinstance(request.data, bytes) else b"{}"
     body = json.loads(raw.decode())
     assert body["workflow_id"] == "fakeworkflow"
