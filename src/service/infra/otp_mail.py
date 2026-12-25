@@ -20,6 +20,7 @@ from mailer.infra.mail.ses_gateway import (
     exception_send_error,
 )
 from mailer.infra.mail.ses_gateway_types import SesDestination, SesSendResponse
+from mailer.infra.system.http_client import http_request
 from service.infra.adapters import SentOtp
 
 logger = logging.getLogger(__name__)
@@ -30,6 +31,7 @@ HTTP_UNAUTHORIZED = 401
 HTTP_FORBIDDEN = 403
 HTTP_TOO_MANY_REQUESTS = 429
 HTTP_SERVER_ERROR = 500
+ERROR_BODY_MAX_BYTES = 4096
 
 
 @dataclass(frozen=True)
@@ -94,7 +96,7 @@ class ResendOtpMailer:
         try:
             self._transport(self._request(email, code))
         except urllib.error.HTTPError as error:
-            return Err(resend_http_error(error.code))
+            return Err(resend_http_error(error.code, read_error_body(error)))
         except (urllib.error.URLError, OSError, ValueError):
             return Err(
                 SendError(
@@ -117,7 +119,7 @@ class ResendOtpMailer:
                 self._identity.product_name, code, self._identity.expiry_minutes
             ),
         }
-        return urllib.request.Request(
+        return http_request(
             RESEND_ENDPOINT,
             data=json.dumps(payload).encode(),
             method="POST",
@@ -128,14 +130,41 @@ class ResendOtpMailer:
         )
 
 
-def resend_http_error(status: int) -> SendError:
+ERROR_DETAIL_MAX_CHARS = 200
+
+
+def read_error_body(error: urllib.error.HTTPError) -> bytes:
+    try:
+        return bytes(error.read(ERROR_BODY_MAX_BYTES))
+    except (OSError, ValueError):
+        return b""
+
+
+def resend_error_detail(body: bytes) -> str:
+    try:
+        parsed: object = json.loads(body.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        return ""
+    if not isinstance(parsed, dict):
+        return ""
+    parts = [
+        value.strip()
+        for key in ("name", "message")
+        if isinstance((value := parsed.get(key)), str) and value.strip()
+    ]
+    return ": ".join(parts)[:ERROR_DETAIL_MAX_CHARS]
+
+
+def resend_http_error(status: int, body: bytes = b"") -> SendError:
     if status in (HTTP_UNAUTHORIZED, HTTP_FORBIDDEN):
         kind = ErrorClass.CONFIGURATION
     elif status == HTTP_TOO_MANY_REQUESTS or status >= HTTP_SERVER_ERROR:
         kind = ErrorClass.TRANSIENT
     else:
         kind = ErrorClass.PERMANENT
-    return SendError(kind, f"resend_http_{status}", "Resend rejected the request.")
+    detail = resend_error_detail(body)
+    code = f"resend_http_{status}" + (f":{detail}" if detail else "")
+    return SendError(kind, code, "Resend rejected the request.")
 
 
 class OtpSesText(TypedDict):

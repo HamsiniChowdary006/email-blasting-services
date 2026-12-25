@@ -22,6 +22,7 @@ from mailer.domain.account import (
     trusted_identity_start_url,
 )
 from mailer.domain.errors import Err, Ok, Result
+from mailer.infra.system.http_client import http_request
 from mailer.infra.system.license_token import (
     ED25519_PUBLIC_KEY_BYTES,
     decode_base64,
@@ -54,7 +55,7 @@ KIND_BY_CODE = {
 def urllib_transport(
     method: str, url: str, headers: dict[str, str], body: bytes
 ) -> tuple[int, bytes]:
-    request = urllib.request.Request(
+    request = http_request(
         url, data=body if body else None, headers=headers, method=method
     )
     try:

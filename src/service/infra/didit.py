@@ -8,6 +8,7 @@ from typing import Callable, Mapping
 
 from mailer.domain.errors import Err, Ok, Result
 from mailer.domain.ports import Clock
+from mailer.infra.system.http_client import http_request
 from service.domain.identity import (
     IdentityCheckRequest,
     IdentityOutcome,
@@ -91,7 +92,7 @@ class DiditIdentityProvider:
     def _call(
         self, method: str, path: str, payload: Mapping[str, object] | None
     ) -> Result[dict[str, object], IdentityProviderError]:
-        request = urllib.request.Request(
+        request = http_request(
             DIDIT_BASE_URL + path,
             data=json.dumps(payload).encode() if payload is not None else None,
             method=method,

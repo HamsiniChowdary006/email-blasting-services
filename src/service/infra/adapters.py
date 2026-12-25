@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from mailer.domain.errors import Ok, Result, SendError
+from mailer.infra.system.http_client import http_request
 
 DNS_SERVER = "8.8.8.8"
 DNS_PORT = 53
@@ -262,9 +263,7 @@ class HttpDomainIntel:
         return max(0, (now - registered).days)
 
     def live_website(self, domain: str) -> bool | None:
-        request = urllib.request.Request(
-            f"https://{domain}/", method="HEAD", headers={"User-Agent": "verify/1"}
-        )
+        request = http_request(f"https://{domain}/", method="HEAD")
         try:
             with urllib.request.urlopen(request, timeout=HTTP_TIMEOUT_SECONDS) as resp:
                 return HTTP_OK <= int(resp.status) < HTTP_SERVER_ERROR
@@ -275,7 +274,7 @@ class HttpDomainIntel:
 
 
 def fetch_json(url: str) -> dict[str, object] | None:
-    request = urllib.request.Request(url, headers={"Accept": "application/json"})
+    request = http_request(url)
     try:
         with urllib.request.urlopen(request, timeout=HTTP_TIMEOUT_SECONDS) as resp:
             parsed: object = json.loads(resp.read().decode())
