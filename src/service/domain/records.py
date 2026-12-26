@@ -1,5 +1,6 @@
 import base64
 import hashlib
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
@@ -157,7 +158,33 @@ def txt_name(account: Account) -> str:
 
 
 def txt_value(account: Account) -> str:
-    return f"{PROOF_PREFIX}{account.domain_proof_value}"
+    return f"{PROOF_PREFIX}{account.domain_proof_value.strip()}"
+
+
+def normalize_txt_record(record: str) -> str:
+    return record.strip().strip('"').strip()
+
+
+def proof_matches(account: Account, records: Sequence[str]) -> bool:
+    expected = normalize_txt_record(txt_value(account))
+    return expected in {normalize_txt_record(record) for record in records}
+
+
+def proof_mismatch_detail(account: Account, records: Sequence[str]) -> str:
+    expected = normalize_txt_record(txt_value(account))
+    normalized = [normalize_txt_record(record) for record in records]
+    outcome = "found_but_mismatch" if normalized else "not_found"
+    lens = ",".join(str(len(record)) for record in normalized) or "-"
+    shas = ",".join(short_hash(record) for record in normalized) or "-"
+    return (
+        f"{outcome} records={len(normalized)} expected_len={len(expected)} "
+        f"record_lens={lens} expected_sha={short_hash(expected)} "
+        f"record_shas={shas}"
+    )
+
+
+def short_hash(value: str) -> str:
+    return hashlib.sha256(value.encode()).hexdigest()[:8]
 
 
 def token_hash(token: str) -> str:
