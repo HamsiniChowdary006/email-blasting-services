@@ -266,7 +266,7 @@ def domain_proof_failure(deps: ServiceDeps, account: Account) -> Err[Failure] | 
         account,
         "account",
         "domain_proof_failed",
-        f"{account.sending_domain} {outcome}",
+        f"{account.sending_domain} {outcome} {lookup.detail}".strip(),
     )
     return failure(FailureKind.VALIDATION, code, message)
 

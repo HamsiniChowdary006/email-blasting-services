@@ -9,9 +9,10 @@ from mailer.infra.system.secrets import SystemSecretSource
 from service.application.types import ServiceConfig, ServiceDeps
 from service.config import ServiceSettings, load_settings
 from service.domain.ports import DnsResolver, DomainIntel, IdentityProvider, OtpMailer
-from service.infra.adapters import DohDnsResolver, FakeOtpMailer, HttpDomainIntel
+from service.infra.adapters import FakeOtpMailer, HttpDomainIntel
 from service.infra.db import AccountDatabase, ServiceDatabase
 from service.infra.didit import DiditIdentityProvider, DiditSettings
+from service.infra.doh_dns import DohDnsResolver
 from service.infra.otp_mail import (
     DevOtpMailer,
     OtpMailIdentity,
