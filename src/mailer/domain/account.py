@@ -34,7 +34,6 @@ REQUIRED_DOCUMENTS: tuple[tuple[str, str], ...] = (
         "authorisation_proof",
         "Proof you are authorised to act for this business and domain",
     ),
-    ("sample_email", "A sample of the email you plan to send"),
 )
 
 

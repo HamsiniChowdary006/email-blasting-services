@@ -4,6 +4,7 @@ from starlette.responses import Response
 from starlette.types import Message, Receive, Scope, Send
 
 from mailer.web.security import (
+    DOCUMENT_BODY_LIMIT_BYTES,
     FORM_BODY_LIMIT_BYTES,
     UPLOAD_BODY_LIMIT_BYTES,
     BodyLimitMiddleware,
@@ -118,6 +119,8 @@ def test_middleware_passes_non_http_scopes_through() -> None:
 
 def test_body_limits_by_method_and_path() -> None:
     assert body_limit_for("POST", "/upload") == UPLOAD_BODY_LIMIT_BYTES
+    assert body_limit_for("POST", "/setup/document") == DOCUMENT_BODY_LIMIT_BYTES
+    assert DOCUMENT_BODY_LIMIT_BYTES == 11 * 1024 * 1024
     assert body_limit_for("POST", "/login") == FORM_BODY_LIMIT_BYTES
     assert body_limit_for("PUT", "/template") == FORM_BODY_LIMIT_BYTES
     assert body_limit_for("POST", "/upload/extra") == FORM_BODY_LIMIT_BYTES

@@ -43,7 +43,6 @@ DOCUMENT_KINDS = (
     "government_id",
     "business_registration",
     "authorisation_proof",
-    "sample_email",
 )
 
 
