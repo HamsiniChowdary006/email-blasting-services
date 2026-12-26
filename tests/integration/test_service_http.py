@@ -119,7 +119,6 @@ def upload_all_documents(client: JsonClient, account: dict[str, object]) -> None
         "government_id",
         "business_registration",
         "authorisation_proof",
-        "sample_email",
     ):
         content = base64.b64encode(
             b"%PDF-1.4\n" + f"document-{kind} ".encode() * 8

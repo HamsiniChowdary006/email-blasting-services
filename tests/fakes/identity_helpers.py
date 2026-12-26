@@ -28,7 +28,6 @@ GENERIC_WAIT = {
 BUSINESS_KINDS = (
     DocumentKind.BUSINESS_REGISTRATION,
     DocumentKind.AUTHORISATION_PROOF,
-    DocumentKind.SAMPLE_EMAIL,
 )
 
 

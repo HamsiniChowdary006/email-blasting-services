@@ -16,8 +16,10 @@ HSTS_VALUE = "max-age=31536000; includeSubDomains"
 PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=()"
 HTTP_TOO_LARGE = 413
 UPLOAD_BODY_LIMIT_BYTES = 5 * 1024 * 1024
+DOCUMENT_BODY_LIMIT_BYTES = 11 * 1024 * 1024
 FORM_BODY_LIMIT_BYTES = 64 * 1024
 UPLOAD_PATH = "/upload"
+DOCUMENT_UPLOAD_PATH = "/setup/document"
 BODY_METHODS = frozenset({"POST", "PUT", "PATCH"})
 DRAIN_LIMIT_BYTES = 64 * 1024 * 1024
 
@@ -67,6 +69,8 @@ class SecurityHeadersMiddleware:
 def body_limit_for(method: str, path: str) -> int | None:
     if method not in BODY_METHODS:
         return None
+    if path == DOCUMENT_UPLOAD_PATH:
+        return DOCUMENT_BODY_LIMIT_BYTES
     if path == UPLOAD_PATH:
         return UPLOAD_BODY_LIMIT_BYTES
     return FORM_BODY_LIMIT_BYTES

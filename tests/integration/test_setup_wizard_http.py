@@ -94,7 +94,8 @@ def test_grey_zone_wizard_shows_documents_and_uploads(
         assert "Government ID" in verified.body
         assert "Business registration" in verified.body
         assert "authorised to act" in verified.body
-        assert "sample of the email" in verified.body
+        assert "sample of the email" not in verified.body
+        assert "up to 10 MB" in verified.body
         assert "Sending stays off" in verified.body
 
         uploaded = client.upload_document(

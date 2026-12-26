@@ -40,7 +40,13 @@ class DocumentKind(Enum):
     SAMPLE_EMAIL = "sample_email"
 
 
-REQUIRED_DOCUMENT_KINDS = frozenset(DocumentKind)
+REQUIRED_DOCUMENT_KINDS = frozenset(
+    {
+        DocumentKind.GOVERNMENT_ID,
+        DocumentKind.BUSINESS_REGISTRATION,
+        DocumentKind.AUTHORISATION_PROOF,
+    }
+)
 
 
 @dataclass(frozen=True)

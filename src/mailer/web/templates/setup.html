@@ -108,7 +108,8 @@
 {% endfor %}
 </select>
 <label for="document">{{ labels.document_file }}</label>
-<input id="document" name="document" type="file" required>
+<p>PDF, PNG, JPG or text file, up to 10 MB.</p>
+<input id="document" name="document" type="file" accept=".pdf,.png,.jpg,.jpeg,.txt" required>
 <button class="button-primary" type="submit">{{ labels.upload_document }}</button>
 </form>
 </section>

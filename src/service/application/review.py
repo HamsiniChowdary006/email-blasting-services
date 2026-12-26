@@ -132,7 +132,11 @@ def validate_upload(
         len(upload.content) < MIN_DOCUMENT_BYTES
         or len(upload.content) > deps.config.max_document_bytes
     ):
-        return failure(FailureKind.VALIDATION, "bad_size", "Document size invalid.")
+        return failure(
+            FailureKind.VALIDATION,
+            "bad_size",
+            "Document must be up to 10 MB.",
+        )
     if sniff_content_type(upload.content) != upload.content_type:
         return failure(
             FailureKind.VALIDATION,

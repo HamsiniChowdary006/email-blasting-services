@@ -42,7 +42,7 @@ from mailer.web.setup_identity_routes import (
 if TYPE_CHECKING:
     from mailer.web.app import AppDeps
 
-MAX_DOCUMENT_BYTES = 3_500_000
+MAX_DOCUMENT_BYTES = 10 * 1024 * 1024
 DOCUMENT_KINDS = frozenset(kind for kind, _label in REQUIRED_DOCUMENTS)
 
 
@@ -305,7 +305,8 @@ async def document_upload(
     if not content:
         return Err("That file was empty. Choose the document file again.")
     if len(content) > MAX_DOCUMENT_BYTES:
-        return Err("That file is too large. Upload a file under 3.5 MB.")
+        size_mb = len(content) / (1024 * 1024)
+        return Err(f"That file is {size_mb:.1f} MB. Upload a file up to 10 MB.")
     return Ok(
         DocumentUpload(
             kind,

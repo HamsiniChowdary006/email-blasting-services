@@ -16,7 +16,13 @@ from service.application.types import (
     SignupRequest,
 )
 from service.domain.license_token import encode, public_key_bytes
-from service.domain.records import Account, AccountId, DocumentKind, DocumentMeta
+from service.domain.records import (
+    REQUIRED_DOCUMENT_KINDS,
+    Account,
+    AccountId,
+    DocumentKind,
+    DocumentMeta,
+)
 from service.web import parsing, serializers
 
 SIGNUP_FIELDS = frozenset(
@@ -185,6 +191,8 @@ def parse_upload(body: dict[str, object]) -> Result[review.DocumentUpload, Failu
     try:
         kind = DocumentKind(parsing.text_field(body, "kind"))
     except ValueError:
+        return Err(Failure(FailureKind.VALIDATION, "bad_kind", "Unknown kind."))
+    if kind not in REQUIRED_DOCUMENT_KINDS:
         return Err(Failure(FailureKind.VALIDATION, "bad_kind", "Unknown kind."))
     content = parsing.decode_base64(parsing.text_field(body, "content_base64"))
     if content is None:
