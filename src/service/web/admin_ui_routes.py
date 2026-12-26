@@ -8,9 +8,8 @@ from starlette.datastructures import FormData
 
 from mailer.domain.errors import Err, Result
 from service.application import review
-from service.application.accounts import encode_token, token_hash
 from service.application.types import Failure, ServiceDeps
-from service.domain.records import Account, AccountId
+from service.domain.records import Account, AccountId, encode_token, token_hash
 from service.web import admin_ui_pages as pages
 from service.web import parsing
 from service.web.admin_routes import (

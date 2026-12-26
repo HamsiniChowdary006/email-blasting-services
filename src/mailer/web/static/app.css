@@ -427,6 +427,26 @@ textarea:focus-visible,
   font-weight: 600;
 }
 
+.verification-checklist {
+  list-style: none;
+  padding: 0;
+  margin: 16px 0;
+  display: grid;
+  gap: 8px;
+}
+
+.verification-checklist li {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px 14px;
+  background: var(--surface);
+}
+
+.verification-checklist .step-done {
+  border-color: var(--ink);
+  background: var(--mint);
+}
+
 .card {
   background: var(--surface);
   border: 1px solid var(--border);

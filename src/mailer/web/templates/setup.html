@@ -20,6 +20,14 @@
 {% if account_id %}
 <p>{{ account_id_text }} <strong>{{ account_id }}</strong>{% if business_email %} for {{ business_email }}{% endif %}{% if sending_domain %} ({{ sending_domain }}){% endif %}.</p>
 {% endif %}
+{% if checklist %}
+<h3>{{ checklist_heading }}</h3>
+<ul class="verification-checklist">
+{% for step in checklist %}
+<li class="{{ step.css_class }}"><span aria-hidden="true">{{ step.mark }}</span> {{ step.label }}: <strong>{{ step.status }}</strong></li>
+{% endfor %}
+</ul>
+{% endif %}
 {% if show_check %}
 <form method="post" action="/setup/check">
 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

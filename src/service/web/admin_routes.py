@@ -7,9 +7,8 @@ from fastapi.responses import JSONResponse, Response
 
 from mailer.domain.errors import Err, Result
 from service.application import review
-from service.application.accounts import encode_token, token_hash
 from service.application.types import Failure, FailureKind, ServiceDeps
-from service.domain.records import AccountId, DocumentId
+from service.domain.records import AccountId, DocumentId, encode_token, token_hash
 from service.web import parsing, serializers
 
 ADMIN_COOKIE = "service_admin"

@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol, Sequence
 
@@ -126,8 +127,14 @@ class OtpMailer(Protocol):
     def dev_code(self, code: str) -> str | None: ...
 
 
+@dataclass(frozen=True)
+class TxtLookup:
+    records: Sequence[str] = ()
+    lookup_failed: bool = False
+
+
 class DnsResolver(Protocol):
-    def txt_records(self, name: str) -> Sequence[str]: ...
+    def txt_lookup(self, name: str) -> TxtLookup: ...
 
 
 class DomainIntel(Protocol):

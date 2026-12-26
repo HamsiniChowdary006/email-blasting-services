@@ -129,6 +129,27 @@ def test_domain_proof_step_is_shown_honestly(tmp_path: Path) -> None:
         assert "_claims-mailer.acme.test" in verified.body
         assert "claims-mailer-verify=proof-value" in verified.body
         assert "Your account is approved and licensed" not in verified.body
+        assert "Verification checklist" in verified.body
+        assert "Email: <strong>Verified</strong>" in verified.body
+        assert "Domain proof: <strong>Pending</strong>" in verified.body
+        assert "Identity: <strong>After domain proof</strong>" in verified.body
+        checked = client.request(
+            "POST", "/setup/check", {"csrf_token": csrf_token(verified.body)}
+        )
+        assert "could not find the DNS TXT record yet" in checked.body
+        env.account_service.domain_proof_error_code = "domain_proof_lookup_failed"
+        failed = client.request(
+            "POST", "/setup/check", {"csrf_token": csrf_token(checked.body)}
+        )
+        assert "could not look up your DNS record" in failed.body
+        env.account_service.domain_proof_ready = True
+        env.account_service.evaluation_status = AccountStatus.PENDING_REVIEW
+        done = client.request(
+            "POST", "/setup/check", {"csrf_token": csrf_token(failed.body)}
+        )
+        assert "Domain verified" in done.body
+        assert "Domain proof: <strong>Verified</strong>" in done.body
+        assert "Identity: <strong>Next</strong>" in done.body
     env.database.close()
 
 

@@ -1,4 +1,4 @@
-from mailer.domain.account import GateKind, GateState
+from mailer.domain.account import AccountStatus, GateKind, GateState
 
 SETUP_LINK = "Account"
 SETUP_TITLE = "Set up your account"
@@ -172,8 +172,12 @@ ERROR_TEXTS = {
     "code_expired": "That code has expired. Request a new code and try again.",
     "email_taken": ("That business email already has an account. Log in instead."),
     "domain_proof_missing": (
-        "We could not find the DNS TXT record yet. Add it, wait a little, "
+        "We checked just now and could not find the DNS TXT record yet. "
+        "If you added it, DNS can take a while to appear. Wait a little, "
         "then check again."
+    ),
+    "domain_proof_lookup_failed": (
+        "We could not look up your DNS record just now. Wait a moment and check again."
     ),
     "rate_limited": "Too many tries. Wait a few minutes and try again.",
     "identity_check_disabled": (
@@ -245,3 +249,54 @@ def setup_labels() -> dict[str, str]:
         "txt_name": TXT_NAME_LABEL,
         "txt_value": TXT_VALUE_LABEL,
     }
+
+
+DOMAIN_VERIFIED_NOTICE = (
+    "Domain verified. Your domain proof is complete; finish any next step shown below."
+)
+CHECKLIST_HEADING = "Verification checklist"
+
+
+def verification_checklist(state: GateState) -> list[dict[str, str]]:
+    profile = state.profile
+    if profile is None:
+        return []
+    return [
+        checklist_step("Email", profile.email_verified, "Verified", "Pending"),
+        checklist_step(
+            "Domain proof",
+            profile.domain_verified,
+            "Verified",
+            "Pending",
+        ),
+        identity_step(state),
+    ]
+
+
+def checklist_step(
+    label: str, done: bool, done_text: str, pending_text: str
+) -> dict[str, str]:
+    return {
+        "label": label,
+        "status": done_text if done else pending_text,
+        "mark": "✓" if done else "○",
+        "css_class": "step-done" if done else "step-pending",
+    }
+
+
+def identity_step(state: GateState) -> dict[str, str]:
+    profile = state.profile
+    if profile is not None and profile.status is AccountStatus.APPROVED:
+        return checklist_step("Identity", True, "Verified", "Next")
+    if profile is not None and profile.domain_verified:
+        return checklist_step("Identity", False, "Verified", "Next")
+    return checklist_step("Identity", False, "Verified", "After domain proof")
+
+
+def check_result_page(state: GateState) -> tuple[str, str]:
+    profile = state.profile
+    if state.detail in ("domain_proof_missing", "domain_proof_lookup_failed"):
+        return error_text(state.detail, ""), ""
+    if profile is not None and profile.domain_verified:
+        return "", DOMAIN_VERIFIED_NOTICE
+    return "", ""

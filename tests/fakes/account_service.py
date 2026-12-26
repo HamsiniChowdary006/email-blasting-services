@@ -61,6 +61,7 @@ class FakeAccountService:
         self.unreachable = False
         self.license_revoked = False
         self.domain_proof_ready = True
+        self.domain_proof_error_code = "domain_proof_missing"
         self.evaluation_status = AccountStatus.APPROVED
         self.license_lifetime = timedelta(hours=48)
         self.license_domain: str | None = None
@@ -168,7 +169,7 @@ class FakeAccountService:
             return Err(
                 AccountServiceError(
                     AccountServiceErrorKind.VALIDATION,
-                    "domain_proof_missing",
+                    self.domain_proof_error_code,
                     "TXT record not found yet.",
                 )
             )
