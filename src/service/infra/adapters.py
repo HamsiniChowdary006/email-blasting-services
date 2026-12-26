@@ -1,17 +1,15 @@
 import json
-import re
 import secrets
 import socket
 import struct
 import urllib.error
 import urllib.request
-from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from mailer.domain.errors import Ok, Result, SendError
 from mailer.infra.system.http_client import http_request
-from service.domain.ports import DnsResolver, TxtLookup
+from service.domain.ports import TxtLookup
 
 DNS_SERVER = "8.8.8.8"
 DNS_PORT = 53
@@ -109,74 +107,6 @@ class UdpDnsResolver:
         except OSError:
             return TxtLookup((), True)
         return TxtLookup(parse_txt_response(data, txid, name), False)
-
-
-DOH_ENDPOINTS = (
-    "https://dns.google/resolve?name={name}&type=TXT",
-    "https://cloudflare-dns.com/dns-query?name={name}&type=TXT",
-)
-DOH_MAX_BYTES = 65536
-DohTransport = Callable[[str], "dict[str, object] | None"]
-
-
-@dataclass(frozen=True)
-class DohDnsResolver:
-    transport: DohTransport = field(default_factory=lambda: fetch_doh_json)
-    udp: DnsResolver = field(default_factory=UdpDnsResolver)
-
-    def txt_lookup(self, name: str) -> TxtLookup:
-        for endpoint in DOH_ENDPOINTS:
-            payload = self.transport(endpoint.format(name=name))
-            if payload is not None and doh_status_ok(payload):
-                return TxtLookup(parse_doh_txt_response(payload, name), False)
-        return self.udp.txt_lookup(name)
-
-
-def doh_status_ok(payload: dict[str, object]) -> bool:
-    return payload.get("Status") in (0, 3)
-
-
-def fetch_doh_json(url: str) -> dict[str, object] | None:
-    request = http_request(url, headers={"Accept": "application/dns-json"})
-    try:
-        with urllib.request.urlopen(request, timeout=HTTP_TIMEOUT_SECONDS) as resp:
-            parsed: object = json.loads(resp.read(DOH_MAX_BYTES).decode())
-    except (urllib.error.URLError, OSError, ValueError):
-        return None
-    return parsed if isinstance(parsed, dict) else None
-
-
-def parse_doh_txt_response(
-    payload: dict[str, object], expected_name: str
-) -> tuple[str, ...]:
-    answers = payload.get("Answer")
-    if not isinstance(answers, list):
-        return ()
-    records = [
-        value
-        for answer in answers
-        if (value := doh_answer_value(answer, expected_name))
-    ]
-    return tuple(records)
-
-
-def doh_answer_value(answer: object, expected_name: str) -> str:
-    if not isinstance(answer, dict):
-        return ""
-    name = answer.get("name")
-    data = answer.get("data")
-    if answer.get("type") != TXT_RECORD_TYPE:
-        return ""
-    if not isinstance(name, str) or not isinstance(data, str):
-        return ""
-    if name.rstrip(".").lower() != expected_name.rstrip(".").lower():
-        return ""
-    return unquote_txt_data(data)
-
-
-def unquote_txt_data(data: str) -> str:
-    parts = re.findall(r'"([^"]*)"', data)
-    return "".join(parts) if parts else data.strip()
 
 
 def build_txt_query(name: str, txid: int) -> bytes:

@@ -131,6 +131,7 @@ class OtpMailer(Protocol):
 class TxtLookup:
     records: Sequence[str] = ()
     lookup_failed: bool = False
+    detail: str = ""
 
 
 class DnsResolver(Protocol):
