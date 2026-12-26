@@ -23,6 +23,8 @@ from service.domain.records import (
     RiskOutcome,
     Signals,
     encode_token,
+    proof_matches,
+    proof_mismatch_detail,
     token_hash,
     txt_name,
     txt_value,
@@ -250,17 +252,16 @@ def domain_proof_failure(deps: ServiceDeps, account: Account) -> Err[Failure] | 
             "Domain already verified by another account.",
         )
     lookup = deps.dns.txt_lookup(txt_name(account))
-    if txt_value(account) in lookup.records:
+    if proof_matches(account, lookup.records):
         return None
-    outcomes = {
-        True: (
-            "lookup_failed",
-            "domain_proof_lookup_failed",
-            "DNS lookup failed. Try again in a moment.",
-        ),
-        False: ("not_found", "domain_proof_missing", "TXT record not found yet."),
-    }
-    outcome, code, message = outcomes[lookup.lookup_failed]
+    if lookup.lookup_failed:
+        code = "domain_proof_lookup_failed"
+        message = "DNS lookup failed. Try again in a moment."
+        outcome = "lookup_failed"
+    else:
+        code = "domain_proof_missing"
+        message = "TXT record not found yet."
+        outcome = proof_mismatch_detail(account, lookup.records)
     audit(
         deps,
         account,

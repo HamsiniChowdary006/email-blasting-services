@@ -42,7 +42,7 @@ def account_from_row(row: DatabaseRow) -> Account:
         AccountStatus(row_text(row, "status")),
         row_flag(row, "email_verified"),
         row_flag(row, "domain_verified"),
-        row_text(row, "domain_proof_value"),
+        row_text(row, "domain_proof_value").strip(),
         row_text(row, "account_token_hash"),
         row_optional_int(row, "risk_score"),
         row_text(row, "decision_reason"),
