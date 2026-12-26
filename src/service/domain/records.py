@@ -1,3 +1,5 @@
+import base64
+import hashlib
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
@@ -145,3 +147,22 @@ class LicenseClaims:
     issued_at: datetime
     expires_at: datetime
     token_id: str
+
+
+PROOF_PREFIX = "claims-mailer-verify="
+
+
+def txt_name(account: Account) -> str:
+    return f"_claims-mailer.{account.sending_domain}"
+
+
+def txt_value(account: Account) -> str:
+    return f"{PROOF_PREFIX}{account.domain_proof_value}"
+
+
+def token_hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def encode_token(raw: bytes) -> str:
+    return base64.urlsafe_b64encode(raw).decode().rstrip("=")

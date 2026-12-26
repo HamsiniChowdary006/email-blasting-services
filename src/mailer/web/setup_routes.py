@@ -87,6 +87,8 @@ def setup_context(
         "show_verification_wait": show_verification_wait(deps, state, page),
         "show_verification_poll": show_verification_poll(state),
         "verification_signature": verification_signature(deps, state),
+        "checklist": setup_messages.verification_checklist(state),
+        "checklist_heading": setup_messages.CHECKLIST_HEADING,
         "show_check": profile is not None,
         "show_continue": profile is not None,
         "account_id": profile.account_id if profile is not None else 0,
@@ -263,7 +265,8 @@ def make_check_submit(
                 error=setup_messages.error_text(result.error.code, result.error.message)
             )
             return render_setup(deps, request, page)
-        response = render_setup(deps, request, SetupPage())
+        error, notice = setup_messages.check_result_page(result.value)
+        response = render_setup(deps, request, SetupPage(error=error, notice=notice))
         grant_local_session(deps, response)
         return response
 

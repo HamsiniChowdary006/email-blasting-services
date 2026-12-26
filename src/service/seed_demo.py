@@ -3,7 +3,6 @@ from typing import Mapping
 
 from mailer.infra.system.clock import SystemClock
 from mailer.infra.system.secrets import SystemSecretSource
-from service.application.accounts import encode_token, token_hash
 from service.config import (
     LOOPBACK_HOSTS,
     NON_DELIVERING_PROVIDERS,
@@ -11,7 +10,14 @@ from service.config import (
     environment_mapping,
     settings_from_mapping,
 )
-from service.domain.records import Account, AccountStatus, AuditRecord, NewAccount
+from service.domain.records import (
+    Account,
+    AccountStatus,
+    AuditRecord,
+    NewAccount,
+    encode_token,
+    token_hash,
+)
 from service.infra.db import ServiceDatabase
 from service.infra.repositories import AccountRepository
 from service.infra.repositories_records import AuditRepository

@@ -1,12 +1,12 @@
 from mailer.domain.errors import Err, Ok, Result
-from service.application.accounts import audit, encode_token, failure
+from service.application.accounts import audit, failure
 from service.application.types import Failure, FailureKind, LicenseGrant, ServiceDeps
 from service.domain.license_token import (
     DEFAULT_LICENSE_LIFETIME,
     issue_license,
     verify_license,
 )
-from service.domain.records import Account, AccountStatus, LicenseClaims
+from service.domain.records import Account, AccountStatus, LicenseClaims, encode_token
 
 TOKEN_ID_BYTES = 16
 

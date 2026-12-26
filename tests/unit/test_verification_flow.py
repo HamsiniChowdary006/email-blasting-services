@@ -21,7 +21,13 @@ from service.application import accounts as account_cases
 from service.application import identity, licensing, review
 from service.application.types import ServiceDeps, SignupRequest
 from service.domain.identity import IdentityDecision, IdentityNameMatch
-from service.domain.records import Account, AccountStatus, DocumentKind
+from service.domain.records import (
+    Account,
+    AccountStatus,
+    DocumentKind,
+    txt_name,
+    txt_value,
+)
 from service.infra.adapters import FakeDomainIntel
 from service.infra.identity_fake import FakeIdentityProvider, ScriptedIdentityDetails
 from service.web import serializers
@@ -103,7 +109,7 @@ def test_pass_before_domain_proof_waits_then_domain_proof_approves(
     deps, fake = enabled_deps(env)
     decided_session(deps, fake, account, IdentityDecision.PASSED)
     assert must_account(deps, account.id).status is PENDING
-    env.dns.add(account_cases.txt_name(account), account_cases.txt_value(account))
+    env.dns.add(txt_name(account), txt_value(account))
     result = account_cases.verify_domain(deps, must_account(deps, account.id))
     assert isinstance(result, Ok)
     assert result.value.account.status is AccountStatus.APPROVED

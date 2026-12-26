@@ -9,7 +9,7 @@ from mailer.infra.system.secrets import SystemSecretSource
 from service.application.types import ServiceConfig, ServiceDeps
 from service.config import ServiceSettings, load_settings
 from service.domain.ports import DnsResolver, DomainIntel, IdentityProvider, OtpMailer
-from service.infra.adapters import FakeOtpMailer, HttpDomainIntel, UdpDnsResolver
+from service.infra.adapters import DohDnsResolver, FakeOtpMailer, HttpDomainIntel
 from service.infra.db import AccountDatabase, ServiceDatabase
 from service.infra.didit import DiditIdentityProvider, DiditSettings
 from service.infra.otp_mail import (
@@ -100,7 +100,7 @@ def build_from_settings(settings: ServiceSettings) -> BuiltService:
         settings.config,
         database_from_settings(settings),
         otp_mailer_from_settings(settings),
-        UdpDnsResolver(),
+        DohDnsResolver(),
         HttpDomainIntel(),
     )
 

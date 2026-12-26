@@ -1,8 +1,14 @@
-from service.application.accounts import txt_name, txt_value
 from service.application.identity_progress import PublicVerificationProgress
 from service.application.types import Evaluation, LicenseGrant, SignupGrant
 from service.domain.identity import IdentityAttempt, IdentitySession
-from service.domain.records import Account, AccountStatus, AuditEvent, DocumentMeta
+from service.domain.records import (
+    Account,
+    AccountStatus,
+    AuditEvent,
+    DocumentMeta,
+    txt_name,
+    txt_value,
+)
 
 PUBLIC_STATUS = {
     AccountStatus.VERIFICATION_PENDING: "pending_review",

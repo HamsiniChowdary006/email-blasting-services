@@ -1,4 +1,3 @@
-import base64
 import hashlib
 import hmac
 from datetime import datetime, timedelta
@@ -23,12 +22,15 @@ from service.domain.records import (
     OtpChallenge,
     RiskOutcome,
     Signals,
+    encode_token,
+    token_hash,
+    txt_name,
+    txt_value,
 )
 from service.domain.risk import assess
 from service.domain.screening import is_disposable_email, screen_business_name
 
 TOKEN_BYTES = 32
-PROOF_PREFIX = "claims-mailer-verify="
 
 
 def failure(kind: FailureKind, code: str, message: str) -> Err[Failure]:
@@ -247,15 +249,26 @@ def domain_proof_failure(deps: ServiceDeps, account: Account) -> Err[Failure] | 
             "domain_already_verified",
             "Domain already verified by another account.",
         )
-    records = deps.dns.txt_records(txt_name(account))
-    if txt_value(account) not in records:
-        audit(deps, account, "account", "domain_proof_failed", account.sending_domain)
-        return failure(
-            FailureKind.VALIDATION,
-            "domain_proof_missing",
-            "TXT record not found yet.",
-        )
-    return None
+    lookup = deps.dns.txt_lookup(txt_name(account))
+    if txt_value(account) in lookup.records:
+        return None
+    outcomes = {
+        True: (
+            "lookup_failed",
+            "domain_proof_lookup_failed",
+            "DNS lookup failed. Try again in a moment.",
+        ),
+        False: ("not_found", "domain_proof_missing", "TXT record not found yet."),
+    }
+    outcome, code, message = outcomes[lookup.lookup_failed]
+    audit(
+        deps,
+        account,
+        "account",
+        "domain_proof_failed",
+        f"{account.sending_domain} {outcome}",
+    )
+    return failure(FailureKind.VALIDATION, code, message)
 
 
 def evaluate(
@@ -374,23 +387,7 @@ def audit(
     deps.audit.append(AuditRecord(account.id, deps.clock.now(), actor, action, detail))
 
 
-def txt_name(account: Account) -> str:
-    return f"_claims-mailer.{account.sending_domain}"
-
-
-def txt_value(account: Account) -> str:
-    return f"{PROOF_PREFIX}{account.domain_proof_value}"
-
-
 def otp_hash(deps: ServiceDeps, account_id: AccountId, code: str) -> str:
     key = hashlib.sha256(b"account-service:otp:" + deps.config.app_secret).digest()
     message = f"{int(account_id)}:{code}".encode()
     return hmac.new(key, message, hashlib.sha256).hexdigest()
-
-
-def token_hash(token: str) -> str:
-    return hashlib.sha256(token.encode()).hexdigest()
-
-
-def encode_token(raw: bytes) -> str:
-    return base64.urlsafe_b64encode(raw).decode().rstrip("=")
