@@ -8,9 +8,14 @@ from mailer.domain.account import (
     SignupDetails,
 )
 from mailer.domain.errors import Err, Ok
-from mailer.infra.system.account_service import HttpAccountService
+from mailer.infra.system.account_service import (
+    MAX_ATTEMPTS,
+    TIMEOUT_SECONDS,
+    HttpAccountService,
+)
 
 ACCOUNT_ID = 7
+MIN_COLD_START_TIMEOUT = 30
 ACCOUNT_JSON = {
     "account_id": 7,
     "name": "Ada Owner",
@@ -151,3 +156,21 @@ def test_verify_login_code_posts_email_and_code() -> None:
     request = transport.requests[0]
     assert request.url == "https://accounts.example.test/accounts/login/verify"
     assert json.loads(request.body) == {"email": "ada@acme.test", "code": "123456"}
+
+
+def test_unreachable_service_is_retried_for_cold_start() -> None:
+    calls = {"count": 0}
+
+    def flaky(
+        method: str, url: str, headers: dict[str, str], body: bytes
+    ) -> tuple[int, bytes]:
+        calls["count"] += 1
+        if calls["count"] < MAX_ATTEMPTS:
+            raise OSError("waking up")
+        return 200, json.dumps(ACCOUNT_JSON).encode()
+
+    service = HttpAccountService("https://accounts.example.test", flaky)
+    result = service.fetch_account(7, "account-token-1234567890")
+    assert isinstance(result, Ok)
+    assert calls["count"] == MAX_ATTEMPTS
+    assert TIMEOUT_SECONDS >= MIN_COLD_START_TIMEOUT
