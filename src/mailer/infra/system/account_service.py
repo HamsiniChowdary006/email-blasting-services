@@ -29,7 +29,8 @@ from mailer.infra.system.license_token import (
 )
 
 Transport = Callable[[str, str, dict[str, str], bytes], tuple[int, bytes]]
-TIMEOUT_SECONDS = 3.0
+TIMEOUT_SECONDS = 35.0
+MAX_ATTEMPTS = 3
 MAX_URL_PORT = 65535
 HTTP_OK = 200
 HTTP_CREATED = 201
@@ -66,7 +67,11 @@ def urllib_transport(
 
 
 class HttpAccountService:
-    def __init__(self, base_url: str, transport: Transport | None = None) -> None:
+    def __init__(
+        self,
+        base_url: str,
+        transport: Transport | None = None,
+    ) -> None:
         if not trusted_service_url(base_url):
             raise ValueError("Account service URL must be https, or http on localhost.")
         self._base_url = base_url.rstrip("/")
@@ -211,19 +216,25 @@ class HttpAccountService:
             headers["Content-Type"] = "application/json"
         if account_token:
             headers["Authorization"] = f"Bearer {account_token}"
-        try:
-            status, raw = self._transport(
-                method, self._base_url + path, headers, payload
-            )
-        except OSError:
-            return Err(
-                AccountServiceError(
-                    AccountServiceErrorKind.UNREACHABLE,
-                    "unreachable",
-                    "The account service could not be reached.",
+        for attempt in range(MAX_ATTEMPTS):
+            try:
+                status, raw = self._transport(
+                    method, self._base_url + path, headers, payload
                 )
-            )
-        return parse_response(status, raw)
+            except OSError:
+                if attempt == MAX_ATTEMPTS - 1:
+                    return Err(
+                        AccountServiceError(
+                            AccountServiceErrorKind.UNREACHABLE,
+                            "unreachable",
+                            "The account service could not be reached. "
+                            "It may still be waking up; wait a moment and try again.",
+                        )
+                    )
+                continue
+            else:
+                return parse_response(status, raw)
+        return Err(bad_response())
 
 
 def parse_response(

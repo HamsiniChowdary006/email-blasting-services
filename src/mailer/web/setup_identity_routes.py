@@ -94,6 +94,7 @@ def show_documents(deps: "AppDeps", state: GateState) -> bool:
         state.kind is GateKind.PENDING_REVIEW
         and snapshot is not None
         and snapshot.documents_required
+        and not snapshot.identity_check_available
     )
 
 

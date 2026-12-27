@@ -36,21 +36,65 @@
 })();
 
 (function () {
-  var buttons = document.querySelectorAll("[data-copy-target]");
-  buttons.forEach(function (button) {
-    button.addEventListener("click", function () {
-      var target = document.getElementById(button.getAttribute("data-copy-target"));
-      if (!target || !navigator.clipboard) {
-        return;
-      }
-      navigator.clipboard.writeText(target.textContent.trim()).then(function () {
+  function selectTarget(target) {
+    var range = document.createRange();
+    range.selectNodeContents(target);
+    var selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+  function fallbackCopy(text) {
+    var area = document.createElement("textarea");
+    area.value = text;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.select();
+    var copied = false;
+    try {
+      copied = document.execCommand("copy");
+    } catch (error) {
+      copied = false;
+    }
+    document.body.removeChild(area);
+    return copied;
+  }
+  function bind() {
+    document.querySelectorAll("[data-copy-target]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        var target = document.getElementById(button.getAttribute("data-copy-target"));
         var status = button.parentElement.querySelector(".copy-status");
-        if (status) {
-          status.textContent = "Copied.";
+        if (!target) {
+          return;
         }
-      }).catch(function () {});
+        var text = target.textContent.trim();
+        function done(copied) {
+          if (!copied) {
+            selectTarget(target);
+          }
+          if (status) {
+            status.textContent = copied ? "Copied." : "Selected - press Ctrl+C to copy.";
+          }
+          button.textContent = copied ? "Copied" : "Copy";
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () {
+            done(true);
+          }).catch(function () {
+            done(fallbackCopy(text));
+          });
+        } else {
+          done(fallbackCopy(text));
+        }
+      });
     });
-  });
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", bind);
+  } else {
+    bind();
+  }
 })();
 
 (function () {

@@ -1183,3 +1183,5 @@ td {
 .nav-group {
   min-width: 0;
 }
+
+.copy-source, code, pre { user-select: text; }

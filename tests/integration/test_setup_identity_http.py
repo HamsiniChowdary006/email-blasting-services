@@ -158,7 +158,7 @@ def test_generic_start_refusal_is_not_shown_as_an_error(
     env.database.close()
 
 
-def test_grey_zone_still_shows_documents_alongside_identity(
+def test_identity_check_is_primary_before_document_fallback(
     tmp_path: Path,
 ) -> None:
     env = make_web_env(tmp_path, WebEnvOptions(with_account_service=True))
@@ -169,6 +169,7 @@ def test_grey_zone_still_shows_documents_alongside_identity(
     with RunningServer(env.app) as client:
         body = verified_setup_body(client)
         assert "Verify your identity" in body
-        assert "Documents we need from you" in body
+        assert "Documents we need from you" not in body
+        assert "Didit" in body
         assert "a person reviews" not in body
     env.database.close()

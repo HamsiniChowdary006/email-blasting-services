@@ -35,16 +35,17 @@ CHECK_BUTTON = "Check verification again"
 CONTINUE_BUTTON = "Continue to the app"
 SETTINGS_BUTTON = "Continue to sending settings"
 SIGN_OUT_ACCOUNT_BUTTON = "Use a different account"
-DOCUMENTS_HEADING = "Documents we need from you"
+DOCUMENTS_HEADING = "Additional documents we need from you"
 DOCUMENTS_INTRO = (
     "Upload each document below so we can finish verifying your business. "
     "Sending stays off until verification is complete."
 )
 IDENTITY_HEADING = "Verify your identity"
 IDENTITY_INTRO = (
-    "We will open a secure identity check with our verification partner, "
-    "Didit. You will need a government ID and a camera for a quick "
-    "liveness check. It usually takes a few minutes."
+    "Start here. We will open a secure identity check with Didit, our "
+    "verification partner. You will need a government ID and a camera for a quick "
+    "liveness check. It usually takes a few minutes. "
+    "If more information is needed afterwards, we will ask for it here."
 )
 START_IDENTITY_BUTTON = "Start identity check"
 IDENTITY_READY_HEADING = "Your identity check is ready"
@@ -72,8 +73,9 @@ TXT_NAME_LABEL = "TXT record name"
 TXT_VALUE_LABEL = "TXT record value"
 ACCOUNT_ID_TEXT = "Your account ID is"
 SERVICE_UNREACHABLE = (
-    "We could not reach the account service. Check your internet connection "
-    "and try again. Sending stays off until your licence is confirmed."
+    "We could not reach the account service after retrying. It may still be "
+    "waking up. Wait a moment, then click Check verification again. "
+    "Sending stays off until your licence is confirmed."
 )
 NOT_CONFIGURED = (
     "The account service is not configured in this app yet, "
@@ -293,10 +295,23 @@ def identity_step(state: GateState) -> dict[str, str]:
     return checklist_step("Identity", False, "Verified", "After domain proof")
 
 
+LICENCE_ACTIVE_NOTICE = "Licence active. Sending is allowed for your verified domain."
+LICENCE_RETRY_ERROR = (
+    "Your account is approved, but we could not fetch your licence just now. "
+    "Wait a moment, then click Check verification again."
+)
+
+
 def check_result_page(state: GateState) -> tuple[str, str]:
     profile = state.profile
+    if state.kind is GateKind.ACTIVE:
+        return "", LICENCE_ACTIVE_NOTICE
     if state.detail in ("domain_proof_missing", "domain_proof_lookup_failed"):
         return error_text(state.detail, ""), ""
+    if state.detail == "unreachable":
+        return SERVICE_UNREACHABLE, ""
+    if state.kind is GateKind.NO_LICENSE:
+        return LICENCE_RETRY_ERROR, ""
     if profile is not None and profile.domain_verified:
         return "", DOMAIN_VERIFIED_NOTICE
     return "", ""
