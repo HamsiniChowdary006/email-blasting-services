@@ -261,7 +261,7 @@ def test_desktop_rejects_plain_http_remote_account_service(tmp_path: Path) -> No
         desktop_settings(paths, REAL_SECRET, "ses", "http://evil.example.com")
 
 
-def test_public_key_change_is_refused_for_existing_profile() -> None:
+def test_public_key_change_recovers_only_after_authenticated_issue() -> None:
     clock = FakeClock(START)
     service = FakeAccountService(clock)
     gate = AccountGateService(
@@ -279,8 +279,9 @@ def test_public_key_change_is_refused_for_existing_profile() -> None:
     state = gate.refresh(force=True)
     stored = gate.snapshot()
     assert stored is not None
-    assert stored.public_key == original_key.public_key
-    assert state.detail == "license_key_changed"
+    assert state.can_send
+    assert stored.public_key == service.public_key_bytes()
+    assert stored.public_key != original_key.public_key
 
 
 def config_service() -> UserConfigService:

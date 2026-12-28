@@ -2,7 +2,7 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from tests.fakes.account_service import FakeAccountService
+from tests.fakes.account_service import ACCOUNT_TOKEN, FakeAccountService
 from tests.fakes.system import FakeClock
 
 from mailer.domain.account import AccountStatus
@@ -22,7 +22,7 @@ def issued_token() -> tuple[FakeAccountService, str]:
         email_verified=True,
         domain_verified=True,
     )
-    grant = service.issue_license(7, "token")
+    grant = service.issue_license(7, ACCOUNT_TOKEN)
     assert isinstance(grant, Ok)
     return service, grant.value.token
 

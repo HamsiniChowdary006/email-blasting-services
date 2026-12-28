@@ -2,7 +2,11 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 
 from mailer.application.account_identity import IdentityCheckGate, not_configured_error
-from mailer.application.account_state import StoredAccount, gate_state_for
+from mailer.application.account_state import (
+    StoredAccount,
+    activation_outcome,
+    gate_state_for,
+)
 from mailer.application.account_storage import AccountStorage
 from mailer.domain.account import (
     REJECTED_STATUSES,
@@ -294,12 +298,8 @@ class AccountGateService:
         key_result = service.public_key()
         if isinstance(key_result, Err):
             return self.refresh_failed(stored, key_result.error)
-        if stored.public_key and stored.public_key != key_result.value:
-            self.save(replace(stored, last_detail="license_key_changed"))
-            self.audit("license_key_change_refused", {})
-            state = self.state()
-            return replace(state, detail="license_key_changed")
-        grant_result = self.license_grant(stored)
+        key_changed = bool(stored.public_key != key_result.value and stored.public_key)
+        grant_result = self.license_grant(stored, force_issue=key_changed)
         if isinstance(grant_result, Err):
             return self.license_failed(stored, grant_result.error)
         candidate = replace(
@@ -310,21 +310,23 @@ class AccountGateService:
             last_detail="",
         )
         state = gate_state_for(candidate, self._deps.verifier, self._deps.clock.now())
+        to_save, audit = activation_outcome(stored, candidate, state, key_result.value)
+        self.save(to_save)
+        if audit is not None:
+            self.audit(*audit)
         if state.kind is GateKind.ACTIVE:
-            self.save(candidate)
             self.audit_gate_transition(state)
             return state
-        self.save(replace(candidate, license_token="", last_detail=state.detail))
         return self.state()
 
     def license_grant(
-        self, stored: StoredAccount
+        self, stored: StoredAccount, force_issue: bool = False
     ) -> Result[LicenseGrant, AccountServiceError]:
         service = self._deps.service
         profile = stored.profile
         if service is None or profile is None:
             return Err(not_signed_in_error())
-        if stored.license_token and self.token_still_valid(stored):
+        if not force_issue and stored.license_token and self.token_still_valid(stored):
             refreshed = service.refresh_license(
                 profile.account_id, stored.account_token, stored.license_token
             )

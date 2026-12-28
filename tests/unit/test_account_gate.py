@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from tests.fakes.account_service import FakeAccountService, sample_profile
+from tests.fakes.repositories import FakeAuditRepository
 from tests.fakes.system import FakeClock
 from tests.fakes.user_config import FakeSecretStore
 
@@ -12,11 +13,14 @@ from mailer.domain.account import (
     LICENSE_TOKEN_SECRET_NAME,
     AccountStatus,
     GateKind,
+    GateState,
     SignupDetails,
 )
 from mailer.domain.errors import Err, Ok
 from mailer.domain.ports import LicenseStatus
+from mailer.domain.user_config import SecretValue
 from mailer.infra.system.license_token import Ed25519LicenseVerifier
+from mailer.web.messages_setup import check_result_page
 
 START = datetime(2026, 12, 16, 12, tzinfo=UTC)
 DETAILS = SignupDetails(
@@ -34,16 +38,18 @@ class GateEnv:
     service: FakeAccountService
     secrets: FakeSecretStore
     gate: AccountGateService
+    audit: FakeAuditRepository
 
 
 def make_env() -> GateEnv:
     clock = FakeClock(START)
     service = FakeAccountService(clock)
     secrets = FakeSecretStore()
+    audit = FakeAuditRepository()
     gate = AccountGateService(
-        AccountGateDeps(service, secrets, clock, Ed25519LicenseVerifier())
+        AccountGateDeps(service, secrets, clock, Ed25519LicenseVerifier(), audit)
     )
-    return GateEnv(clock, service, secrets, gate)
+    return GateEnv(clock, service, secrets, gate, audit)
 
 
 def signed_up(env: GateEnv) -> None:
@@ -297,3 +303,67 @@ def test_sign_out_account_clears_stored_license() -> None:
     assert env.gate.state().kind is GateKind.NOT_SIGNED_IN
     assert env.secrets.get(LICENSE_TOKEN_SECRET_NAME) is None
     assert env.secrets.get(ACCOUNT_PROFILE_SECRET_NAME) is None
+
+
+def test_rotated_signing_key_recovers_after_authenticated_issue() -> None:
+    env = make_env()
+    approved(env)
+    before = env.gate.snapshot()
+    assert before is not None and before.public_key
+    env.service.rotate_key()
+    env.clock.value = START + timedelta(hours=1)
+    state = env.gate.refresh(force=True)
+    stored = env.gate.snapshot()
+    assert state.kind is GateKind.ACTIVE
+    assert stored is not None
+    assert stored.public_key == env.service.public_key_bytes()
+    assert stored.public_key != before.public_key
+    assert any(
+        entry.action == "license_key_changed_accepted" for entry in env.audit.entries
+    )
+
+
+def test_rotated_signing_key_is_not_accepted_without_account_token() -> None:
+    env = make_env()
+    approved(env)
+    before = env.gate.snapshot()
+    assert before is not None and before.public_key
+    env.service.rotate_key()
+    env.secrets.set(ACCOUNT_TOKEN_SECRET_NAME, SecretValue("forged-token-value"))
+    env.clock.value = START + timedelta(hours=49)
+    state = env.gate.refresh(force=True)
+    stored = env.gate.snapshot()
+    assert not state.can_send
+    assert stored is not None
+    assert stored.public_key == before.public_key
+
+
+def test_licence_issued_ahead_of_desktop_clock_within_skew_activates() -> None:
+    env = make_env()
+    approved(env)
+    env.clock.value = START + timedelta(hours=1)
+    env.service.clock = FakeClock(START + timedelta(hours=1, minutes=2))
+    state = env.gate.refresh(force=True)
+    assert state.kind is GateKind.ACTIVE
+
+
+def test_check_result_names_clock_skew_failure() -> None:
+    profile = sample_profile(
+        status=AccountStatus.APPROVED, email_verified=True, domain_verified=True
+    )
+    state = GateState(GateKind.NO_LICENSE, profile, detail="license_not_yet_valid")
+    error, notice = check_result_page(state)
+    assert "clock" in error.lower()
+    assert "license_not_yet_valid" in error
+    assert notice == ""
+
+
+def test_check_result_names_signature_failure() -> None:
+    profile = sample_profile(
+        status=AccountStatus.APPROVED, email_verified=True, domain_verified=True
+    )
+    state = GateState(GateKind.NO_LICENSE, profile, detail="bad_signature")
+    error, notice = check_result_page(state)
+    assert "signature" in error.lower()
+    assert "bad_signature" in error
+    assert notice == ""

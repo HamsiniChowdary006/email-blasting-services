@@ -5,6 +5,7 @@ from tools.checks import (
     deps_allowlist,
     desktop_packaging,
     http_user_agent,
+    licence_failure_detail,
     limits,
     no_comments,
     no_safe_filter,
@@ -263,3 +264,11 @@ def test_http_user_agent_allows_shared_helper(tmp_path: Path) -> None:
     )
 
     assert http_user_agent.inspect_source(allowed, tmp_path) == []
+
+
+def test_licence_failure_detail_rejects_generic_only_notice(tmp_path: Path) -> None:
+    sample = tmp_path / "src" / "mailer" / "web" / "messages_setup.py"
+    sample.parent.mkdir(parents=True)
+    sample.write_text("LICENCE_RETRY_ERROR = 'try again'\n", encoding="utf-8")
+
+    assert licence_failure_detail.inspect_source(sample, tmp_path)

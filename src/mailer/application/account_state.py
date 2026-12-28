@@ -1,6 +1,7 @@
 import base64
+import hashlib
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Mapping
 
@@ -277,3 +278,47 @@ def stored_from_grant(previous: StoredAccount, grant: AccountGrant) -> StoredAcc
         ),
         documents_required=previous.documents_required if same_account else False,
     )
+
+
+def key_fingerprint(public_key: bytes) -> str:
+    return hashlib.sha256(public_key).hexdigest()[:16]
+
+
+def key_change_audit(
+    old_key: bytes, new_key: bytes, detail: str
+) -> tuple[str, dict[str, str]]:
+    action = (
+        "license_key_changed_accepted" if not detail else "license_key_change_refused"
+    )
+    values = {
+        "old_key": key_fingerprint(old_key),
+        "new_key": key_fingerprint(new_key),
+    }
+    if detail:
+        values["detail"] = detail
+    return action, values
+
+
+def rejected_candidate(
+    candidate: StoredAccount, pinned_key: bytes, detail: str
+) -> StoredAccount:
+    return replace(
+        candidate, license_token="", public_key=pinned_key, last_detail=detail
+    )
+
+
+def activation_outcome(
+    stored: StoredAccount,
+    candidate: StoredAccount,
+    state: GateState,
+    new_key: bytes,
+) -> tuple[StoredAccount, tuple[str, dict[str, str]] | None]:
+    changed = bool(stored.public_key and stored.public_key != new_key)
+    if state.kind is GateKind.ACTIVE:
+        audit = key_change_audit(stored.public_key, new_key, "") if changed else None
+        return candidate, audit
+    pinned_key = stored.public_key if changed else new_key
+    audit = (
+        key_change_audit(stored.public_key, new_key, state.detail) if changed else None
+    )
+    return rejected_candidate(candidate, pinned_key, state.detail), audit

@@ -205,13 +205,16 @@ class GateState:
         return self.kind is GateKind.ACTIVE
 
 
+LICENSE_CLOCK_SKEW = timedelta(minutes=5)
+
+
 def license_claims_problem(claims: LicenseClaims, now: datetime) -> str:
     lifetime = claims.expires_at - claims.issued_at
     if lifetime <= timedelta(0) or lifetime > MAX_LICENSE_LIFETIME:
         return "license_lifetime_out_of_range"
     if now >= claims.expires_at:
         return "license_expired"
-    if now < claims.issued_at:
+    if now + LICENSE_CLOCK_SKEW < claims.issued_at:
         return "license_not_yet_valid"
     return ""
 
