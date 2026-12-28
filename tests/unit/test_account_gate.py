@@ -329,7 +329,7 @@ def test_rotated_signing_key_is_not_accepted_without_account_token() -> None:
     before = env.gate.snapshot()
     assert before is not None and before.public_key
     env.service.rotate_key()
-    env.secrets.set(ACCOUNT_TOKEN_SECRET_NAME, SecretValue("forged token value"))
+    env.secrets.set(ACCOUNT_TOKEN_SECRET_NAME, SecretValue("forged-token-value"))
     env.clock.value = START + timedelta(hours=49)
     state = env.gate.refresh(force=True)
     stored = env.gate.snapshot()
