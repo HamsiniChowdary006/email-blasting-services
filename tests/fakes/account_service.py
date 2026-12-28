@@ -90,6 +90,15 @@ class FakeAccountService:
             )
         )
 
+    def unauthorized_error(self) -> Err[AccountServiceError]:
+        return Err(
+            AccountServiceError(
+                AccountServiceErrorKind.UNAUTHORIZED,
+                "unauthorized",
+                "Account token refused.",
+            )
+        )
+
     def grant(self) -> AccountGrant:
         return AccountGrant(self.profile, ACCOUNT_TOKEN, PROOF)
 
@@ -155,6 +164,8 @@ class FakeAccountService:
         self, account_id: int, account_token: str
     ) -> Result[AccountProfile, AccountServiceError]:
         self.calls.append("fetch_account")
+        if account_token != ACCOUNT_TOKEN:
+            return self.unauthorized_error()
         if self.unreachable:
             return self.unreachable_error()
         return Ok(self.profile)
@@ -233,12 +244,16 @@ class FakeAccountService:
         self, account_id: int, account_token: str
     ) -> Result[LicenseGrant, AccountServiceError]:
         self.calls.append("issue_license")
+        if account_token != ACCOUNT_TOKEN:
+            return self.unauthorized_error()
         return self.make_license()
 
     def refresh_license(
         self, account_id: int, account_token: str, license_token: str
     ) -> Result[LicenseGrant, AccountServiceError]:
         self.calls.append("refresh_license")
+        if account_token != ACCOUNT_TOKEN:
+            return self.unauthorized_error()
         if self.license_revoked:
             return Err(
                 AccountServiceError(

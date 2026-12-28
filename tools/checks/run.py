@@ -12,6 +12,7 @@ from tools.checks import (
     header_navigation,
     http_user_agent,
     import_contracts,
+    licence_failure_detail,
     light_default_theme,
     limits,
     no_comments,
@@ -39,6 +40,7 @@ CHECKS: tuple[Callable[[Path], list[str]], ...] = (
     light_default_theme.check,
     header_navigation.check,
     http_user_agent.check,
+    licence_failure_detail.check,
     render_blueprint.check,
     secret_fixtures.check,
 )

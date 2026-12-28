@@ -300,18 +300,92 @@ LICENCE_RETRY_ERROR = (
     "Your account is approved, but we could not fetch your licence just now. "
     "Wait a moment, then click Check verification again."
 )
+LICENCE_FAILURE_DETAILS = {
+    "license_not_yet_valid": (
+        "Your account is approved and a licence was issued, but this "
+        "computer's clock is behind the server clock, so the licence is "
+        "not valid yet here. Turn on automatic date and time in Windows, "
+        "then click Check verification again. "
+        "(license_not_yet_valid)"
+    ),
+    "bad_signature": (
+        "Your account is approved and a licence was issued, but its "
+        "signature did not verify on this computer, so sending stays off. "
+        "Click Check verification again; if this repeats, contact support "
+        "with this code. (bad_signature)"
+    ),
+    "malformed_token": (
+        "Your account is approved, but the licence received was malformed, "
+        "so sending stays off. Click Check verification again; if this "
+        "repeats, contact support with this code. (malformed_token)"
+    ),
+    "malformed_payload": (
+        "Your account is approved, but the licence received was malformed, "
+        "so sending stays off. Click Check verification again; if this "
+        "repeats, contact support with this code. (malformed_payload)"
+    ),
+    "wrong_domain": (
+        "Your account is approved, but the licence issued is for a "
+        "different sending domain, so sending stays off. Contact support "
+        "with this code. (wrong_domain)"
+    ),
+    "wrong_account": (
+        "Your account is approved, but the licence issued is for a "
+        "different account, so sending stays off. Contact support with "
+        "this code. (wrong_account)"
+    ),
+    "license_expired": (
+        "Your account is approved, but the licence received had already "
+        "expired. Check this computer's date and time, then click Check "
+        "verification again. (license_expired)"
+    ),
+    "license_lifetime_out_of_range": (
+        "Your account is approved, but the licence received had an invalid "
+        "lifetime, so sending stays off. Contact support with this code. "
+        "(license_lifetime_out_of_range)"
+    ),
+    "license_key_changed": (
+        "Your account is approved, but the licence signing key changed and "
+        "the new licence did not verify, so sending stays off. Click Check "
+        "verification again; if this repeats, contact support with this "
+        "code. (license_key_changed)"
+    ),
+    "unauthorized": (
+        "Your account is approved, but this computer's account sign-in was "
+        "refused when fetching the licence. Use a different account to sign "
+        "in again. (unauthorized)"
+    ),
+    "rate_limited": (
+        "Your account is approved, but licence fetching is rate limited "
+        "right now. Wait a few minutes, then click Check verification "
+        "again. (rate_limited)"
+    ),
+    "not_approved": (
+        "The account service says this account is not approved for a "
+        "licence yet. (not_approved)"
+    ),
+}
 
 
 def check_result_page(state: GateState) -> tuple[str, str]:
     profile = state.profile
     if state.kind is GateKind.ACTIVE:
         return "", LICENCE_ACTIVE_NOTICE
-    if state.detail in ("domain_proof_missing", "domain_proof_lookup_failed"):
-        return error_text(state.detail, ""), ""
-    if state.detail == "unreachable":
-        return SERVICE_UNREACHABLE, ""
-    if state.kind is GateKind.NO_LICENSE:
-        return LICENCE_RETRY_ERROR, ""
+    error = check_error(state)
+    if error:
+        return error, ""
     if profile is not None and profile.domain_verified:
         return "", DOMAIN_VERIFIED_NOTICE
     return "", ""
+
+
+def check_error(state: GateState) -> str:
+    if state.detail in ("domain_proof_missing", "domain_proof_lookup_failed"):
+        return error_text(state.detail, "")
+    if state.detail == "unreachable":
+        return SERVICE_UNREACHABLE
+    if state.detail in LICENCE_FAILURE_DETAILS:
+        return LICENCE_FAILURE_DETAILS[state.detail]
+    if state.kind is GateKind.NO_LICENSE:
+        return LICENCE_RETRY_ERROR
+    return ""
