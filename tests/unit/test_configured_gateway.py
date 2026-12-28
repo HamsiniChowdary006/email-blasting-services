@@ -28,7 +28,7 @@ class StubGateway:
         return Ok(ProviderMessageId(self.label))
 
     def identity_status(
-        self, identity: EmailAddress
+        self, identity: EmailAddress | str
     ) -> Result[IdentityCheck, SendError]:
         return Ok(IdentityCheck(str(identity), True, "SUCCESS", "SUCCESS"))
 

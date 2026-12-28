@@ -11,6 +11,7 @@ from mailer.application.status import StatusItem, status_report
 from mailer.domain.errors import Err
 from mailer.web import messages
 from mailer.web.auth_routes import HTTP_OK
+from mailer.web.messages_copy import SEND_NOW_NOTE, send_now_button
 from mailer.web.page_context import (
     client_context,
     format_day,
@@ -98,6 +99,8 @@ def step2_context(
             ],
             "campaign_id": int(review_data.campaign.id),
             "schedule_button": messages.schedule_button(review_data.recipient_count),
+            "send_now_button": send_now_button(review_data.recipient_count),
+            "send_now_note": SEND_NOW_NOTE,
             "back_button": messages.BACK_BUTTON,
             "config_ready": ready and review_data.unplaced == 0,
             "config_banner": fix if ready else messages.config_not_ready(fix),

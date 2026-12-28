@@ -30,7 +30,7 @@ class SandboxGateway(FakeMailGateway):
         self.verified = verified
 
     def identity_status(
-        self, address: EmailAddress
+        self, address: EmailAddress | str
     ) -> Result[IdentityCheck, SendError]:
         ok = address in self.verified
         status = "SUCCESS" if ok else "PENDING"

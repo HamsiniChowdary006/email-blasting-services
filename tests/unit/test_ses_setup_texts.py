@@ -82,11 +82,14 @@ def test_iam_policy_is_least_privilege_and_valid_json() -> None:
         "ses:GetAccount",
         "ses:GetEmailIdentity",
         "ses:SendEmail",
+        "ses:SendRawEmail",
     ]
-    send = next(s for s in statements if s["Action"] == ["ses:SendEmail"])
+    send = next(s for s in statements if "ses:SendEmail" in s["Action"])
     assert send["Resource"] == [
-        "arn:aws:ses:ap-south-1:YOUR_AWS_ACCOUNT_ID:identity/send.example.com"
+        "arn:aws:ses:ap-south-1:YOUR_AWS_ACCOUNT_ID:identity/*",
+        "arn:aws:ses:ap-south-1:YOUR_AWS_ACCOUNT_ID:configuration-set/*",
     ]
+    assert all("Condition" not in statement for statement in statements)
     read = next(s for s in statements if s["Action"] == ["ses:GetEmailIdentity"])
     assert (
         "arn:aws:ses:ap-south-1:YOUR_AWS_ACCOUNT_ID:identity/client@example.com"
