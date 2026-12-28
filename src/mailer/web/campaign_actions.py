@@ -21,6 +21,11 @@ from mailer.domain.states import RecipientStatus
 from mailer.domain.values import CampaignId, RecipientId
 from mailer.web import messages
 from mailer.web.auth_routes import HTTP_OK
+from mailer.web.messages_copy import (
+    SEND_NOW_CONFIRM_BODY,
+    send_now_button,
+    send_now_confirm_heading,
+)
 from mailer.web.page_context import client_context, redirect
 from mailer.web.rendering import render_page
 from mailer.web.review_routes import days_text, step2_failure_path
@@ -43,7 +48,9 @@ def confirm_context(
 
 
 def make_schedule_confirm(
-    deps: "AppDeps", require_client: Callable[[Request], SessionUser]
+    deps: "AppDeps",
+    require_client: Callable[[Request], SessionUser],
+    immediate: bool = False,
 ) -> Callable[..., Response]:
     def schedule_confirm(
         request: Request,
@@ -59,13 +66,23 @@ def make_schedule_confirm(
             request,
             user,
             {
-                "heading": messages.schedule_confirm_heading(
-                    review_data.recipient_count
+                "heading": (
+                    send_now_confirm_heading(review_data.recipient_count)
+                    if immediate
+                    else messages.schedule_confirm_heading(review_data.recipient_count)
                 ),
-                "body": messages.schedule_confirm_body(days_text(deps, review_data)),
-                "action": "/schedule",
+                "body": (
+                    SEND_NOW_CONFIRM_BODY
+                    if immediate
+                    else messages.schedule_confirm_body(days_text(deps, review_data))
+                ),
+                "action": "/send-now" if immediate else "/schedule",
                 "hidden_fields": [{"name": "campaign_id", "value": str(campaign_id)}],
-                "confirm_label": messages.schedule_button(review_data.recipient_count),
+                "confirm_label": (
+                    send_now_button(review_data.recipient_count)
+                    if immediate
+                    else messages.schedule_button(review_data.recipient_count)
+                ),
                 "cancel_url": "/step2",
                 "cancel_label": messages.GO_BACK,
                 "danger": False,
@@ -77,16 +94,20 @@ def make_schedule_confirm(
 
 
 def make_schedule_submit(
-    deps: "AppDeps", require_client: Callable[[Request], SessionUser]
+    deps: "AppDeps",
+    require_client: Callable[[Request], SessionUser],
+    immediate: bool = False,
 ) -> Callable[..., Response]:
     def schedule_submit(
         request: Request,
         user: Annotated[SessionUser, Depends(require_client)],
         campaign_id: int = Form(...),
     ) -> Response:
-        result = schedule_campaign(deps.campaigns, CampaignId(campaign_id))
+        result = schedule_campaign(deps.campaigns, CampaignId(campaign_id), immediate)
         if isinstance(result, Ok):
-            return redirect("/?notice=scheduled")
+            return redirect(
+                "/?notice=sending_now" if immediate else "/?notice=scheduled"
+            )
         if result.error.kind is CampaignFailureKind.IMPERSONATION_BLOCKED:
             context = confirm_context(
                 deps,
@@ -304,6 +325,19 @@ def create_campaign_actions_router(
     router.add_api_route(
         "/schedule",
         make_schedule_submit(deps, require_client),
+        methods=["POST"],
+        dependencies=guarded,
+    )
+    router.add_api_route(
+        "/send-now/confirm",
+        make_schedule_confirm(deps, require_client, immediate=True),
+        methods=["POST"],
+        response_class=HTMLResponse,
+        dependencies=guarded,
+    )
+    router.add_api_route(
+        "/send-now",
+        make_schedule_submit(deps, require_client, immediate=True),
         methods=["POST"],
         dependencies=guarded,
     )

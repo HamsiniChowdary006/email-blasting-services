@@ -30,12 +30,15 @@ class StubIdentityChecker:
         self.account_result: Result[AccountCheck, SendError] = Ok(
             AccountCheck(True, True, "HEALTHY")
         )
-        self.requested: list[EmailAddress] = []
+        self.requested: list[EmailAddress | str] = []
+        self.identity_results: dict[str, Result[IdentityCheck, SendError]] | None = None
 
     def identity_status(
-        self, address_value: EmailAddress
+        self, address_value: EmailAddress | str
     ) -> Result[IdentityCheck, SendError]:
         self.requested.append(address_value)
+        if isinstance(self.identity_results, dict):
+            return self.identity_results[str(address_value)]
         return self.identity_result
 
     def account_status(self) -> Result[AccountCheck, SendError]:
@@ -63,7 +66,7 @@ def test_status_report_all_items_ok() -> None:
 
     assert tuple(entry.key for entry in items) == EXPECTED_KEYS
     assert all(entry.ok for entry in items)
-    assert checker.requested == [SENDER]
+    assert checker.requested == [str(SENDER)]
     assert item(items, "last_backup").at == NOW
 
 
@@ -158,3 +161,19 @@ def test_status_report_missing_backup_and_configuration() -> None:
     assert backup.ok is False
     assert backup.detail == "no_backup"
     assert backup.at is None
+
+
+def test_status_sender_verified_by_domain_identity() -> None:
+    checker = StubIdentityChecker()
+    checker.identity_results = {
+        "sender@send.example.com": Err(CONFIG_ERROR),
+        "send.example.com": Ok(
+            IdentityCheck("send.example.com", True, "SUCCESS", "SUCCESS")
+        ),
+    }
+
+    items = status_report(make_deps(checker))
+
+    assert item(items, "sender_verified").ok is True
+    assert item(items, "authentication_records").ok is True
+    assert checker.requested == ["sender@send.example.com", "send.example.com"]

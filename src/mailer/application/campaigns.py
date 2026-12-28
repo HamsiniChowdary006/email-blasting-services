@@ -30,7 +30,14 @@ from mailer.application.campaigns_dashboard import (
 from mailer.application.campaigns_dashboard import (
     upload_outcome_for as upload_outcome_for,
 )
-from mailer.application.campaigns_plan import day_plans, pending_recipients, plan_for
+from mailer.application.campaigns_plan import (
+    SchedulePersist,
+    campaign_assignments,
+    day_plans,
+    pending_recipients,
+    persist_schedule,
+    plan_for,
+)
 from mailer.application.campaigns_sandbox import campaign_sandbox_decision
 from mailer.application.campaigns_types import CAMPAIGN_SCAN_LIMIT
 from mailer.application.campaigns_types import (
@@ -308,7 +315,7 @@ def render_preview(
 
 
 def schedule_campaign(
-    deps: CampaignDeps, campaign_id: CampaignId
+    deps: CampaignDeps, campaign_id: CampaignId, immediate: bool = False
 ) -> Result[Campaign, CampaignFailure]:
     campaign = deps.campaigns.get(campaign_id)
     if campaign is None:
@@ -323,29 +330,16 @@ def schedule_campaign(
     if blocked is not None:
         return Err(blocked)
     now = deps.clock.now()
-    plan = plan_for(deps, tuple(row.id for row in pending), now)
-    if plan.unplaced:
-        return Err(
-            CampaignFailure(CampaignFailureKind.UNPLACED, count=len(plan.unplaced))
-        )
-    with deps.transactions.transaction():
-        deps.recipients.schedule(
-            tuple((send.recipient_id, send.send_at) for send in plan.sends)
-        )
-        if plan.first_send_day is not None:
-            deps.app_state.set_first_send_day(plan.first_send_day)
-        deps.campaigns.set_status(campaign_id, CampaignStatus.SCHEDULED)
-        deps.audit.append(
-            now,
-            "client",
-            "campaign_scheduled",
-            {
-                "campaign_id": str(int(campaign_id)),
-                "total": str(len(pending)),
-                "days": str(len(day_plans(deps, plan))),
-                "mode": sandbox.mode.value,
-            },
-        )
+    planned = campaign_assignments(deps, pending, now, immediate)
+    if isinstance(planned, Err):
+        return planned
+    assignments, plan = planned.value
+    persist_schedule(
+        deps,
+        SchedulePersist(
+            campaign_id, len(pending), assignments, plan, now, immediate, sandbox
+        ),
+    )
     return Ok(required_campaign(deps, campaign_id))
 
 

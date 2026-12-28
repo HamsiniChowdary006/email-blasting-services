@@ -247,17 +247,22 @@ def production_use_case_text(config: UserConfig) -> str:
 def iam_policy_text(
     region: str, subdomain: str, inbox_identities: tuple[str, ...]
 ) -> str:
-    base = f"arn:aws:ses:{region}:YOUR_AWS_ACCOUNT_ID:identity"
-    read_resources = [f"{base}/{subdomain}"]
-    read_resources.extend(f"{base}/{identity}" for identity in inbox_identities)
+    base = f"arn:aws:ses:{region}:YOUR_AWS_ACCOUNT_ID"
+    read_resources = [f"{base}:identity/*", f"{base}:identity/{subdomain}"]
+    read_resources.extend(
+        f"{base}:identity/{identity}" for identity in inbox_identities
+    )
     policy = {
         "Version": "2012-10-17",
         "Statement": [
             {
                 "Sid": "SendFromIdentity",
                 "Effect": "Allow",
-                "Action": ["ses:SendEmail"],
-                "Resource": [f"{base}/{subdomain}"],
+                "Action": ["ses:SendEmail", "ses:SendRawEmail"],
+                "Resource": [
+                    f"{base}:identity/*",
+                    f"{base}:configuration-set/*",
+                ],
             },
             {
                 "Sid": "ReadSetupStatus",

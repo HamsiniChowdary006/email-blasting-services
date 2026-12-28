@@ -19,6 +19,7 @@ from tools.checks import (
     no_safe_filter,
     render_blueprint,
     secret_fixtures,
+    ses_send_choices,
     single_send_site,
     sql_literals,
 )
@@ -43,6 +44,7 @@ CHECKS: tuple[Callable[[Path], list[str]], ...] = (
     licence_failure_detail.check,
     render_blueprint.check,
     secret_fixtures.check,
+    ses_send_choices.check,
 )
 
 

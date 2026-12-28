@@ -121,7 +121,7 @@ class AccountCheck:
 
 class IdentityChecker(Protocol):
     def identity_status(
-        self, address: EmailAddress
+        self, address: EmailAddress | str
     ) -> Result[IdentityCheck, SendError]: ...
 
     def account_status(self) -> Result[AccountCheck, SendError]: ...

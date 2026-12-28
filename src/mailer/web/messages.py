@@ -175,6 +175,7 @@ RESEND_BUTTON = "Send a new code"
 
 NOTICES = {
     "scheduled": "Your emails are scheduled. Sent spread over the sending window.",
+    "sending_now": "Sending now. Your emails will go out straight away.",
     "paused": "Sending paused.",
     "resumed": "Sending has resumed. Remaining emails use the available time.",
     "cancelled": "The campaign was cancelled. No more emails from it will be sent.",

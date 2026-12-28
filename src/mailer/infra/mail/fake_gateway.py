@@ -57,7 +57,7 @@ class FakeMailGateway:
         self._outcomes.append(CrashPoint.AFTER_DELIVERY)
 
     def identity_status(
-        self, address: EmailAddress
+        self, address: EmailAddress | str
     ) -> Result[IdentityCheck, SendError]:
         return Ok(IdentityCheck(str(address), True, "SUCCESS", "SUCCESS", True))
 

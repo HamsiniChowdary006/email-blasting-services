@@ -22,7 +22,7 @@ class SesGateway(Protocol):
     ) -> Result[ProviderMessageId, SendError]: ...
 
     def identity_status(
-        self, identity: EmailAddress
+        self, identity: EmailAddress | str
     ) -> Result[IdentityCheck, SendError]: ...
 
     def account_status(self) -> Result[AccountCheck, SendError]: ...
@@ -69,7 +69,7 @@ class ConfiguredSesGateway:
         return gateway.value.send(message)
 
     def identity_status(
-        self, identity: EmailAddress
+        self, identity: EmailAddress | str
     ) -> Result[IdentityCheck, SendError]:
         gateway = self.gateway()
         if isinstance(gateway, Err):

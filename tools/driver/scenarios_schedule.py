@@ -66,6 +66,10 @@ def f04_review_schedule(session: DriverSession) -> None:
     recorder.check(
         len(breakdown) == BREAKDOWN_DAYS, "plan breakdown spans two sending days"
     )
+    recorder.expect_visible(
+        page.get_by_role("button", name="Send 60 emails now"),
+        "send now choice is shown beside schedule",
+    )
     recorder.run_axe(page, "step2")
     recorder.capture_variants(page, "step2")
     recorder.screenshot_for(page, "F-15", light("step2-plan"))

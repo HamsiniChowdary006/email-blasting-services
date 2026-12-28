@@ -321,10 +321,11 @@ class SesWizardService:
         return send_transactional(self._deps.sending, built.value)
 
     def record_simulator_error(self, state: SesWizardState, error: SendError) -> None:
+        detail = f"{error.code}: {error.message}"[:400]
         self.persist(
-            replace(state, simulator_error_code=error.code),
+            replace(state, simulator_error_code=detail),
             "ses_wizard_simulator_failed",
-            {"code": error.code},
+            {"code": error.code, "message": error.message[:400]},
         )
 
     def goto_step(self, step: int) -> None:

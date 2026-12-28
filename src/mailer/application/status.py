@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Callable
 
-from mailer.domain.errors import Err, ErrorClass, Result, SendError
+from mailer.domain.errors import Err, ErrorClass, Ok, Result, SendError
 from mailer.domain.ports import (
     AccountCheck,
     Clock,
@@ -55,7 +55,9 @@ def status_report(deps: StatusDeps) -> tuple[StatusItem, ...]:
             worker_item(deps),
             backup_item(deps),
         )
-    identity = deps.identity.identity_status(config.from_address)
+    identity = sender_identity(
+        deps, config.from_address.value, config.business_domain.value
+    )
     account = deps.identity.account_status()
     return (
         StatusItem(CONFIGURATION, True, "ok"),
@@ -115,3 +117,23 @@ def backup_item(deps: StatusDeps) -> StatusItem:
     if at is None:
         return StatusItem(LAST_BACKUP, False, "no_backup")
     return StatusItem(LAST_BACKUP, True, "ok", at)
+
+
+def sender_identity(
+    deps: StatusDeps, from_address: str, business_domain: str
+) -> Result[IdentityCheck, SendError]:
+    from_domain = from_address.rpartition("@")[2]
+    candidates = dict.fromkeys(
+        (from_address, from_domain, f"send.{business_domain}", business_domain)
+    )
+    fallback: Result[IdentityCheck, SendError] | None = None
+    for candidate in candidates:
+        if not candidate:
+            continue
+        result = deps.identity.identity_status(candidate)
+        if isinstance(result, Ok) and result.value.verified_for_sending:
+            return result
+        if fallback is None or isinstance(result, Ok):
+            fallback = result
+    assert fallback is not None
+    return fallback

@@ -315,6 +315,26 @@ def schedule_button(total: int) -> str:
     return f"Schedule {total} emails"
 
 
+def send_now_button(total: int) -> str:
+    return f"Send {total} emails now"
+
+
+SEND_NOW_NOTE = (
+    "Send now starts straight away. Schedule spreads emails at paced "
+    "times across the sending window."
+)
+
+
+def send_now_confirm_heading(total: int) -> str:
+    return f"Send {total} emails now?"
+
+
+SEND_NOW_CONFIRM_BODY = (
+    "They will start sending straight away, within today's limit. "
+    "You can pause or cancel any time, but you can't edit them."
+)
+
+
 def schedule_confirm_heading(total: int) -> str:
     return f"Schedule {total} emails?"
 

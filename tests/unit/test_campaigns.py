@@ -330,3 +330,20 @@ def test_schedule_without_user_config_fails_without_changes() -> None:
     campaign = env.campaigns.get(uploaded.value.campaign.id)
     assert campaign is not None
     assert campaign.status is CampaignStatus.DRAFT
+
+
+def test_send_now_assigns_due_immediately_and_audits_timing() -> None:
+    env = make_campaign_env()
+    upload = upload_list(env.deps, "list.csv", b"data")
+    assert isinstance(upload, Ok)
+    campaign_id = upload.value.campaign.id
+
+    result = schedule_campaign(env.deps, campaign_id, immediate=True)
+
+    assert isinstance(result, Ok)
+    rows = env.recipients.list_for_campaign(campaign_id)
+    assert all(row.send_at == env.clock.now() for row in rows)
+    scheduled = [
+        entry for entry in env.audit.entries if entry.action == "campaign_scheduled"
+    ]
+    assert scheduled[0].detail["timing"] == "immediate"

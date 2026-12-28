@@ -242,7 +242,9 @@ def test_simulator_records_error_and_retries_only_missing_kinds(
     ]
     assert env.repository.state.simulator_success_at == NOW
     assert env.repository.state.simulator_bounce_at is None
-    assert env.repository.state.simulator_error_code == "SesNotConfigured"
+    assert (
+        env.repository.state.simulator_error_code == "SesNotConfigured: Not configured."
+    )
 
     retry = env.service.run_simulator()
     assert isinstance(retry, Ok)

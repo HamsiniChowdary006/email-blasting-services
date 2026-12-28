@@ -42,12 +42,18 @@
 </tbody>
 </table>
 </div>
+<p>{{ send_now_note }}</p>
 <div class="actions">
 <a class="button-link" href="/step1">{{ back_button }}</a>
 <form method="post" action="/schedule/confirm">
 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 <input type="hidden" name="campaign_id" value="{{ campaign_id }}">
-<button class="button-primary" type="submit"{% if not config_ready %} disabled aria-disabled="true"{% endif %}>{{ schedule_button }}</button>
+<button class="button-secondary" type="submit"{% if not config_ready %} disabled aria-disabled="true"{% endif %}>{{ schedule_button }}</button>
+</form>
+<form method="post" action="/send-now/confirm">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<input type="hidden" name="campaign_id" value="{{ campaign_id }}">
+<button class="button-primary" type="submit"{% if not config_ready %} disabled aria-disabled="true"{% endif %}>{{ send_now_button }}</button>
 </form>
 </div>
 </section>
