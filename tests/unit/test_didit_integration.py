@@ -93,7 +93,7 @@ def webhook_deps(env_deps: ServiceDeps) -> ServiceDeps:
     return replace(env_deps, config=config)
 
 
-def test_signed_webhook_pass_approves_and_replay_is_ignored(
+def test_signed_webhook_pass_pends_for_checklist_and_replay_is_ignored(
     tmp_path: Path,
 ) -> None:
     env = make_service_env(tmp_path)
@@ -115,7 +115,7 @@ def test_signed_webhook_pass_approves_and_replay_is_ignored(
         )
         assert replay.status == HTTP_OK, replay.body
     stored = must_account(deps, account.id)
-    assert stored.status is AccountStatus.APPROVED
+    assert stored.status is AccountStatus.PENDING_REVIEW
     assert stored.verification_attempts == 1
     assert audit_actions(deps, account).count("identity_check_passed") == 1
     assert audit_actions(deps, account).count("account_verified") == 1

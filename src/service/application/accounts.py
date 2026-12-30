@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 
 from mailer.domain.errors import Err, Ok, Result
 from mailer.domain.values import email_address, valid_domain
+from service.application.activation import approve_if_identity_passed
 from service.application.types import (
     Evaluation,
     Failure,
@@ -12,7 +13,6 @@ from service.application.types import (
     SignupGrant,
     SignupRequest,
 )
-from service.domain.identity import person_half_satisfied
 from service.domain.records import (
     Account,
     AccountId,
@@ -336,30 +336,11 @@ def status_for(outcome: RiskOutcome, identity_enabled: bool = False) -> AccountS
     if outcome is RiskOutcome.AUTO_APPROVE and identity_enabled:
         return AccountStatus.VERIFICATION_PENDING
     mapping = {
-        RiskOutcome.AUTO_APPROVE: AccountStatus.APPROVED,
+        RiskOutcome.AUTO_APPROVE: AccountStatus.PENDING_REVIEW,
         RiskOutcome.AUTO_REJECT: AccountStatus.REJECTED,
         RiskOutcome.GREY_ZONE: AccountStatus.PENDING_REVIEW,
     }
     return mapping[outcome]
-
-
-def approve_if_identity_passed(deps: ServiceDeps, account: Account) -> Account:
-    if account.status is not AccountStatus.VERIFICATION_PENDING:
-        return account
-    if not (account.email_verified and account.domain_verified):
-        return account
-    if account.duplicate_identity:
-        return account
-    session = deps.identity_sessions.get_for_account(account.id)
-    if session is None or not person_half_satisfied(session):
-        return account
-    now = deps.clock.now()
-    deps.accounts.set_status(
-        account.id, AccountStatus.APPROVED, "identity_verified", now
-    )
-    updated = must_get(deps, account.id)
-    audit(deps, updated, "system", "account_verified", "identity_check_passed")
-    return updated
 
 
 def authenticate_account(

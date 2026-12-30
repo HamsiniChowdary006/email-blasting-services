@@ -2,9 +2,15 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
 
+from service.domain.activation import (
+    ActivationNotice,
+    ActivationStatus,
+    VerificationChecklist,
+)
 from service.domain.identity import IdentityAttempt, IdentitySession
 from service.domain.ports import (
     AccountRepository,
+    ActivationRepository,
     AuditRepository,
     Clock,
     DnsResolver,
@@ -66,6 +72,7 @@ class ServiceDeps:
     rate_limiter: RateLimiter
     config: ServiceConfig
     identity_sessions: IdentitySessionRepository
+    activation: ActivationRepository
     identity_provider: IdentityProvider | None = None
 
 
@@ -122,11 +129,20 @@ class LicenseGrant:
 
 
 @dataclass(frozen=True)
+class ActivationState:
+    status: ActivationStatus
+    checklist: VerificationChecklist
+    notice: ActivationNotice | None
+    submission_complete: bool
+
+
+@dataclass(frozen=True)
 class ReviewQueueItem:
     account: Account
     documents: tuple[DocumentMeta, ...]
     identity: IdentitySession
     attempts: tuple[IdentityAttempt, ...] = ()
+    activation: ActivationState | None = None
 
 
 @dataclass(frozen=True)
@@ -134,6 +150,7 @@ class AdminAccountRow:
     account: Account
     licence_label: str
     missing_kinds: tuple[str, ...]
+    activation: ActivationState | None = None
 
 
 @dataclass(frozen=True)

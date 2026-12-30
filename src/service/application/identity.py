@@ -3,12 +3,8 @@ import hmac
 from dataclasses import dataclass, replace
 
 from mailer.domain.errors import Err, Ok, Result
-from service.application.accounts import (
-    approve_if_identity_passed,
-    audit,
-    failure,
-    must_get,
-)
+from service.application.accounts import audit, failure, must_get
+from service.application.activation import approve_if_identity_passed
 from service.application.identity_progress import (
     HIDDEN_STATUSES,
     STARTABLE_STATUSES,

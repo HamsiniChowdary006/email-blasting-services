@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime  # noqa: I001
 
 from mailer.domain.retention import audit_log_cutoff
 from service.domain.identity import (
@@ -22,6 +22,12 @@ from service.infra.row_values import (
     row_optional_int,
     row_optional_text,
     row_text,
+)
+
+from service.domain.activation import (
+    ActivationNotice,
+    ChecklistEntry,
+    ChecklistItem,
 )
 
 
@@ -283,4 +289,80 @@ def attempt_from_row(row: DatabaseRow) -> IdentityAttempt:
         row_flag(row, "duplicate_identity"),
         created,
         parse_stamp(row_optional_text(row, "decided_at")),
+    )
+
+
+class ActivationRepository:
+    def __init__(self, database: AccountDatabase) -> None:
+        self.database = database
+
+    def checklist_entries(self, account_id: AccountId) -> tuple[ChecklistEntry, ...]:
+        rows = self.database.connection.execute(
+            "SELECT account_id, item, evidence, signed_by, signed_at "
+            "FROM verification_checklist WHERE account_id = ? ORDER BY item",
+            (int(account_id),),
+        ).fetchall()
+        return tuple(checklist_entry_from_row(row) for row in rows)
+
+    def save_checklist_entry(self, entry: ChecklistEntry) -> None:
+        with self.database.transaction():
+            self.database.connection.execute(
+                "INSERT INTO verification_checklist(account_id, item, evidence, "
+                "signed_by, signed_at) VALUES (?, ?, ?, ?, ?) "
+                "ON CONFLICT(account_id, item) DO UPDATE SET "
+                "evidence = excluded.evidence, signed_by = excluded.signed_by, "
+                "signed_at = excluded.signed_at",
+                (
+                    int(entry.account_id),
+                    entry.item.value,
+                    entry.evidence,
+                    entry.signed_by,
+                    stamp(entry.signed_at),
+                ),
+            )
+
+    def notice_for(self, account_id: AccountId) -> ActivationNotice | None:
+        row = self.database.connection.execute(
+            "SELECT account_id, reference, issued_by, issued_at "
+            "FROM activation_notices WHERE account_id = ?",
+            (int(account_id),),
+        ).fetchone()
+        return notice_from_row(row) if row is not None else None
+
+    def save_notice(self, notice: ActivationNotice) -> None:
+        with self.database.transaction():
+            self.database.connection.execute(
+                "INSERT INTO activation_notices(account_id, reference, "
+                "issued_by, issued_at) VALUES (?, ?, ?, ?)",
+                (
+                    int(notice.account_id),
+                    notice.reference,
+                    notice.issued_by,
+                    stamp(notice.issued_at),
+                ),
+            )
+
+
+def checklist_entry_from_row(row: DatabaseRow) -> ChecklistEntry:
+    signed_at = parse_stamp(row_text(row, "signed_at"))
+    if signed_at is None:
+        raise ValueError("checklist entry missing sign-off time")
+    return ChecklistEntry(
+        AccountId(row_int(row, "account_id")),
+        ChecklistItem(row_text(row, "item")),
+        row_text(row, "evidence"),
+        row_text(row, "signed_by"),
+        signed_at,
+    )
+
+
+def notice_from_row(row: DatabaseRow) -> ActivationNotice:
+    issued_at = parse_stamp(row_text(row, "issued_at"))
+    if issued_at is None:
+        raise ValueError("activation notice missing issue time")
+    return ActivationNotice(
+        AccountId(row_int(row, "account_id")),
+        row_text(row, "reference"),
+        row_text(row, "issued_by"),
+        issued_at,
     )

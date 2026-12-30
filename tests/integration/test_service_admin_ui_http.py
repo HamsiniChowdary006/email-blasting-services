@@ -7,15 +7,19 @@ from tests.fakes.service_env import (
     JsonClient,
     ServiceEnv,
     bearer,
+    issue_activation_notice,
     make_service_env,
     running_client,
+    sign_checklist,
 )
 from tests.integration.test_service_http import (
     signup_and_verify_email,
     upload_all_documents,
 )
 
+from service.application import review as service_review
 from service.config import ServiceConfigurationError, settings_from_mapping
+from service.domain.activation import ChecklistItem
 from service.domain.records import AccountId
 from service.infra.adapters import FakeDomainIntel
 from service.web.app import create_app
@@ -164,6 +168,21 @@ def test_review_queue_approve_flow_and_audit(tmp_path: Path) -> None:
                 },
             )
             assert "error=" in (no_note.headers.get("Location") or "")
+            activation_page = client.request(
+                "GET", f"/admin/ui/accounts/{account_id}/activation"
+            )
+            assert activation_page.status == HTTP_200
+            assert "Pending" in activation_page.body
+            assert "Verification checklist" in activation_page.body
+            checklist_form = {"csrf_token": csrf_token(activation_page.body)}
+            for item in ChecklistItem:
+                checklist_form[f"sign_{item.value}"] = "1"
+                checklist_form[f"evidence_{item.value}"] = f"checked {item.value}"
+            signed = client.request(
+                "POST", f"/admin/ui/accounts/{account_id}/checklist", checklist_form
+            )
+            assert signed.status == HTTP_303, signed.body
+            queue = client.request("GET", "/admin/ui/review")
             approved = client.request(
                 "POST",
                 f"/admin/ui/accounts/{account_id}/review",
@@ -176,7 +195,8 @@ def test_review_queue_approve_flow_and_audit(tmp_path: Path) -> None:
             assert approved.status == HTTP_303
             accounts = client.request("GET", "/admin/ui/accounts")
             assert "approved" in accounts.body
-            assert "no licence issued yet" in accounts.body
+            assert "Activation Notice not issued yet" in accounts.body
+            assert "Approved" in accounts.body
             audit = client.request("GET", "/admin/ui/audit")
             assert "review_approved" in audit.body
             assert "documents checked" in audit.body
@@ -202,6 +222,13 @@ def test_suspend_reactivate_logout_and_escaping(tmp_path: Path) -> None:
                 {},
                 bearer(account["account_token"]),
             )
+            upload_all_documents(json_client, account)
+            sign_checklist(env, int(str(account_id)))
+            decided = service_review.decide_review(
+                env.deps, AccountId(int(str(account_id))), True, "checked"
+            )
+            assert decided is not None
+            issue_activation_notice(env, int(str(account_id)))
             json_client.request(
                 "POST",
                 f"/accounts/{account_id}/license",

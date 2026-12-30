@@ -6,8 +6,9 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, Response
 
 from mailer.domain.errors import Err, Result
-from service.application import review
+from service.application import activation, review
 from service.application.types import Failure, FailureKind, ServiceDeps
+from service.domain.activation import ChecklistItem
 from service.domain.records import AccountId, DocumentId, encode_token, token_hash
 from service.web import parsing, serializers
 
@@ -17,6 +18,8 @@ LOGIN_FIELDS = frozenset({"admin_token"})
 REVIEW_FIELDS = frozenset({"decision", "note"})
 NOTE_FIELDS = frozenset({"note"})
 EMPTY_FIELDS: frozenset[str] = frozenset()
+CHECKLIST_FIELDS = frozenset({"evidence"})
+NOTICE_FIELDS = frozenset({"reference"})
 COOKIE_PARTS = 3
 
 
@@ -26,6 +29,7 @@ def admin_router(deps: ServiceDeps) -> APIRouter:
     register_queue(router, deps)
     register_document_view(router, deps)
     register_decisions(router, deps)
+    register_activation(router, deps)
     register_purge(router, deps)
     return router
 
@@ -78,7 +82,7 @@ def register_queue(router: APIRouter, deps: ServiceDeps) -> None:
             return denied
         items = [
             {
-                **serializers.admin_account_json(item.account),
+                **serializers.admin_account_json(item.account, item.activation),
                 "documents": [serializers.document_json(doc) for doc in item.documents],
                 "identity_check": serializers.identity_json(item.identity),
                 "identity_attempts": [
@@ -154,7 +158,11 @@ def register_review(router: APIRouter, deps: ServiceDeps) -> None:
         )
         if isinstance(result, Err):
             return parsing.failure_response(result.error)
-        return JSONResponse(serializers.admin_account_json(result.value))
+        return JSONResponse(
+            serializers.admin_account_json(
+                result.value, activation.activation_state(deps, result.value)
+            )
+        )
 
 
 def register_suspend(router: APIRouter, deps: ServiceDeps) -> None:
@@ -168,7 +176,11 @@ def register_suspend(router: APIRouter, deps: ServiceDeps) -> None:
         )
         if isinstance(result, Err):
             return parsing.failure_response(result.error)
-        return JSONResponse(serializers.admin_account_json(result.value))
+        return JSONResponse(
+            serializers.admin_account_json(
+                result.value, activation.activation_state(deps, result.value)
+            )
+        )
 
 
 def register_reinstate(router: APIRouter, deps: ServiceDeps) -> None:
@@ -180,7 +192,11 @@ def register_reinstate(router: APIRouter, deps: ServiceDeps) -> None:
         result = review.reinstate_account(deps, AccountId(account_id))
         if isinstance(result, Err):
             return parsing.failure_response(result.error)
-        return JSONResponse(serializers.admin_account_json(result.value))
+        return JSONResponse(
+            serializers.admin_account_json(
+                result.value, activation.activation_state(deps, result.value)
+            )
+        )
 
 
 async def admin_body(
@@ -271,3 +287,91 @@ def document_response(view: review.DocumentView) -> Response:
             "Cache-Control": "no-store",
         },
     )
+
+
+def register_activation(router: APIRouter, deps: ServiceDeps) -> None:
+    register_activation_read(router, deps)
+    register_checklist(router, deps)
+    register_notice(router, deps)
+
+
+def register_activation_read(router: APIRouter, deps: ServiceDeps) -> None:
+    @router.get("/admin/accounts/{account_id}/activation")
+    async def read_activation(account_id: int, request: Request) -> JSONResponse:
+        denied = require_admin(deps, request, csrf=False)
+        if denied is not None:
+            return denied
+        account = deps.accounts.get(AccountId(account_id))
+        if account is None:
+            return parsing.failure_response(
+                Failure(FailureKind.NOT_FOUND, "account_not_found", "No such account.")
+            )
+        state = activation.activation_state(deps, account)
+        return JSONResponse(
+            {
+                **serializers.admin_account_json(account, state),
+                **serializers.activation_json(state),
+            }
+        )
+
+
+def register_checklist(router: APIRouter, deps: ServiceDeps) -> None:
+    @router.post("/admin/accounts/{account_id}/checklist")
+    async def sign_off(account_id: int, request: Request) -> JSONResponse:
+        ready = await admin_body(deps, request, CHECKLIST_FIELDS)
+        if isinstance(ready, Err):
+            return parsing.failure_response(ready.error)
+        sign_offs = parsed_sign_offs(ready.value.get("evidence"))
+        if sign_offs is None:
+            return parsing.failure_response(
+                Failure(
+                    FailureKind.VALIDATION,
+                    "checklist_evidence_required",
+                    "Evidence must map checklist items to evidence text.",
+                )
+            )
+        result = activation.sign_off_checklist(deps, AccountId(account_id), sign_offs)
+        if isinstance(result, Err):
+            return parsing.failure_response(result.error)
+        account = deps.accounts.get(AccountId(account_id))
+        state = activation.activation_state(deps, account) if account else None
+        return JSONResponse(
+            serializers.activation_json(state) if state is not None else {}
+        )
+
+
+def parsed_sign_offs(
+    raw: object,
+) -> tuple[tuple[ChecklistItem, str], ...] | None:
+    if not isinstance(raw, dict) or not raw:
+        return None
+    sign_offs: list[tuple[ChecklistItem, str]] = []
+    for key, value in raw.items():
+        if not isinstance(key, str) or not isinstance(value, str):
+            return None
+        try:
+            item = ChecklistItem(key)
+        except ValueError:
+            return None
+        sign_offs.append((item, value))
+    return tuple(sign_offs)
+
+
+def register_notice(router: APIRouter, deps: ServiceDeps) -> None:
+    @router.post("/admin/accounts/{account_id}/activation-notice")
+    async def issue_notice(account_id: int, request: Request) -> JSONResponse:
+        ready = await admin_body(deps, request, NOTICE_FIELDS)
+        if isinstance(ready, Err):
+            return parsing.failure_response(ready.error)
+        result = activation.issue_activation_notice(
+            deps,
+            AccountId(account_id),
+            parsing.text_field(ready.value, "reference"),
+        )
+        if isinstance(result, Err):
+            return parsing.failure_response(result.error)
+        account = deps.accounts.get(AccountId(account_id))
+        state = activation.activation_state(deps, account) if account else None
+        return JSONResponse(
+            serializers.activation_json(state) if state is not None else {}
+        )

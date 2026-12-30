@@ -21,6 +21,7 @@ from tests.fakes.user_config import (
 from mailer.application.ses_wizard import SesWizardDeps, SesWizardService
 from mailer.application.user_config import UserConfigDeps, UserConfigService
 from mailer.domain.errors import Err, ErrorClass, Ok, SendError
+from mailer.domain.records import LicenseStatus
 from mailer.domain.ses_setup import SesWizardState, StepState, WizardStep
 from mailer.domain.values import EmailAddress
 from mailer.infra.mail.fake_gateway import FakeMailGateway
@@ -47,8 +48,10 @@ def make_env(
     tmp_path: Path,
     state: SesWizardState | None = None,
     with_config: bool = True,
+    license_status: LicenseStatus = LicenseStatus.ACTIVE,
 ) -> WizardEnv:
     sending = make_sending_env(tmp_path)
+    sending.app_state.set_license(license_status, None, NOW)
     clock = FakeClock(NOW)
     audit = FakeAuditRepository()
     secret_store = FakeSecretStore()
@@ -303,3 +306,14 @@ def test_view_skips_live_checks_until_credentials_saved(tmp_path: Path) -> None:
     assert isinstance(saved, Ok)
     env.service.view(SIGN_IN)
     assert env.setup.account_requests == 1
+
+
+def test_production_step_locked_until_licence_active(tmp_path: Path) -> None:
+    env = make_env(tmp_path, license_status=LicenseStatus.SUSPENDED)
+
+    assert env.service.view(SIGN_IN).production_unlocked is False
+    result = env.service.save_production("https://example.com", True)
+
+    assert isinstance(result, Err)
+    assert result.error[0].field == "production"
+    assert env.repository.state.production_requested_at is None

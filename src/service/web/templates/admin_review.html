@@ -7,6 +7,7 @@
 {% for item in items %}
 <section class="card">
 <h2>{{ item.business_name }} <span class="badge badge-warning">{{ item.status }}</span></h2>
+<p>Activation status: <strong>{{ item.activation_status }}</strong> · Checklist: {{ 'complete' if item.checklist_complete else 'incomplete' }}{% if item.checklist_missing %} (missing: {{ item.checklist_missing }}){% endif %} · <a href="/admin/ui/accounts/{{ item.id }}/activation">Checklist and Activation Notice</a></p>
 <p>{{ item.name }} · {{ item.business_email }} · {{ item.sending_domain }} · risk score <span class="count">{{ item.risk_score }}</span></p>
 <p>Intended use: {{ item.intended_use }}</p>
 <p>Email verified: {{ item.email_verified }} · Domain proof: {{ item.domain_verified }}</p>

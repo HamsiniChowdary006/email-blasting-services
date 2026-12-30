@@ -7,8 +7,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Mapping
 
+from mailer.domain.errors import Ok
 from mailer.infra.system.rate_limiter import SingleProcessRateLimiter
+from service.application import activation
 from service.application.types import ServiceConfig, ServiceDeps
+from service.domain.activation import ChecklistItem
+from service.domain.records import AccountId
 from service.infra.adapters import FakeDnsResolver, FakeDomainIntel, FakeOtpMailer
 from service.infra.db import ServiceDatabase
 from service.infra.repositories import (
@@ -18,6 +22,7 @@ from service.infra.repositories import (
     OtpRepository,
 )
 from service.infra.repositories_records import (
+    ActivationRepository,
     AuditRepository,
     IdentitySessionRepository,
     LicenseRepository,
@@ -79,6 +84,7 @@ def make_service_env(
         rate_limiter=SingleProcessRateLimiter(clock),
         config=config,
         identity_sessions=IdentitySessionRepository(database),
+        activation=ActivationRepository(database),
     )
     return ServiceEnv(deps, database, mailer, dns, clock)
 
@@ -138,3 +144,19 @@ def running_client(env: ServiceEnv) -> RunningServer:
 
 def bearer(token: object) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
+
+
+def sign_checklist(env: ServiceEnv, account_id: int) -> None:
+    result = activation.sign_off_checklist(
+        env.deps,
+        AccountId(account_id),
+        tuple((item, f"checked {item.value}") for item in ChecklistItem),
+    )
+    assert isinstance(result, Ok), result
+
+
+def issue_activation_notice(env: ServiceEnv, account_id: int) -> None:
+    result = activation.issue_activation_notice(
+        env.deps, AccountId(account_id), "test-activation-notice"
+    )
+    assert isinstance(result, Ok), result

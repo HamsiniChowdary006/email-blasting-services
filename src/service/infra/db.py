@@ -123,6 +123,20 @@ CREATE TABLE IF NOT EXISTS webhook_events (
     event_id TEXT PRIMARY KEY,
     processed_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS verification_checklist (
+    account_id INTEGER NOT NULL REFERENCES accounts(id),
+    item TEXT NOT NULL,
+    evidence TEXT NOT NULL,
+    signed_by TEXT NOT NULL,
+    signed_at TEXT NOT NULL,
+    PRIMARY KEY (account_id, item)
+);
+CREATE TABLE IF NOT EXISTS activation_notices (
+    account_id INTEGER PRIMARY KEY REFERENCES accounts(id),
+    reference TEXT NOT NULL,
+    issued_by TEXT NOT NULL,
+    issued_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS licenses (
     token_id TEXT PRIMARY KEY,
     account_id INTEGER NOT NULL REFERENCES accounts(id),

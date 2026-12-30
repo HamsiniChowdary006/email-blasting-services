@@ -87,6 +87,7 @@ class SesWizardView:
     iam_policy: str
     secret_stored: bool
     is_fake: bool
+    production_unlocked: bool = False
 
     @property
     def account(self) -> Result[SesAccountSnapshot, SendError] | None:
@@ -128,6 +129,7 @@ class SesWizardService:
             ),
             secret_stored=self._deps.user_config.secret_stored(),
             is_fake=checks_are_fake(checks),
+            production_unlocked=self.production_unlocked(config),
         )
 
     def current_step(self) -> int:
@@ -222,9 +224,19 @@ class SesWizardService:
         )
         return Ok(None)
 
+    def production_unlocked(self, config: UserConfig | None) -> bool:
+        provider = self._deps.sending.runtime.license_provider
+        if provider.status() is LicenseStatus.SUSPENDED:
+            return False
+        if config is None:
+            return True
+        return provider.allows_sending_from(config.business_domain.value)
+
     def save_production(
         self, website_url: str, requested: bool
     ) -> Result[None, tuple[ConfigFieldError, ...]]:
+        if not self.production_unlocked(self._deps.user_config.current()):
+            return Err((ConfigFieldError("production", ConfigErrorKind.REQUIRED),))
         candidate = website_url.strip()
         if candidate and not valid_website_url(candidate):
             return Err(

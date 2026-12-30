@@ -7,8 +7,9 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from starlette.datastructures import FormData
 
 from mailer.domain.errors import Err, Result
-from service.application import review
+from service.application import activation, review
 from service.application.types import Failure, ServiceDeps
+from service.domain.activation import ChecklistItem
 from service.domain.records import Account, AccountId, encode_token, token_hash
 from service.web import admin_ui_pages as pages
 from service.web import parsing
@@ -58,9 +59,27 @@ def register_pages(router: APIRouter, deps: ServiceDeps) -> None:
     async def review_page(request: Request) -> Response:
         return guarded_page(deps, request, "admin_review.html", pages.review_context)
 
+    register_activation_page(router, deps)
+
     @router.get("/admin/ui/audit")
     async def audit_page(request: Request) -> Response:
         return guarded_page(deps, request, "admin_audit.html", pages.audit_context)
+
+
+def register_activation_page(router: APIRouter, deps: ServiceDeps) -> None:
+    @router.get("/admin/ui/accounts/{account_id}/activation")
+    async def activation_page(account_id: int, request: Request) -> Response:
+        if not admin_enabled(deps):
+            return disabled_page(deps)
+        if not is_admin(deps, request):
+            return RedirectResponse("/admin", status_code=HTTP_REDIRECT)
+        account = deps.accounts.get(AccountId(account_id))
+        if account is None:
+            return redirect_error("/admin/ui/accounts", "No such account.")
+        context = pages.activation_context(
+            deps, session_csrf(deps, request), notice(request), error(request), account
+        )
+        return pages.render("admin_activation.html", HTTP_OK, context)
 
 
 def register_session(router: APIRouter, deps: ServiceDeps) -> None:
@@ -127,6 +146,8 @@ def register_actions(router: APIRouter, deps: ServiceDeps) -> None:
         )
         return action_result(result, "/admin/ui/review", f"Account {decision}d.")
 
+    register_activation_actions(router, deps)
+
     @router.post("/admin/ui/accounts/{account_id}/suspend")
     async def suspend(account_id: int, request: Request) -> Response:
         form = await request.form()
@@ -147,6 +168,44 @@ def register_actions(router: APIRouter, deps: ServiceDeps) -> None:
             return denied
         result = review.reinstate_account(deps, AccountId(account_id))
         return action_result(result, "/admin/ui/accounts", "Account reactivated.")
+
+
+def register_activation_actions(router: APIRouter, deps: ServiceDeps) -> None:
+    @router.post("/admin/ui/accounts/{account_id}/checklist")
+    async def sign_off(account_id: int, request: Request) -> Response:
+        form = await request.form()
+        denied = action_denied(deps, request, form)
+        if denied is not None:
+            return denied
+        sign_offs = tuple(
+            (item, form_text(form, f"evidence_{item.value}"))
+            for item in ChecklistItem
+            if form_text(form, f"sign_{item.value}") == "1"
+        )
+        result = activation.sign_off_checklist(deps, AccountId(account_id), sign_offs)
+        target = f"/admin/ui/accounts/{account_id}/activation"
+        if isinstance(result, Err):
+            return redirect_error(target, result.error.message)
+        return RedirectResponse(
+            f"{target}?notice=Checklist+sign-off+saved.", status_code=HTTP_REDIRECT
+        )
+
+    @router.post("/admin/ui/accounts/{account_id}/activation-notice")
+    async def issue_notice(account_id: int, request: Request) -> Response:
+        form = await request.form()
+        denied = action_denied(deps, request, form)
+        if denied is not None:
+            return denied
+        result = activation.issue_activation_notice(
+            deps, AccountId(account_id), form_text(form, "reference")
+        )
+        target = f"/admin/ui/accounts/{account_id}/activation"
+        if isinstance(result, Err):
+            return redirect_error(target, result.error.message)
+        return RedirectResponse(
+            f"{target}?notice=Activation+Notice+recorded.",
+            status_code=HTTP_REDIRECT,
+        )
 
 
 ContextBuilder = Callable[[ServiceDeps, str, str, str], dict[str, object]]

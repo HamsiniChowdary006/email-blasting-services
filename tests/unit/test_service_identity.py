@@ -14,7 +14,7 @@ from tests.fakes.identity_helpers import (
     started_session_id,
     upload,
 )
-from tests.fakes.service_env import START, make_service_env
+from tests.fakes.service_env import START, make_service_env, sign_checklist
 
 from mailer.domain.errors import Err, Ok
 from service.application import identity, review
@@ -102,6 +102,7 @@ def test_flag_off_start_is_refused_and_manual_flow_unchanged(tmp_path: Path) -> 
     blocked = review.decide_review(deps, account.id, True, "checked")
     assert error_code(blocked) == "documents_incomplete"
     upload(deps, account, (DocumentKind.GOVERNMENT_ID,))
+    sign_checklist(env, int(account.id))
     assert isinstance(review.decide_review(deps, account.id, True, "checked"), Ok)
 
 
@@ -126,6 +127,7 @@ def test_flag_on_without_provider_fails_safe_to_manual(tmp_path: Path) -> None:
         "identity_provider_unavailable"
     )
     upload(deps, account, tuple(DocumentKind))
+    sign_checklist(env, int(account.id))
     assert isinstance(review.decide_review(deps, account.id, True, "checked"), Ok)
 
 
@@ -199,6 +201,7 @@ def test_pass_with_name_match_replaces_only_government_id_upload(
     deps, fake = enabled_deps(env)
     decided_session(deps, fake, account, IdentityDecision.PASSED)
     upload(deps, account, BUSINESS_KINDS)
+    sign_checklist(env, int(account.id))
     approved = review.decide_review(deps, account.id, True, "business checked")
     assert isinstance(approved, Ok)
     assert approved.value.status is AccountStatus.APPROVED
@@ -218,6 +221,7 @@ def test_pass_with_name_mismatch_still_needs_manual_id(tmp_path: Path) -> None:
     assert isinstance(blocked, Err)
     assert "government_id" in blocked.error.message
     upload(deps, account, (DocumentKind.GOVERNMENT_ID,))
+    sign_checklist(env, int(account.id))
     assert isinstance(review.decide_review(deps, account.id, True, "checked"), Ok)
 
 
@@ -233,6 +237,7 @@ def test_provider_fail_routes_to_manual_review_never_rejects(tmp_path: Path) -> 
     assert isinstance(blocked, Err)
     assert "government_id" in blocked.error.message
     upload(deps, account, (DocumentKind.GOVERNMENT_ID,))
+    sign_checklist(env, int(account.id))
     assert isinstance(review.decide_review(deps, account.id, True, "checked"), Ok)
 
 
@@ -252,6 +257,7 @@ def test_expired_session_cannot_approve_but_manual_path_remains(
     assert isinstance(blocked, Err)
     assert "government_id" in blocked.error.message
     upload(deps, account, (DocumentKind.GOVERNMENT_ID,))
+    sign_checklist(env, int(account.id))
     assert isinstance(review.decide_review(deps, account.id, True, "checked"), Ok)
 
 
@@ -341,6 +347,7 @@ def test_provider_start_error_leaves_manual_flow_intact(tmp_path: Path) -> None:
     assert session.state is IdentitySessionState.NOT_STARTED
     assert "identity_check_start_failed" in audit_actions(deps, account)
     upload(deps, account, tuple(DocumentKind))
+    sign_checklist(env, int(account.id))
     assert isinstance(review.decide_review(deps, account.id, True, "checked"), Ok)
 
 
@@ -366,6 +373,7 @@ def test_outcome_after_manual_approval_does_not_change_status(
     deps, fake = enabled_deps(env)
     session_id = started_session_id(deps, account)
     upload(deps, account, tuple(DocumentKind))
+    sign_checklist(env, int(account.id))
     assert isinstance(review.decide_review(deps, account.id, True, "checked"), Ok)
     outcome = fake.script_outcome(session_id, IdentityDecision.FAILED)
     assert isinstance(identity.record_identity_outcome(deps, outcome), Ok)

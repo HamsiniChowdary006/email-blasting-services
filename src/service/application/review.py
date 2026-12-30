@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from mailer.domain.errors import Err, Ok, Result
+from service.application import activation
 from service.application.accounts import audit, failure, must_get
 from service.application.identity import (
     current_identity_session,
@@ -163,6 +164,7 @@ def review_queue(deps: ServiceDeps) -> tuple[ReviewQueueItem, ...]:
             deps.documents.list_for_account(account.id),
             current_identity_session(deps, account.id),
             deps.identity_sessions.list_attempts(account.id),
+            activation.activation_state(deps, account),
         )
         for account in accounts
     )
@@ -195,7 +197,8 @@ def decide_review(
         deps.licenses.revoke_all_for_account(account.id, now)
     updated = must_get(deps, account.id)
     action = "review_approved" if approve else "review_rejected"
-    audit(deps, updated, "admin", action, reason)
+    state = activation.activation_state(deps, updated)
+    audit(deps, updated, "admin", action, f"{reason} activation={state.status.value}")
     if status is AccountStatus.PERMANENTLY_BANNED:
         audit(deps, updated, "admin", "account_permanently_banned", reason)
     return Ok(updated)
@@ -220,17 +223,16 @@ def approval_blocked(
             "verification_incomplete",
             "Email and domain proof must both be verified before approval.",
         )
-    if account.status is AccountStatus.HUMAN_REVIEW:
-        return None
-    missing = missing_kinds(deps, account)
-    if missing:
-        names = ",".join(sorted(kind.value for kind in missing))
-        return failure(
-            FailureKind.VALIDATION,
-            "documents_incomplete",
-            f"Missing documents: {names}",
-        )
-    return None
+    if account.status is not AccountStatus.HUMAN_REVIEW:
+        missing = missing_kinds(deps, account)
+        if missing:
+            names = ",".join(sorted(kind.value for kind in missing))
+            return failure(
+                FailureKind.VALIDATION,
+                "documents_incomplete",
+                f"Missing documents: {names}",
+            )
+    return activation.checklist_blocked(deps, account)
 
 
 def view_document(
@@ -291,6 +293,9 @@ def reinstate_account(
         return failure(FailureKind.NOT_FOUND, "account_not_found", "No such account.")
     if account.status is not AccountStatus.SUSPENDED:
         return failure(FailureKind.CONFLICT, "not_suspended", "Not suspended.")
+    blocked = activation.checklist_blocked(deps, account)
+    if blocked is not None:
+        return blocked
     now = deps.clock.now()
     deps.accounts.set_status(account.id, AccountStatus.APPROVED, "reinstated", now)
     updated = must_get(deps, account.id)
@@ -315,22 +320,31 @@ def count_status(rows: tuple[AdminAccountRow, ...], status: AccountStatus) -> in
 
 def admin_row(deps: ServiceDeps, account: Account) -> AdminAccountRow:
     missing = tuple(sorted(kind.value for kind in missing_kinds(deps, account)))
-    return AdminAccountRow(account, licence_label(deps, account), missing)
+    return AdminAccountRow(
+        account,
+        licence_label(deps, account),
+        missing,
+        activation.activation_state(deps, account),
+    )
 
 
 def licence_label(deps: ServiceDeps, account: Account) -> str:
     record = deps.licenses.latest_for_account(account.id)
     if account.status is AccountStatus.SUSPENDED:
-        return "Revoked (account suspended)"
-    if account.status is not AccountStatus.APPROVED:
-        return "No licence (not approved)"
-    if record is None:
-        return "Approved, no licence issued yet"
-    if record.revoked_at is not None:
-        return "Licence revoked"
-    if record.expires_at <= deps.clock.now():
-        return "Licence expired, refresh needed"
-    return f"Licensed until {record.expires_at.isoformat()}"
+        label = "Revoked (account suspended)"
+    elif account.status is not AccountStatus.APPROVED:
+        label = "No licence (not approved)"
+    elif not activation.notice_issued(deps, account.id):
+        label = "Approved, Activation Notice not issued yet"
+    elif record is None:
+        label = "Approved, no licence issued yet"
+    elif record.revoked_at is not None:
+        label = "Licence revoked"
+    elif record.expires_at <= deps.clock.now():
+        label = "Licence expired, refresh needed"
+    else:
+        label = f"Licensed until {record.expires_at.isoformat()}"
+    return label
 
 
 def audit_admin(deps: ServiceDeps, action: str, detail: str) -> None:

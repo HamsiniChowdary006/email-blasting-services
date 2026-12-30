@@ -4,11 +4,17 @@ from typing import Mapping
 from fastapi.responses import HTMLResponse
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
-from service.application import review
+from service.application import activation, review
 from service.application.identity import identity_label
-from service.application.types import AdminAccountRow, ReviewQueueItem, ServiceDeps
+from service.application.types import (
+    ActivationState,
+    AdminAccountRow,
+    ReviewQueueItem,
+    ServiceDeps,
+)
+from service.domain.activation import CHECKLIST_LABELS, ChecklistItem
 from service.domain.identity import IdentityAttempt
-from service.domain.records import AccountStatus, AuditEvent, DocumentMeta
+from service.domain.records import Account, AccountStatus, AuditEvent, DocumentMeta
 
 TEMPLATES = Environment(
     loader=FileSystemLoader(Path(__file__).parent / "templates"),
@@ -110,6 +116,7 @@ def review_item(
         "verification_attempts": account.verification_attempts,
         "duplicate_identity": "yes" if account.duplicate_identity else "no",
         "attempt_rows": [attempt_row(attempt) for attempt in item.attempts],
+        **activation_fields(item.activation),
     }
 
 
@@ -161,6 +168,7 @@ def account_row(row: AdminAccountRow) -> dict[str, object]:
         "domain_verified": "yes" if account.domain_verified else "no",
         "risk_score": account.risk_score if account.risk_score is not None else "—",
         "licence_label": row.licence_label,
+        **activation_fields(row.activation),
     }
 
 
@@ -172,3 +180,67 @@ def audit_row(event: AuditEvent) -> dict[str, object]:
         "action": event.action,
         "detail": event.detail,
     }
+
+
+def activation_fields(state: ActivationState | None) -> dict[str, object]:
+    if state is None:
+        return {
+            "activation_status": "",
+            "checklist_complete": False,
+            "checklist_missing": "",
+            "notice_reference": "",
+        }
+    return {
+        "activation_status": state.status.value,
+        "checklist_complete": state.checklist.complete,
+        "checklist_missing": ", ".join(item.value for item in state.checklist.missing),
+        "notice_reference": state.notice.reference if state.notice else "",
+    }
+
+
+def activation_context(
+    deps: ServiceDeps, csrf: str, notice: str, error: str, account: Account
+) -> dict[str, object]:
+    state = activation.activation_state(deps, account)
+    rows = checklist_rows(state)
+    return {
+        **base_context(deps, csrf, True, notice, error),
+        "id": int(account.id),
+        "name": account.name,
+        "business_name": account.business_name,
+        "business_email": account.business_email,
+        "sending_domain": account.sending_domain,
+        "status": account.status.value,
+        "activation_status": state.status.value,
+        "licence_label": review.licence_label(deps, account),
+        "checklist_rows": rows,
+        "checklist_complete": state.checklist.complete,
+        "missing_items": ", ".join(item.value for item in state.checklist.missing),
+        "notice_reference": state.notice.reference if state.notice else "",
+        "notice_issued_by": state.notice.issued_by if state.notice else "",
+        "notice_issued_at": (
+            state.notice.issued_at.isoformat() if state.notice else ""
+        ),
+        "can_issue_notice": (
+            account.status is AccountStatus.APPROVED
+            and state.checklist.complete
+            and state.notice is None
+        ),
+    }
+
+
+def checklist_rows(state: ActivationState) -> list[dict[str, object]]:
+    rows: list[dict[str, object]] = []
+    for item in ChecklistItem:
+        entry = state.checklist.entry_for(item)
+        rows.append(
+            {
+                "item": item.value,
+                "label": CHECKLIST_LABELS[item],
+                "evidence": entry.evidence if entry else "",
+                "signed": entry is not None,
+                "signed_by": entry.signed_by if entry else "",
+                "signed_at": entry.signed_at.isoformat() if entry else "",
+            }
+        )
+    return rows
