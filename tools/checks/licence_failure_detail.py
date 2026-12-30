@@ -14,6 +14,7 @@ REQUIRED_DETAILS = (
     "unauthorized",
     "rate_limited",
     "not_approved",
+    "activation_notice_pending",
 )
 MESSAGE = (
     "Map every licence failure detail to a specific user message in "

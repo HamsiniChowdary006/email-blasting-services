@@ -238,6 +238,7 @@ All settings come from environment variables, parsed into one typed immutable ob
 | Session | 60 minutes idle, 8 hours absolute |
 | Guard | at least 50 sends; pause at bounce rate of 5 percent or complaint rate of 0.1 percent |
 | Recipient data retention | 90 days after campaign completion; suppressions kept forever |
+| Audit log retention | 24 months, pruned on append in both the desktop and service audit repositories (`domain/retention.py`); upload and export events are audit-logged without recipient addresses |
 | Backups | daily, keep 14 |
 
 These are product choices, not provider-documented limits; they can be tuned without code changes where marked configurable.
@@ -386,15 +387,20 @@ screening of business and display name against the government/bank/brand
 blocklist; optional phone OTP. With identity checks enabled (ADR-23), low risk
 routes to `verification_pending` instead of auto-approving: register, email
 OTP, then Didit ID plus liveness, at most 3 server-counted attempts per
-account. A pass with a matching name approves once email and domain proof are
-verified; the third failure, a duplicate-identity flag or fingerprint match, a
+account. A pass with a matching name completes the person check once email
+and domain proof are verified; the account then waits as Pending until an
+admin signs off the full verification checklist (AWS account name, business
+registration, authorisations including branding, list source/consent,
+sample/subject/landing/form, reply mailbox, declarations, mismatch
+correction) and approves it. The third failure, a duplicate-identity flag or fingerprint match, a
 name mismatch, or a provider In Review result routes silently to
 `human_review`, where admin approve verifies and admin reject permanently bans
 the identity. High risk still auto-rejects, and the grey zone still requires
 manual business-document review before approval — Didit verifies the person
 only, so automated checks alone never approve a grey-zone account. With
-identity checks disabled or Didit unconfigured in development, the previous
-auto-approve and manual grey-zone behaviour applies; production refuses the
+identity checks disabled or Didit unconfigured in development, low-risk
+accounts wait in Pending for the same checklist and admin approval instead of
+auto-approving; production refuses the
 flag without Didit configuration. Gateway self-defence: rate limits, one
 account per verified domain by default, CAPTCHA if abuse appears.
 
@@ -402,7 +408,7 @@ account per verified domain by default, CAPTCHA if abuse appears.
 
 `LicenseProvider` (section 5) remains the single seam in the desktop app; its
 implementation changes from a local database flag to remote licence tokens. Tokens
-are short-lived signed JWTs issued by the account service to approved accounts,
+are short-lived signed JWTs issued by the account service only to Approved accounts with a recorded Activation Notice (exact activation statuses Pending/Incomplete/Approved/Not Approved are recorded in service and admin; applicants see generic pending wording),
 refreshed online, with a maximum 48-hour offline grace: token lifetime never
 exceeds 48 hours, so a suspended or revoked account stops sending within 24 to 48
 hours. The sending worker checks licence state exactly as it checks the suspended
@@ -491,7 +497,8 @@ is shown as the same generic state, never as an error with detail.
 ### 18.10 Account service database (ADR-24)
 
 The account service stores accounts, OTP challenges, documents, audit
-log, identity sessions and attempts, webhook events and licences in
+log, identity sessions and attempts, webhook events, verification-checklist
+sign-offs, Activation Notices and licences in
 SQLite locally (`SERVICE_DATABASE_PATH`, the default) or in Postgres
 when `SERVICE_DATABASE_URL` is set in the host environment, which is
 how the hosted service uses Supabase through its session pooler with

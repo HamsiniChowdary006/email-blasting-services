@@ -1,4 +1,5 @@
 from mailer.domain.errors import Err, Ok, Result
+from service.application import activation
 from service.application.accounts import audit, failure
 from service.application.types import Failure, FailureKind, LicenseGrant, ServiceDeps
 from service.domain.license_token import (
@@ -29,6 +30,19 @@ def issue_for_account(
             FailureKind.FORBIDDEN,
             "not_approved",
             "Only approved accounts get a license.",
+        )
+    if not activation.notice_issued(deps, account.id):
+        audit(
+            deps,
+            account,
+            "account",
+            "license_denied",
+            "activation=Approved notice=missing",
+        )
+        return failure(
+            FailureKind.FORBIDDEN,
+            "activation_notice_pending",
+            "Verification is still in progress.",
         )
     now = deps.clock.now()
     claims = LicenseClaims(
@@ -85,4 +99,10 @@ def verify_for_desktop(deps: ServiceDeps, token: str) -> Result[LicenseClaims, F
     account = deps.accounts.get(checked.value.account_id)
     if account is None or account.status is not AccountStatus.APPROVED:
         return failure(FailureKind.FORBIDDEN, "not_approved", "Account not approved.")
+    if not activation.notice_issued(deps, account.id):
+        return failure(
+            FailureKind.FORBIDDEN,
+            "activation_notice_pending",
+            "Verification is still in progress.",
+        )
     return Ok(checked.value)

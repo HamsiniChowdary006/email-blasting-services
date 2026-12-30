@@ -13,6 +13,7 @@ from tests.fakes.service_env import (
 from tests.integration.test_service_admin_ui_http import ui_login
 from tests.integration.test_service_http import (
     admin_session,
+    sign_checklist_http,
     signup_and_verify_email,
     upload_all_documents,
 )
@@ -112,6 +113,7 @@ def test_admin_cannot_approve_without_domain_proof(tmp_path: Path) -> None:
             assert denied.status == HTTP_422, denied.body
             assert denied.body["error"] == "verification_incomplete"
             prove_domain(client, env, account)
+            sign_checklist_http(client, headers, account["account_id"])
             approved = client.request(
                 "POST",
                 f"/admin/accounts/{account['account_id']}/review",

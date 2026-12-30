@@ -3,6 +3,7 @@ from pathlib import Path
 from typing import Callable
 
 from tools.checks import (
+    activation_gate,
     banned_calls,
     daily_cap,
     deps_allowlist,
@@ -26,6 +27,7 @@ from tools.checks import (
 from tools.checks.common import repository_root
 
 CHECKS: tuple[Callable[[Path], list[str]], ...] = (
+    activation_gate.check,
     no_comments.check,
     single_send_site.check,
     banned_calls.check,

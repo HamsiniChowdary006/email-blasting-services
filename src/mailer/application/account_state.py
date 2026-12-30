@@ -231,6 +231,10 @@ def approved_state(
     now: datetime,
 ) -> GateState:
     if not stored.license_token or not stored.public_key:
+        if stored.last_detail == "activation_notice_pending":
+            return GateState(
+                GateKind.PENDING_REVIEW, profile, detail=stored.last_detail
+            )
         return GateState(GateKind.NO_LICENSE, profile, detail=stored.last_detail)
     checked = verifier.verify(stored.public_key, stored.license_token, now)
     if isinstance(checked, Err):

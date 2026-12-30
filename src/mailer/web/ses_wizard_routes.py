@@ -152,6 +152,8 @@ def wizard_context(
             "test_inbox": view.state.test_inbox,
             "inboxes_save": copy.INBOXES_SAVE,
             "production_intro": copy.PRODUCTION_INTRO,
+            "production_unlocked": view.production_unlocked,
+            "production_locked": copy.PRODUCTION_LOCKED,
             "mail_type_label": copy.MAIL_TYPE_LABEL,
             "mail_type_text": copy.MAIL_TYPE_TEXT,
             "website_label": copy.WEBSITE_LABEL,

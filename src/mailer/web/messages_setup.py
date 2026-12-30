@@ -360,6 +360,10 @@ LICENCE_FAILURE_DETAILS = {
         "right now. Wait a few minutes, then click Check verification "
         "again. (rate_limited)"
     ),
+    "activation_notice_pending": (
+        "Verification is still in progress. Sending stays off until "
+        "verification is complete."
+    ),
     "not_approved": (
         "The account service says this account is not approved for a "
         "licence yet. (not_approved)"

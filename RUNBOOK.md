@@ -472,6 +472,18 @@ approval needs verified email, domain proof and all four documents
 (open each from the queue before deciding; viewing is audit-logged);
 human-review approval needs verified email and domain proof, and
 rejecting a human-review account permanently bans that identity.
+Every approval also needs the full verification checklist signed off
+with evidence on the account's Activation page (AWS account name,
+business-registration match, authorisations including branding, list
+source and consent records, sample email, subject line, landing page,
+signup form, reply-mailbox test, signed declarations, and mismatch
+correction or authorisation). Activation status is recorded exactly
+as Pending, Incomplete, Approved or Not Approved in admin; applicants
+see only generic verification-in-progress wording. After approval,
+record the Activation Notice reference on the same page: no licence
+is issued and the desktop SES production-access step stays locked
+until Approved plus Activation Notice. The sandbox verified-recipient
+test exception still applies before SES production access.
 Applicants only ever see a generic verification-in-progress state.
 Every action is audit-logged. Nobody is pre-approved, including the
 original client.
@@ -502,9 +514,10 @@ original client.
 
 Flow: register, email OTP, then Didit identity verification (ID
 document plus liveness), at most 3 attempts per account counted on
-the server. A pass with a matching name approves the account once
-email and domain proof are also verified (grey-zone accounts still
-need the business documents and an admin decision). The third failed
+the server. A pass with a matching name completes the person check
+once email and domain proof are also verified; the account then
+waits Pending for the admin verification checklist and approval
+(section 15), and a licence only after the Activation Notice. The third failed
 attempt, a provider duplicate-identity flag, the same identity
 document fingerprint as another account, a name mismatch, or a
 provider "In Review" result moves the account silently into the
@@ -570,6 +583,51 @@ Reviewer and support rules:
   be completed. The public disclosure is `site/terms.html`,
   `site/privacy.html` and `site/verification.html`; `make check`
   rejects review-mechanics language on the site.
+
+### 16.1 Review SOP, outcome reasons and log retention
+
+For every account needing additional verification or review, work this
+list in order and record the outcome in the admin audit log:
+
+1. Completeness: identity result, business registration, authorisation
+   to act for the business, domain proof, AWS account name, list source
+   and consent records, sample email with subject, landing page and
+   forms, and a working reply mailbox are all present.
+2. Consistency: legal name matches across the identity document, the
+   signed declaration (real legal name, e-sign audit certificate
+   received) and the AWS account; business name, domain and sender
+   identity agree; any mismatch is corrected or authorised and
+   evidenced by the applicant before approval.
+3. Independent verification: check the business against public
+   registries and records, and verify contact details obtained
+   independently of the applicant, not only details the applicant
+   supplied. Branding of any third party (government, postal service,
+   courier, other organisation) needs written authorisation on file
+   before the account is approved.
+4. Timing: decide within 7 business days of a complete submission. If
+   the submission is incomplete or inconsistent, send one cure notice
+   naming what is missing and allow 14 calendar days; sending stays
+   locked and the 7-business-day clock runs from completeness.
+5. Outcome notice: tell the applicant the outcome in writing with the
+   reason category only (incomplete information, inconsistent details,
+   identity or name mismatch, business or domain authority not shown,
+   list source or consent not shown, sample content or branding not
+   authorised, AWS account mismatch, suspected fraud or
+   impersonation). Never disclose detection methods, thresholds, or
+   that a person reviewed the account; the terms promise the reason
+   category, not the mechanics.
+6. Evidence: keep the checklist result, decision, reason category and
+   reviewer in the audit log. Uploaded documents follow the 30-day
+   purge above; audit logs (account, verification, upload and campaign
+   events on the service and in the desktop app) are pruned in code to
+   24 months on every append (`mailer.domain.retention`), so no manual
+   log deletion is needed. The permanent-ban fingerprint is not an
+   audit log and is kept to enforce the ban.
+7. Data export and account end: contacts, campaigns and the suppression
+   list export from the desktop dashboard ("Your data") and the
+   suppression page. After an account ends the customer has 30 days to
+   export; then account data may be deleted subject to the 24-month
+   log retention and the permanent-ban record.
 
 ## 17. Account service database (Postgres / Supabase)
 

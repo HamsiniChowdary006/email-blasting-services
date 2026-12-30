@@ -106,6 +106,11 @@ WEBSITE_LABEL = "Your public website URL"
 USE_CASE_LABEL = "Use case description"
 PRODUCTION_REQUESTED_LABEL = "I have sent the production-access request"
 PRODUCTION_SAVE = "Save and continue"
+PRODUCTION_LOCKED = (
+    "This step unlocks once your account verification is complete. "
+    "Sending stays off until then. You can finish the other steps "
+    "meanwhile, and check verification again from the Account page."
+)
 QUOTA_HEADING = "What SES reports for your account"
 CREDENTIALS_INTRO = (
     "Create a dedicated IAM user for this app with programmatic access "
@@ -169,6 +174,7 @@ FIELD_ERRORS = {
         "Copy the secret access key exactly as AWS shows it."
     ),
     ("ses_secret", "too_long"): "That secret is too long to be an AWS secret key.",
+    ("production", "required"): PRODUCTION_LOCKED,
     ("settings", "required"): (
         "Save your business and sender details in Settings first."
     ),

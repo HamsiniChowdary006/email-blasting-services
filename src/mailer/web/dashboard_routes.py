@@ -11,11 +11,12 @@ from mailer.application.status import status_report
 from mailer.domain.records import CampaignStatus
 from mailer.domain.states import RecipientStatus
 from mailer.domain.values import masked_email
-from mailer.web import messages, messages_setup
+from mailer.web import messages, messages_export, messages_setup
 from mailer.web.auth_routes import (
     HTTP_OK,
     make_require_client,
 )
+from mailer.web.export_routes import register_export_routes
 from mailer.web.page_context import (
     client_context,
     format_date,
@@ -178,6 +179,10 @@ def dashboard_context(
             "draft_ready_text": messages.DRAFT_READY_TEXT,
             "continue_review": messages.CONTINUE_REVIEW,
             "start_button": messages.START_BUTTON,
+            "data_export_heading": messages_export.DATA_EXPORT_HEADING,
+            "data_export_explain": messages_export.DATA_EXPORT_EXPLAIN,
+            "contacts_export_button": messages_export.CONTACTS_EXPORT_BUTTON,
+            "campaigns_export_button": messages_export.CAMPAIGNS_EXPORT_BUTTON,
         }
     )
     return context
@@ -373,6 +378,7 @@ def create_dashboard_router(deps: "AppDeps") -> APIRouter:
         methods=["GET"],
         dependencies=[Depends(require_client)],
     )
+    register_export_routes(router, deps, require_client, csv_response)
     router.add_api_route(
         "/status",
         make_status_page(deps, require_client),

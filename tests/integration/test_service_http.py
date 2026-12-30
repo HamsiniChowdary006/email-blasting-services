@@ -11,6 +11,7 @@ from tests.fakes.service_env import (
     running_client,
 )
 
+from service.domain.activation import ChecklistItem
 from service.domain.records import AccountId
 from service.infra.adapters import FakeDomainIntel
 
@@ -51,7 +52,7 @@ def signup_and_verify_email(
     return verified.body
 
 
-def test_signup_otp_domain_proof_auto_approve_and_license(tmp_path: Path) -> None:
+def test_signup_otp_domain_proof_checklist_notice_and_license(tmp_path: Path) -> None:
     env = make_service_env(tmp_path)
     with running_client(env) as http:
         client = JsonClient(http.base_url)
@@ -76,9 +77,29 @@ def test_signup_otp_domain_proof_auto_approve_and_license(tmp_path: Path) -> Non
             bearer(account["account_token"]),
         )
         assert decided.status == HTTP_200, decided.body
-        assert decided.body["status"] == "approved"
+        assert decided.body["status"] == "pending_review"
         risk = decided.body["risk"]
         assert isinstance(risk, dict) and risk["outcome"] == "auto_approve"
+        upload_all_documents(client, account)
+        headers = admin_session(client)
+        sign_checklist_http(client, headers, account_id)
+        approved = client.request(
+            "POST",
+            f"/admin/accounts/{account_id}/review",
+            {"decision": "approve", "note": "checklist checked"},
+            headers,
+        )
+        assert approved.status == HTTP_200, approved.body
+        assert approved.body["activation_status"] == "Approved"
+        denied_notice = client.request(
+            "POST",
+            f"/accounts/{account_id}/license",
+            {},
+            bearer(account["account_token"]),
+        )
+        assert denied_notice.status == HTTP_403
+        assert denied_notice.body["error"] == "activation_notice_pending"
+        issue_notice_http(client, headers, account_id)
         license_response = client.request(
             "POST",
             f"/accounts/{account_id}/license",
@@ -111,6 +132,35 @@ def admin_session(client: JsonClient) -> dict[str, str]:
     assert login.status == HTTP_200, login.body
     cookie = login.headers.get("set-cookie", "").split(";")[0]
     return {"Cookie": cookie, "X-CSRF-Token": str(login.body["csrf_token"])}
+
+
+def sign_checklist_http(
+    client: JsonClient, headers: dict[str, str], account_id: object
+) -> None:
+    response = client.request(
+        "POST",
+        f"/admin/accounts/{account_id}/checklist",
+        {"evidence": {item.value: f"checked {item.value}" for item in ChecklistItem}},
+        headers,
+    )
+    assert response.status == HTTP_200, response.body
+    checklist = response.body["checklist"]
+    assert isinstance(checklist, dict) and checklist["complete"] is True
+
+
+def issue_notice_http(
+    client: JsonClient, headers: dict[str, str], account_id: object
+) -> None:
+    response = client.request(
+        "POST",
+        f"/admin/accounts/{account_id}/activation-notice",
+        {"reference": "test-activation-notice"},
+        headers,
+    )
+    assert response.status == HTTP_200, response.body
+    notice = response.body["activation_notice"]
+    assert isinstance(notice, dict)
+    assert notice["reference"] == "test-activation-notice"
 
 
 def upload_all_documents(client: JsonClient, account: dict[str, object]) -> None:
@@ -175,6 +225,7 @@ def test_grey_zone_document_review_then_approve(tmp_path: Path) -> None:
             bearer(account["account_token"]),
         )
         assert proved.body["status"] == "pending_review", proved.body
+        sign_checklist_http(client, headers, account_id)
         approved = client.request(
             "POST",
             f"/admin/accounts/{account_id}/review",
@@ -183,6 +234,8 @@ def test_grey_zone_document_review_then_approve(tmp_path: Path) -> None:
         )
         assert approved.status == HTTP_200, approved.body
         assert approved.body["status"] == "approved"
+        assert approved.body["activation_status"] == "Approved"
+        issue_notice_http(client, headers, account_id)
         license_response = client.request(
             "POST",
             f"/accounts/{account_id}/license",
@@ -237,6 +290,16 @@ def test_suspension_stops_refresh_and_token_expires_within_48h(
             {},
             bearer(account["account_token"]),
         )
+        upload_all_documents(client, account)
+        headers = admin_session(client)
+        sign_checklist_http(client, headers, account_id)
+        client.request(
+            "POST",
+            f"/admin/accounts/{account_id}/review",
+            {"decision": "approve", "note": "checklist checked"},
+            headers,
+        )
+        issue_notice_http(client, headers, account_id)
         issued = client.request(
             "POST",
             f"/accounts/{account_id}/license",
@@ -244,7 +307,6 @@ def test_suspension_stops_refresh_and_token_expires_within_48h(
             bearer(account["account_token"]),
         )
         token = issued.body["license_token"]
-        headers = admin_session(client)
         suspended = client.request(
             "POST",
             f"/admin/accounts/{account_id}/suspend",

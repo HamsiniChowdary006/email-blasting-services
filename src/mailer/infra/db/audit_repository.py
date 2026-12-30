@@ -5,6 +5,7 @@ from datetime import datetime
 
 from mailer.domain.errors import ProgrammerError
 from mailer.domain.records import AuditEntry
+from mailer.domain.retention import audit_log_cutoff
 from mailer.infra.db.database import Database
 from mailer.infra.db.repository_support import required_timestamp, utc_timestamp
 
@@ -17,6 +18,10 @@ class SqliteAuditRepository:
         self, at: datetime, actor: str, action: str, detail: Mapping[str, str]
     ) -> None:
         with self.database.transaction():
+            self.database.connection.execute(
+                "DELETE FROM audit_log WHERE at < ?",
+                (utc_timestamp(audit_log_cutoff(at)),),
+            )
             self.database.connection.execute(
                 "INSERT INTO audit_log(at, actor, action, detail_json) "
                 "VALUES (?, ?, ?, ?)",

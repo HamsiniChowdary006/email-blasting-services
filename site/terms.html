@@ -33,7 +33,7 @@ account, verification and licence service behind it. Creating an account
 means you accept them, together with the
 <a href="privacy.html">privacy notice</a> and the
 <a href="rules.html">sending rules</a>.</p>
-<p>Last updated: 24 December 2026.</p>
+<p>Last updated: 30 December 2026.</p>
 
 <h2>What Claims Mailer is</h2>
 <p>Claims Mailer is a Windows desktop app, downloadable only from
@@ -55,6 +55,28 @@ one-time code sent to that address; anyone who can read that inbox can sign
 in as you. There is no password.</li>
 </ul>
 
+<h2>Delivery, activation and acceptance</h2>
+<p><strong>Delivery</strong> means we have made the installer available for
+download from this site and given you access to the account service and
+setup guidance. Delivery on its own does not authorise live sending.
+<strong>Activation</strong> is a separate step: live sending may begin only
+after your account is approved and we issue you a written
+<strong>Activation Notice</strong> confirming that. Until then, sending
+stays locked except for test sends the app expressly permits to verified
+test addresses in the Amazon SES sandbox, and you must not request SES
+production access or send a live campaign.</p>
+<p>You have <strong>5 business days</strong> from Delivery to inspect the
+app and tell us in writing about any material defect — a defect that stops
+the app doing what these terms and the setup guidance say it does. If you
+report one in time we will repair, replace or re-deliver the affected part.
+If you do not report a material defect within those 5 business days, or
+you start live sending after Activation, the app is accepted. Acceptance
+does not cover, and we are not responsible for: Amazon's decisions about
+your SES account or production access; whether mail reaches an inbox,
+spam folder or promotions tab; your DNS, credentials, domain, list or
+content; third-party services; changes you or anyone else makes outside
+the app; misuse; or anything these terms do not promise.</p>
+
 <h2>Verification before sending</h2>
 <p>Nobody can send until their account is approved — there are no
 pre-approved accounts, for anyone. Before approval you must prove you
@@ -66,6 +88,30 @@ sending stays locked while verification is in progress. We may refuse an
 account that does not meet our requirements. See
 <a href="verification.html">how account verification works</a>.</p>
 
+<p>We check submissions for completeness and consistency, and we may
+verify details independently against public registries and records and by
+contacting the business through independently obtained details. We aim to
+decide within <strong>7 business days</strong> of receiving a complete
+submission. If something is missing or inconsistent, we will tell you what
+needs fixing and give you <strong>14 calendar days</strong> to cure it;
+sending stays locked meanwhile, and the 7-business-day aim runs from when
+the submission is complete. We will give you the outcome in writing with
+the reason category — for example incomplete information, inconsistent
+details, an identity or name mismatch, business or domain authority not
+shown, list source or consent not shown, sample content or branding not
+authorised, an AWS account mismatch, or suspected fraud or impersonation.
+We do not disclose our detection methods or thresholds. Verification
+evidence is retained as described in the privacy notice.</p>
+<p>Any declaration or agreement we ask you to sign must be signed in your
+real legal name, matching your identity document and your AWS account,
+by someone authorised to bind the business. You declare that what you
+submit is accurate and complete. If details do not match, you must correct
+them or authorise and evidence the difference before approval; an
+unexplained mismatch means the account is not approved. Where electronic
+signing is used, signing is complete only when we have received both the
+e-sign audit certificate and a matching identity document; a typed name
+that does not match is not a completed signature.</p>
+
 <h2>Bring your own Amazon SES</h2>
 <ul>
 <li>Sending happens from your own AWS account, under your agreement with
@@ -76,6 +122,17 @@ AWS credentials safe on your PC.</li>
 <li>Amazon can restrict or close your SES account under its own policies.
 That is between you and Amazon; we cannot restore SES access for you.</li>
 <li>Only send from addresses on your own verified SES domain.</li>
+<li>Your AWS account must be in your business's legal name, with your own
+payment method. You are responsible for multi-factor authentication, who
+has access to the account, and your DNS records. If we ask, you must
+provide a screenshot showing the AWS account name. Never share your AWS
+root credentials with anyone, including us; if support access is ever
+agreed, it is a limited login only, and the credentials the app uses must
+be least-privilege.</li>
+<li>We do not guarantee SES production access, inbox placement, delivery,
+your AWS account's standing, uninterrupted availability, replies or sales.
+Amazon decides production access and account standing under its own
+policies.</li>
 </ul>
 
 <h2>Acceptable use</h2>
@@ -92,6 +149,23 @@ again. The app builds these in; do not work around them.</li>
 <li>Do not circumvent the daily cap, the pacing, verification, or any
 suspension, and do not use the app to send anything unlawful, deceptive or
 harmful.</li>
+<li>You are responsible for your landing pages, forms and consent
+records, and for complying with anti-spam, privacy and consumer law that
+applies to your mail, including CAN-SPAM where it applies. Do not send
+misleading delivery, tracking, account or payment notices, or anything
+that pretends a recipient has an order, parcel or account they do not
+have.</li>
+<li>Do not use any third party's name, logo or branding — including any
+government body, postal service such as USPS, or courier — unless you
+hold written authorisation to do so and provide it when we ask. A
+campaign using branding you cannot prove you are authorised to use must
+not be sent.</li>
+<li>Do not send campaign mail directly through SES or any other route
+outside the app to get around verification, Activation, the daily cap,
+pacing, suppression or a suspension. Doing so, and submitting false
+documents or declarations, is a <strong>material breach</strong> of these
+terms (and, for false documents, fraud). On discovery we may immediately
+suspend or terminate the account and stop sending.</li>
 </ul>
 <p>The <a href="rules.html">sending rules</a> explain these requirements in
 full and are part of these terms.</p>
@@ -103,6 +177,33 @@ revoke its licence; suspension takes effect at the next licence refresh,
 within 24–48 hours at the latest, and stops sending. Fraud, impersonation
 or false signup information can lead to the account being closed
 permanently, and the same identity being unable to register again.</p>
+
+<h2>Ownership, licence and ending your account</h2>
+<p>We grant you a non-exclusive, non-transferable licence to use Claims
+Mailer for your own business only, while your account is in good standing.
+We own the system, code, architecture, configuration, prompts, workflows
+and documentation. You must not copy, reverse-engineer, decompile,
+resell, sublicense, transfer or share the app, installer or your account,
+or use them to provide a service to anyone else. We may reuse general
+know-how and feedback; that never gives us rights in your data, lists or
+content.</p>
+<p>When your account ends, for any reason, your licence and access end and
+sending stops. For <strong>30 days</strong> after that you may export your
+contacts, campaigns and suppression list using the export tools in the
+app or by asking us; after those 30 days we may delete your account data,
+subject to the log retention and permanent-closure records described in
+the privacy notice. Export your data before you close your account if you
+need it sooner.</p>
+
+<h2>Logs and sensitive data</h2>
+<p>We keep account, verification, upload and campaign audit logs for
+<strong>24 months</strong>, then delete them, as described in the privacy
+notice. You are responsible for the lawfulness of the data you upload.
+Do not put payment card details, health data, biometric data or
+government ID numbers in recipient lists or templates, and do not upload
+them anywhere else, unless we have first agreed written safeguards for
+that data. Identity documents for verification go through the
+verification route we direct you to, not into a recipient list.</p>
 
 <h2>Availability and changes</h2>
 <p>Sending depends on your PC, your internet connection, your AWS account

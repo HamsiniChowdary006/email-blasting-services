@@ -19,6 +19,7 @@ from mailer.domain.records import (
     AttemptResult,
     AuditEntry,
     Campaign,
+    CampaignExportRow,
     CampaignStatus,
     ClaimOutcome,
     ClaimRequest,
@@ -95,6 +96,10 @@ class PasswordHasher(Protocol):
 
 
 class CsvExporter(Protocol):
+    def contacts_csv(self, rows: Sequence[NewRecipient]) -> str: ...
+
+    def campaigns_csv(self, rows: Sequence[CampaignExportRow]) -> str: ...
+
     def suppression_csv(self, rows: Sequence[Suppression]) -> str: ...
 
     def skipped_csv(self, rows: Sequence[SkippedRow]) -> str: ...
