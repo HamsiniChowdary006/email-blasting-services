@@ -31,16 +31,21 @@
 <p class="lede">Claims Mailer is built so that your mailing data stays on
 your PC. This notice explains the much smaller set of data our account
 service handles, why, and how long it is kept.</p>
-<p>Last updated: 24 December 2026.</p>
+<p>Last updated: 30 December 2026.</p>
 
 <h2>What our account service holds</h2>
 <ul>
 <li><strong>Account details:</strong> your name, business name, business
 email address, sending domain and what you told us you intend to send.</li>
 <li><strong>Verification records:</strong> whether your email and domain
-are verified, your verification status and outcome, and an audit log of
-account events such as signup, verification decisions and licence
+are verified, your verification status and outcome, any signed
+declarations and e-sign audit certificates, and an audit log of account
+events such as signup, verification decisions and licence
 changes.</li>
+<li><strong>Upload logs:</strong> when you upload a recipient list or a
+verification document, a log entry recording the file name, size, a
+one-way fingerprint of the file, and row or outcome counts. The log does
+not contain your recipients' addresses or the document's contents.</li>
 <li><strong>Licence state:</strong> whether your account is approved,
 suspended or revoked.</li>
 </ul>
@@ -67,12 +72,25 @@ limited, and every view and decision is audit-logged.</p>
 <ul>
 <li>Uploaded verification documents are deleted 30 days after the
 verification decision.</li>
-<li>Your account record, verification outcome and audit log are kept for
-the life of the account, so we can operate the licence and show why an
-account was approved, refused or closed.</li>
+<li>Account, verification, upload and campaign audit logs are kept for
+24 months from the event, then deleted. Your account record and
+verification outcome are kept for the life of the account, so we can
+operate the licence and show why an account was approved, refused or
+closed.</li>
+<li>When your account ends you have 30 days to export your contacts,
+campaigns and suppression list; after that we may delete your account
+data, subject to the 24-month log retention above and the
+permanent-closure record below.</li>
 <li>Sign-in is by one-time code sent to your account email. Codes expire;
 there is no password for us to store.</li>
 </ul>
+
+<h2>Sensitive data</h2>
+<p>You are responsible for the lawfulness of the data you upload. Do not
+put payment card details, health data, biometric data or government ID
+numbers in recipient lists or templates unless we have first agreed
+written safeguards for that data. Identity documents for verification go
+through the verification route we direct you to.</p>
 
 <h2>What never reaches us</h2>
 <p>The account service never sees your recipients, your templates, your

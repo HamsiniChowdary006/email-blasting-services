@@ -124,3 +124,11 @@
 {% endif %}
 </div>
 {% endif %}
+<section class="card" aria-labelledby="data-export-heading">
+<h2 id="data-export-heading">{{ data_export_heading }}</h2>
+<p>{{ data_export_explain }}</p>
+<div class="actions">
+<a class="button-link" href="/export/contacts.csv">{{ contacts_export_button }}</a>
+<a class="button-link" href="/export/campaigns.csv">{{ campaigns_export_button }}</a>
+</div>
+</section>

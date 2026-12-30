@@ -239,9 +239,14 @@ class AccountGateService:
         stored = self.snapshot()
         if stored is None or stored.profile is None:
             return Err(not_signed_in_error())
-        return service.value.upload_document(
+        result = service.value.upload_document(
             stored.profile.account_id, stored.account_token, upload
         )
+        self.audit(
+            "document_uploaded" if isinstance(result, Ok) else "document_upload_failed",
+            {"kind": upload.kind, "bytes": str(len(upload.content))},
+        )
+        return result
 
     def refresh_if_needed(self) -> None:
         if not self.enabled or self.snapshot() is None:

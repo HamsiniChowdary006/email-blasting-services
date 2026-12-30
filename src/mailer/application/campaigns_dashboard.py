@@ -1,3 +1,4 @@
+import hashlib
 from datetime import datetime
 from typing import Sequence
 
@@ -17,6 +18,7 @@ from mailer.domain.import_types import ImportReport
 from mailer.domain.records import (
     AppState,
     Campaign,
+    CampaignExportRow,
     CampaignStatus,
     LicenseStatus,
     NewRecipient,
@@ -249,6 +251,34 @@ def suppression_export(deps: CampaignDeps) -> str:
     return deps.exporter.suppression_csv(tuple(rows))
 
 
+def contacts_export(deps: CampaignDeps) -> str:
+    contacts: dict[str, NewRecipient] = {}
+    for campaign in reversed(deps.campaigns.list_recent(CAMPAIGN_SCAN_LIMIT)):
+        for row in deps.recipients.list_for_campaign(campaign.id):
+            contacts[row.email.value] = NewRecipient(
+                row.email, row.list_type, row.first_name, row.last_name, row.company
+            )
+    rows = tuple(contacts[key] for key in sorted(contacts))
+    audit_export(deps, "contacts", len(rows))
+    return deps.exporter.contacts_csv(rows)
+
+
+def campaigns_export(deps: CampaignDeps) -> str:
+    campaigns = tuple(reversed(deps.campaigns.list_recent(CAMPAIGN_SCAN_LIMIT)))
+    rows = tuple(
+        CampaignExportRow(campaign, deps.recipients.count_by_status(campaign.id))
+        for campaign in campaigns
+    )
+    audit_export(deps, "campaigns", len(rows))
+    return deps.exporter.campaigns_csv(rows)
+
+
+def audit_export(deps: CampaignDeps, kind: str, rows: int) -> None:
+    deps.audit.append(
+        deps.clock.now(), "client", "data_exported", {"kind": kind, "rows": str(rows)}
+    )
+
+
 def skipped_export(deps: CampaignDeps, campaign_id: CampaignId) -> str:
     return deps.exporter.skipped_csv(deps.skips.list_for_campaign(campaign_id))
 
@@ -271,3 +301,25 @@ def upload_outcome_for(deps: CampaignDeps, campaign: Campaign) -> UploadOutcome:
     skipped = deps.skips.list_for_campaign(campaign.id)
     report = ImportReport(kept, skipped, len(kept) + len(skipped))
     return UploadOutcome(campaign, report)
+
+
+def upload_audit_detail(filename: str, data: bytes, reason: str) -> dict[str, str]:
+    detail = {
+        "filename": filename.replace("\\", "/").rsplit("/", maxsplit=1)[-1][:120],
+        "bytes": str(len(data)),
+        "sha256": hashlib.sha256(data).hexdigest(),
+    }
+    if reason:
+        detail["reason"] = reason
+    return detail
+
+
+def audit_rejected_upload(
+    deps: CampaignDeps, filename: str, data: bytes, reason: str
+) -> None:
+    deps.audit.append(
+        deps.clock.now(),
+        "client",
+        "list_upload_rejected",
+        upload_audit_detail(filename, data, reason),
+    )

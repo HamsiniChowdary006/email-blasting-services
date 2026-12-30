@@ -6,6 +6,8 @@ from tests.fakes.campaigns import CampaignEnv, CampaignEnvOptions, make_campaign
 from mailer.application.campaigns import (
     DEFAULT_TEMPLATE_BODY,
     DEFAULT_TEMPLATE_SUBJECT,
+    campaigns_export,
+    contacts_export,
     current_draft,
     current_template,
     reset_template,
@@ -25,6 +27,7 @@ from mailer.domain.values import CampaignId, email_address
 
 KEPT_COUNT = 2
 RECIPIENT_COUNT = 3
+SHA256_HEX_LENGTH = 64
 
 
 def audit_actions(env: CampaignEnv) -> list[str]:
@@ -347,3 +350,47 @@ def test_send_now_assigns_due_immediately_and_audits_timing() -> None:
         entry for entry in env.audit.entries if entry.action == "campaign_scheduled"
     ]
     assert scheduled[0].detail["timing"] == "immediate"
+
+
+def test_contacts_export_dedupes_across_campaigns_and_audits() -> None:
+    env = make_campaign_env()
+    first = upload_list(env.deps, "first.csv", b"data")
+    assert isinstance(first, Ok)
+    second = upload_list(env.deps, "second.csv", b"data")
+    assert isinstance(second, Ok)
+
+    contacts = contacts_export(env.deps)
+    campaigns = campaigns_export(env.deps)
+
+    assert contacts.count("jane@example.com") == 1
+    assert "bob@example.com,Bob,Smith,Globex,opt_in" in contacts
+    assert "first" in campaigns
+    assert "second" in campaigns
+    exported = [e for e in env.audit.entries if e.action == "data_exported"]
+    assert [e.detail["kind"] for e in exported] == ["contacts", "campaigns"]
+
+
+def test_upload_audit_log_records_file_fingerprint_without_recipients() -> None:
+    env = make_campaign_env()
+
+    result = upload_list(env.deps, "folder/December List.csv", b"data")
+
+    assert isinstance(result, Ok)
+    uploaded = [e for e in env.audit.entries if e.action == "list_uploaded"]
+    assert uploaded[0].detail["filename"] == "December List.csv"
+    assert uploaded[0].detail["bytes"] == "4"
+    assert len(uploaded[0].detail["sha256"]) == SHA256_HEX_LENGTH
+    assert "jane@example.com" not in str(uploaded[0].detail)
+
+
+def test_rejected_upload_is_audit_logged_with_reason() -> None:
+    env = make_campaign_env(
+        CampaignEnvOptions(rows=(("Jane",),), headers=("name", "company"))
+    )
+
+    result = upload_list(env.deps, "list.csv", b"data")
+
+    assert isinstance(result, Err)
+    rejected = [e for e in env.audit.entries if e.action == "list_upload_rejected"]
+    assert rejected[0].detail["reason"] == "missing_email_column"
+    assert rejected[0].detail["filename"] == "list.csv"
