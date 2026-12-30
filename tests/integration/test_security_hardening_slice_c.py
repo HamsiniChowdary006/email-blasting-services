@@ -15,15 +15,18 @@ from tests.fakes.sending import (
 from tests.fakes.service_env import (
     ADMIN_TOKEN,
     JsonClient,
+    ServiceEnv,
+    issue_activation_notice,
     make_service_env,
     running_client,
+    sign_checklist,
 )
 from tests.fakes.user_config import FakeSecretStore, sample_user_config
 from tools import verify_bundle
 
 from mailer.application.account_gate import AccountGateDeps, AccountGateService
 from mailer.application.sending import tick
-from mailer.domain.account import GateKind, SignupDetails
+from mailer.domain.account import DocumentUpload, GateKind, SignupDetails
 from mailer.domain.errors import Err, Ok
 from mailer.domain.import_types import ImportLimits
 from mailer.infra.files.xlsx_reader import XlsxRecipientReader
@@ -164,6 +167,45 @@ def test_bundle_manifest_is_deterministic_and_sorted(tmp_path: Path) -> None:
     assert verify_bundle.bundle_problems(bundle) == []
 
 
+def activate_account(
+    gate: AccountGateService, service: ServiceEnv, base_url: str
+) -> None:
+    pending_profile = gate.profile()
+    assert pending_profile is not None
+    for kind in (
+        "government_id",
+        "business_registration",
+        "authorisation_proof",
+    ):
+        uploaded = gate.upload_document(
+            DocumentUpload(
+                kind,
+                f"{kind}.pdf",
+                "application/pdf",
+                b"%PDF-1.4\n" + f"document-{kind} ".encode() * 8,
+            )
+        )
+        assert isinstance(uploaded, Ok), uploaded
+    sign_checklist(service, pending_profile.account_id)
+    admin = JsonClient(base_url)
+    admin_login = admin.request("POST", "/admin/login", {"admin_token": ADMIN_TOKEN})
+    assert admin_login.status == HTTP_OK
+    admin_cookie = admin_login.headers.get("set-cookie", "").split(";", 1)[0]
+    approved = admin.request(
+        "POST",
+        f"/admin/accounts/{pending_profile.account_id}/review",
+        {"decision": "approve", "note": "checklist checked"},
+        {
+            "Cookie": admin_cookie,
+            "X-CSRF-Token": str(admin_login.body["csrf_token"]),
+        },
+    )
+    assert approved.status == HTTP_OK, approved.body
+    issue_activation_notice(service, pending_profile.account_id)
+    assert isinstance(gate.check_verification(), Ok)
+    assert isinstance(gate.check_verification(), Ok)
+
+
 def test_admin_suspend_locks_sending_within_refresh_grace(tmp_path: Path) -> None:
     service = make_service_env(tmp_path / "service")
     env = make_sending_env(
@@ -195,6 +237,7 @@ def test_admin_suspend_locks_sending_within_refresh_grace(tmp_path: Path) -> Non
         assert stored is not None and stored.proof is not None
         service.dns.add(stored.proof.txt_name, stored.proof.txt_value)
         assert isinstance(gate.check_verification(), Ok)
+        activate_account(gate, service, server.base_url)
         assert gate.state().kind is GateKind.ACTIVE
         stored = gate.snapshot()
         assert stored is not None and stored.license_token
