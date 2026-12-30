@@ -32,6 +32,7 @@ from mailer.bootstrap_support import (
     worker_heartbeat_age,
     zero_heartbeat_age,
 )
+from mailer.bootstrap_support import secret_store as secret_store
 from mailer.bootstrap_support import secret_store_path as secret_store_path
 from mailer.bootstrap_support import ses_wizard_service as ses_wizard_service
 from mailer.bootstrap_support import user_config_service as user_config_service
@@ -70,6 +71,10 @@ from mailer.infra.mail.configured_gateway import ConfiguredSesGateway
 from mailer.infra.mail.fake_gateway import FakeMailGateway
 from mailer.infra.mail.ses_gateway import SesMailGateway, build_ses_gateway
 from mailer.infra.system.clock import SystemClock
+from mailer.infra.system.encrypted_backup_service import (
+    BackupDeps,
+    EncryptedBackupService,
+)
 from mailer.infra.system.license import DbLicenseProvider, GatedLicenseProvider
 from mailer.infra.system.passwords import Argon2PasswordHasher
 from mailer.infra.system.rate_limiter import SingleProcessRateLimiter
@@ -338,6 +343,15 @@ def build_app_runtime(
             settings, database, sending, clock, cast(SesSetup, gateway)
         ),
         account_gate=gate,
+        backup=EncryptedBackupService(
+            BackupDeps(
+                database,
+                secret_store(settings),
+                secrets,
+                SqliteAuditRepository(database),
+                clock,
+            )
+        ),
         cookie_secure=settings.cookie_secure,
         database_ping=database.ping,
         worker_heartbeat=heartbeat_for(worker, clock, worker_enabled),

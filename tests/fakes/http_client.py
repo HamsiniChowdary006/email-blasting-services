@@ -127,6 +127,38 @@ class HttpClient:
             response = error
         return HttpResponse(response.status, response.headers, response.read().decode())
 
+    def upload_backup(
+        self, path: str, content: bytes, passphrase: str, csrf: str
+    ) -> HttpResponse:
+        boundary = "----mailer-test-boundary"
+        body = (
+            (
+                f"--{boundary}\r\n"
+                f'Content-Disposition: form-data; name="csrf_token"\r\n\r\n'
+                f"{csrf}\r\n"
+                f"--{boundary}\r\n"
+                f'Content-Disposition: form-data; name="passphrase"\r\n\r\n'
+                f"{passphrase}\r\n"
+                f"--{boundary}\r\n"
+                f'Content-Disposition: form-data; name="backup_file"; '
+                f'filename="claims-mailer-backup.json"\r\n'
+                f"Content-Type: application/json\r\n\r\n"
+            ).encode()
+            + content
+            + f"\r\n--{boundary}--\r\n".encode()
+        )
+        request = urllib.request.Request(
+            self.base_url + path,
+            data=body,
+            method="POST",
+            headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
+        )
+        try:
+            response = self.opener.open(request, timeout=5)
+        except HTTPError as error:
+            response = error
+        return HttpResponse(response.status, response.headers, response.read().decode())
+
     def cookie_value(self, name: str) -> str:
         for cookie in self.jar:
             if cookie.name == name:

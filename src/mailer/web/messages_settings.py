@@ -70,3 +70,23 @@ def settings_field_error(field: str, kind: str) -> str:
         return text
     label = SETTINGS_FIELD_LABELS.get(field, "This field")
     return f"Check {label.lower()} and try again."
+
+
+BACKUP_HEADING = "Encrypted backup"
+BACKUP_INTRO = (
+    "Save one locked file with your SES secret, settings, template, lists "
+    "and suppression list. Restore it after signing in on a new computer. "
+    "Keep the passphrase safe: without it the file cannot be opened."
+)
+BACKUP_PASSPHRASE_LABEL = "Backup passphrase (at least 12 characters)"
+BACKUP_CONFIRM_LABEL = "Repeat passphrase"
+BACKUP_EXPORT_BUTTON = "Download encrypted backup"
+BACKUP_RESTORE_HEADING = "Restore backup"
+BACKUP_FILE_LABEL = "Choose backup file"
+BACKUP_RESTORE_BUTTON = "Restore encrypted backup"
+BACKUP_RESTORE_WARNING = (
+    "Restore replaces current settings, template, lists and suppressions. "
+    "Scheduled campaigns are paused so nothing sends by surprise."
+)
+BACKUP_ERROR = "That backup could not be opened. Check the file and passphrase."
+BACKUP_PASSPHRASE_MISMATCH = "Passphrases do not match, or are under 12 characters."

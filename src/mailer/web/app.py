@@ -18,6 +18,7 @@ from mailer.application.ses_wizard import SesWizardService
 from mailer.application.status import StatusDeps
 from mailer.application.unsubscribing import UnsubscribeDeps
 from mailer.application.user_config import UserConfigService
+from mailer.domain.backup import EncryptedBackup
 from mailer.resources import static_directory
 from mailer.web import messages
 from mailer.web.admin_routes import AdminRedirect, create_admin_router
@@ -63,6 +64,7 @@ class AppDeps:
     user_config: UserConfigService
     ses_wizard: SesWizardService
     account_gate: AccountGateService
+    backup: EncryptedBackup
     cookie_secure: bool
     database_ping: Callable[[], bool]
     worker_heartbeat: Callable[[], datetime | None] | None = None
