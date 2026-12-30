@@ -27,8 +27,15 @@ analysis = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=[],
+    excludes=[
+        "service",
+        "tests",
+        "tools",
+        "mailer.seed_demo",
+        "mailer.seed_demo_data",
+    ],
     noarchive=False,
+    optimize=2,
 )
 
 pyz = PYZ(analysis.pure)
@@ -44,7 +51,7 @@ executable = EXE(
     strip=False,
     upx=False,
     console=False,
-    disable_windowed_traceback=False,
+    disable_windowed_traceback=True,
     argv_emulation=False,
     target_arch=None,
     codesign_identity=None,

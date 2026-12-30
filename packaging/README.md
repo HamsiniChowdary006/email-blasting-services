@@ -22,6 +22,20 @@ This produces the onedir bundle at `dist\ClaimsMailer\ClaimsMailer.exe`
 as data by the spec; `mailer.resources` resolves them from the bundle root at
 runtime.
 
+The spec compiles with `optimize=2`, excludes the account-service,
+test, tool and demo-seed packages, and disables the windowed traceback
+dialog (ADR-26). After building, verify the bundle ships no source,
+map or debug files and write its deterministic manifest:
+
+```powershell
+python -m tools.verify_bundle dist\ClaimsMailer --manifest dist\installer\BUNDLE-MANIFEST.txt
+```
+
+The Windows workflow runs the same check and publishes the manifest
+beside the installer. A non-zero exit means a `.py`, `.pyc`, `.map`,
+`.pdb` or similar file reached the bundle; fix the spec instead of
+deleting files from `dist` by hand.
+
 Smoke test the bundle before packaging it:
 
 ```powershell

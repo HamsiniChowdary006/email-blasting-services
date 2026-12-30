@@ -3,7 +3,7 @@ from datetime import date, datetime, time
 from io import BytesIO
 from typing import Protocol, cast
 from xml.etree.ElementTree import ParseError
-from zipfile import BadZipFile
+from zipfile import BadZipFile, ZipFile
 
 from openpyxl import load_workbook  # type: ignore[import-untyped]
 from openpyxl.utils import exceptions  # type: ignore[import-untyped]
@@ -27,6 +27,9 @@ class WorkbookLike(Protocol):
     def close(self) -> None: ...
 
 
+MAX_ARCHIVE_ENTRIES = 200
+MAX_UNCOMPRESSED_BYTES = 32 * 1024 * 1024
+
 UNREADABLE_ERRORS = (
     exceptions.InvalidFileException,
     BadZipFile,
@@ -41,6 +44,8 @@ class XlsxRecipientReader:
     def read(
         self, data: bytes, limits: ImportLimits
     ) -> Result[RawTable, ImportFailure]:
+        if archive_too_large(data):
+            return Err(ImportFailure.unreadable())
         try:
             return read_workbook(data, limits)
         except UNREADABLE_ERRORS:
@@ -92,3 +97,14 @@ def cell_text(value: object) -> str:
     if isinstance(value, float) and value.is_integer():
         return str(int(value))
     return str(value)
+
+
+def archive_too_large(data: bytes) -> bool:
+    try:
+        with ZipFile(BytesIO(data)) as archive:
+            entries = archive.infolist()
+    except BadZipFile:
+        return False
+    if len(entries) > MAX_ARCHIVE_ENTRIES:
+        return True
+    return sum(entry.file_size for entry in entries) > MAX_UNCOMPRESSED_BYTES

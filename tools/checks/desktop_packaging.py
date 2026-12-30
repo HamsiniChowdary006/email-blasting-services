@@ -13,6 +13,8 @@ WORKFLOW_REQUIREMENTS = (
     "packaging/claims-mailer.spec",
     "packaging\\claims-mailer.iss",
     "SHA256SUMS.txt",
+    "tools.verify_bundle",
+    "BUNDLE-MANIFEST.txt",
     "Get-FileHash",
     "/healthz",
     "not_signed_in",
@@ -66,6 +68,13 @@ def check_spec(root: Path) -> list[str]:
         "exclude_binaries=True",
         "COLLECT(",
         "desktop_entry.py",
+        "debug=False",
+        "noarchive=False",
+        "optimize=2",
+        "disable_windowed_traceback=True",
+        "upx=False",
+        '"service"',
+        '"mailer.seed_demo"',
     ):
         if requirement not in source:
             failures.append(
