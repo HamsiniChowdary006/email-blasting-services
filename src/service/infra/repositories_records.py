@@ -1,7 +1,6 @@
-from datetime import datetime
+from datetime import datetime  # noqa: I001
 
 from mailer.domain.retention import audit_log_cutoff
-from service.domain.activation import ActivationNotice, ChecklistEntry, ChecklistItem
 from service.domain.identity import (
     IdentityAttempt,
     IdentityDocumentType,
@@ -23,6 +22,12 @@ from service.infra.row_values import (
     row_optional_int,
     row_optional_text,
     row_text,
+)
+
+from service.domain.activation import (
+    ActivationNotice,
+    ChecklistEntry,
+    ChecklistItem,
 )
 
 
