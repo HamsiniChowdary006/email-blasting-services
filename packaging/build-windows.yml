@@ -69,6 +69,10 @@ jobs:
           if (-not (Test-Path $iscc)) { $iscc = "$env:ProgramFiles\Inno Setup 6\ISCC.exe" }
           & $iscc packaging\claims-mailer.iss
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with $LASTEXITCODE" }
+      - name: Verify bundle has no source or debug files
+        run: >-
+          python -m tools.verify_bundle dist/ClaimsMailer
+          --manifest dist/installer/BUNDLE-MANIFEST.txt
       - name: Write SHA-256 checksums
         shell: pwsh
         run: |
