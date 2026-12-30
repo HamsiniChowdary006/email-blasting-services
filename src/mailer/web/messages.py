@@ -184,6 +184,9 @@ NOTICES = {
     "template_saved": "Your message was saved.",
     "template_reset": "Your message was reset to the default.",
     "settings_saved": "Your settings were saved.",
+    "backup_restored": (
+        "Your encrypted backup was restored. Scheduled campaigns are paused."
+    ),
 }
 
 NOTICE_ERRORS = {

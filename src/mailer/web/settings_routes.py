@@ -4,8 +4,10 @@ from typing import TYPE_CHECKING, Annotated, Callable
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse, Response
+from starlette.datastructures import UploadFile
 
 from mailer.application.auth import SessionUser
+from mailer.domain.backup import MIN_BACKUP_PASSPHRASE_LENGTH, BackupError
 from mailer.domain.errors import Err, Ok
 from mailer.domain.user_config import (
     ConfigFieldError,
@@ -13,6 +15,7 @@ from mailer.domain.user_config import (
     draft_from_config,
 )
 from mailer.web import messages
+from mailer.web import messages_settings as backup_messages
 from mailer.web.auth_routes import HTTP_OK, make_require_client, make_require_csrf
 from mailer.web.page_context import client_context, redirect
 from mailer.web.rendering import render_page
@@ -126,6 +129,16 @@ def settings_context(
                 else ""
             ),
             "notice": messages.notice_text(notice_key),
+            "backup_heading": backup_messages.BACKUP_HEADING,
+            "backup_intro": backup_messages.BACKUP_INTRO,
+            "backup_passphrase_label": backup_messages.BACKUP_PASSPHRASE_LABEL,
+            "backup_confirm_label": backup_messages.BACKUP_CONFIRM_LABEL,
+            "backup_export_button": backup_messages.BACKUP_EXPORT_BUTTON,
+            "backup_restore_heading": backup_messages.BACKUP_RESTORE_HEADING,
+            "backup_file_label": backup_messages.BACKUP_FILE_LABEL,
+            "backup_restore_button": backup_messages.BACKUP_RESTORE_BUTTON,
+            "backup_restore_warning": backup_messages.BACKUP_RESTORE_WARNING,
+            "backup_error": backup_error_text(request),
             "license_warning": license_warning(deps),
             "errors": [error_texts[error.field] for error in errors],
             "fields": field_rows(draft, error_texts),
@@ -207,6 +220,74 @@ def make_settings_submit(
     return settings_submit
 
 
+def backup_error_text(request: Request) -> str:
+    key = request.query_params.get("backup_error", "")
+    if key == "mismatch":
+        return backup_messages.BACKUP_PASSPHRASE_MISMATCH
+    if key == "open":
+        return backup_messages.BACKUP_ERROR
+    return ""
+
+
+def make_backup_export(
+    deps: "AppDeps", require_client: Callable[[Request], SessionUser]
+) -> Callable[..., Awaitable[Response]]:
+    async def backup_export(
+        request: Request,
+        user: Annotated[SessionUser, Depends(require_client)],
+    ) -> Response:
+        form = dict(await request.form())
+        passphrase = str(form.get("passphrase", ""))
+        if (
+            passphrase != str(form.get("passphrase_confirm", ""))
+            or len(passphrase) < MIN_BACKUP_PASSPHRASE_LENGTH
+        ):
+            return redirect("/settings?backup_error=mismatch")
+        try:
+            blob = deps.backup.export(passphrase)
+        except BackupError:
+            return redirect("/settings?backup_error=mismatch")
+        return Response(
+            blob,
+            media_type="application/octet-stream",
+            headers={
+                "Content-Disposition": (
+                    'attachment; filename="claims-mailer-backup.json"'
+                )
+            },
+        )
+
+    return backup_export
+
+
+def make_backup_restore(
+    deps: "AppDeps", require_client: Callable[[Request], SessionUser]
+) -> Callable[..., Awaitable[Response]]:
+    async def backup_restore(
+        request: Request,
+        user: Annotated[SessionUser, Depends(require_client)],
+    ) -> Response:
+        form = dict(await request.form())
+        upload = form.get("backup_file")
+        if not isinstance(upload, UploadFile):
+            return backup_open_error(deps, request, user)
+        try:
+            deps.backup.restore(await upload.read(), str(form.get("passphrase", "")))
+        except BackupError:
+            return backup_open_error(deps, request, user)
+        return redirect("/settings?notice=backup_restored")
+
+    return backup_restore
+
+
+def backup_open_error(
+    deps: "AppDeps", request: Request, user: SessionUser
+) -> HTMLResponse:
+    context = settings_context(deps, request, user, SettingsPage(current_draft(deps)))
+    context["backup_error"] = backup_messages.BACKUP_ERROR
+    return render_page("settings.html", HTTP_OK, context)
+
+
 def create_settings_router(deps: "AppDeps") -> APIRouter:
     require_client = make_require_client(deps)
     require_csrf = make_require_csrf(deps)
@@ -223,6 +304,18 @@ def create_settings_router(deps: "AppDeps") -> APIRouter:
         make_settings_submit(deps, require_client),
         methods=["POST"],
         response_class=HTMLResponse,
+        dependencies=[Depends(require_client), Depends(require_csrf)],
+    )
+    router.add_api_route(
+        "/settings/backup/export",
+        make_backup_export(deps, require_client),
+        methods=["POST"],
+        dependencies=[Depends(require_client), Depends(require_csrf)],
+    )
+    router.add_api_route(
+        "/settings/backup/restore",
+        make_backup_restore(deps, require_client),
+        methods=["POST"],
         dependencies=[Depends(require_client), Depends(require_csrf)],
     )
     return router

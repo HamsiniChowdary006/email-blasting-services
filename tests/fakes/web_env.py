@@ -16,6 +16,7 @@ from mailer.bootstrap import (
     auth_deps,
     campaigns_deps,
     open_database,
+    secret_store,
     sending_deps,
     ses_wizard_service,
     status_deps,
@@ -26,8 +27,13 @@ from mailer.bootstrap_support import worker_heartbeat_age
 from mailer.config import Settings, settings_from_mapping
 from mailer.domain.ports import LicenseStatus, SesSetup
 from mailer.infra.db.app_state_repository import SqliteAppStateRepository
+from mailer.infra.db.audit_repository import SqliteAuditRepository
 from mailer.infra.db.database import Database
 from mailer.infra.mail.fake_gateway import FakeMailGateway
+from mailer.infra.system.encrypted_backup_service import (
+    BackupDeps,
+    EncryptedBackupService,
+)
 from mailer.infra.system.passwords import Argon2PasswordHasher
 from mailer.web.app import AppDeps, create_app
 from tests.fakes.account_service import FakeAccountService
@@ -126,6 +132,15 @@ def make_web_env(tmp_path: Path, options: WebEnvOptions | None = None) -> WebEnv
             chosen.ses_setup if chosen.ses_setup is not None else gateway,
         ),
         account_gate=gate,
+        backup=EncryptedBackupService(
+            BackupDeps(
+                database,
+                secret_store(settings),
+                secrets,
+                SqliteAuditRepository(database),
+                clock,
+            )
+        ),
         cookie_secure=settings.cookie_secure,
         database_ping=lambda: chosen.database_ok,
         worker_heartbeat=(lambda: clock.now()) if chosen.with_heartbeat else None,

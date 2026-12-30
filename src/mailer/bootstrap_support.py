@@ -9,7 +9,7 @@ from mailer.application.sending_types import SendingDeps
 from mailer.application.ses_wizard import SesWizardDeps, SesWizardService
 from mailer.application.user_config import UserConfigDeps, UserConfigService
 from mailer.config import Settings
-from mailer.domain.ports import AccountService, Clock, SesSetup
+from mailer.domain.ports import AccountService, Clock, SecretStore, SesSetup
 from mailer.infra.db.audit_repository import SqliteAuditRepository
 from mailer.infra.db.database import Database
 from mailer.infra.db.ses_wizard_repository import SqliteSesWizardRepository
@@ -62,6 +62,10 @@ def secret_store_path(settings: Settings) -> Path:
         return Path(settings.secret_store_path)
     database_path = Path(settings.database_path)
     return database_path.with_name(database_path.name + ".secrets.json")
+
+
+def secret_store(settings: Settings) -> SecretStore:
+    return build_secret_store(secret_store_path(settings))
 
 
 def user_config_service(

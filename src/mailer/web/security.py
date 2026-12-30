@@ -20,6 +20,8 @@ DOCUMENT_BODY_LIMIT_BYTES = 11 * 1024 * 1024
 FORM_BODY_LIMIT_BYTES = 64 * 1024
 UPLOAD_PATH = "/upload"
 DOCUMENT_UPLOAD_PATH = "/setup/document"
+BACKUP_RESTORE_PATH = "/settings/backup/restore"
+BACKUP_BODY_LIMIT_BYTES = 16 * 1024 * 1024
 BODY_METHODS = frozenset({"POST", "PUT", "PATCH"})
 DRAIN_LIMIT_BYTES = 64 * 1024 * 1024
 
@@ -69,6 +71,8 @@ class SecurityHeadersMiddleware:
 def body_limit_for(method: str, path: str) -> int | None:
     if method not in BODY_METHODS:
         return None
+    if path == BACKUP_RESTORE_PATH:
+        return BACKUP_BODY_LIMIT_BYTES
     if path == DOCUMENT_UPLOAD_PATH:
         return DOCUMENT_BODY_LIMIT_BYTES
     if path == UPLOAD_PATH:

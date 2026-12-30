@@ -69,4 +69,29 @@
 </section>
 <button class="button-primary" type="submit">{{ save_button }}</button>
 </form>
+<section class="card" aria-labelledby="backup-heading">
+<h2 id="backup-heading">{{ backup_heading }}</h2>
+<p>{{ backup_intro }}</p>
+{% if backup_error %}
+<div class="banner banner-danger" role="alert"><p>{{ backup_error }}</p></div>
+{% endif %}
+<form method="post" action="/settings/backup/export">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<label for="backup_passphrase">{{ backup_passphrase_label }}</label>
+<input id="backup_passphrase" name="passphrase" type="password" autocomplete="new-password" minlength="12" required>
+<label for="backup_passphrase_confirm">{{ backup_confirm_label }}</label>
+<input id="backup_passphrase_confirm" name="passphrase_confirm" type="password" autocomplete="new-password" minlength="12" required>
+<button class="button-primary" type="submit">{{ backup_export_button }}</button>
+</form>
+<h3>{{ backup_restore_heading }}</h3>
+<p>{{ backup_restore_warning }}</p>
+<form method="post" action="/settings/backup/restore" enctype="multipart/form-data">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<label for="backup_file">{{ backup_file_label }}</label>
+<input id="backup_file" name="backup_file" type="file" accept=".json,application/json" required>
+<label for="restore_passphrase">{{ backup_passphrase_label }}</label>
+<input id="restore_passphrase" name="passphrase" type="password" autocomplete="current-password" required>
+<button class="button-primary" type="submit">{{ backup_restore_button }}</button>
+</form>
+</section>
 {% endblock %}
