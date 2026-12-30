@@ -233,7 +233,7 @@ def write_runtime_file(paths: DesktopPaths, url: str) -> None:
 def running_instance_url(paths: DesktopPaths) -> str | None:
     try:
         parsed: object = json.loads(paths.runtime_file.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, RecursionError):
         return None
     if isinstance(parsed, dict) and isinstance(parsed.get("url"), str):
         url = parsed["url"]
@@ -275,7 +275,7 @@ def launch_locked(
     listener = bind_local_socket()
     port = int(listener.getsockname()[1])
     url = f"http://{HOST}:{port}"
-    runtime = build_app_runtime(settings, database)
+    runtime = build_app_runtime(settings, database, local_only=True)
     config = uvicorn.Config(
         runtime.app, host=HOST, port=port, log_config=None, access_log=False
     )

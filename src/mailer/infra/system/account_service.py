@@ -34,6 +34,7 @@ MAX_ATTEMPTS = 3
 MAX_URL_PORT = 65535
 HTTP_OK = 200
 HTTP_CREATED = 201
+MAX_RESPONSE_BYTES = 1024 * 1024
 
 KIND_BY_CODE = {
     "invalid_code": AccountServiceErrorKind.INVALID_CODE,
@@ -53,17 +54,25 @@ KIND_BY_CODE = {
 }
 
 
+class NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(
+        self, req: urllib.request.Request, *args: object
+    ) -> urllib.request.Request | None:
+        return None
+
+
 def urllib_transport(
     method: str, url: str, headers: dict[str, str], body: bytes
 ) -> tuple[int, bytes]:
     request = http_request(
         url, data=body if body else None, headers=headers, method=method
     )
+    opener = urllib.request.build_opener(NoRedirectHandler())
     try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
-            return int(response.status), response.read()
+        with opener.open(request, timeout=TIMEOUT_SECONDS) as response:
+            return int(response.status), response.read(MAX_RESPONSE_BYTES + 1)
     except urllib.error.HTTPError as error:
-        return int(error.code), error.read()
+        return int(error.code), error.read(MAX_RESPONSE_BYTES + 1)
 
 
 class HttpAccountService:
@@ -240,9 +249,11 @@ class HttpAccountService:
 def parse_response(
     status: int, raw: bytes
 ) -> Result[dict[str, object], AccountServiceError]:
+    if len(raw) > MAX_RESPONSE_BYTES:
+        return Err(bad_response())
     try:
         parsed: object = json.loads(raw) if raw else {}
-    except ValueError:
+    except (ValueError, RecursionError):
         return Err(bad_response())
     if not isinstance(parsed, dict):
         return Err(bad_response())

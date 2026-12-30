@@ -22,7 +22,9 @@ def identity_router(deps: ServiceDeps) -> APIRouter:
 
 def register_start(router: APIRouter, deps: ServiceDeps) -> None:
     @router.post("/accounts/{account_id}/identity-check")
-    async def start_identity_check(account_id: int, request: Request) -> JSONResponse:
+    async def start_identity_check(
+        account_id: parsing.BoundedId, request: Request
+    ) -> JSONResponse:
         body = await parsing.json_body(request, EMPTY_FIELDS)
         if isinstance(body, Err):
             return parsing.failure_response(body.error)
@@ -44,7 +46,9 @@ def register_start(router: APIRouter, deps: ServiceDeps) -> None:
 
 def register_state(router: APIRouter, deps: ServiceDeps) -> None:
     @router.get("/accounts/{account_id}/verification")
-    async def verification_state(account_id: int, request: Request) -> JSONResponse:
+    async def verification_state(
+        account_id: parsing.BoundedId, request: Request
+    ) -> JSONResponse:
         account = authenticate_account(
             deps, AccountId(account_id), parsing.bearer_token(request)
         )

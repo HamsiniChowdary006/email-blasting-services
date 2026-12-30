@@ -127,7 +127,7 @@ def profile_from(value: dict[str, object]) -> AccountProfile | None:
         return None
     try:
         status = AccountStatus(text_value(value, "status"))
-    except ValueError:
+    except (ValueError, RecursionError):
         return None
     account_id = int_value(value, "id")
     if account_id <= 0:
@@ -181,7 +181,7 @@ def decode_blob(text: str) -> dict[str, object]:
         return {}
     try:
         parsed: object = json.loads(decode_base64(text))
-    except ValueError:
+    except (ValueError, RecursionError):
         return {}
     return parsed if isinstance(parsed, dict) else {}
 
@@ -191,7 +191,7 @@ def decode_text(text: str) -> str:
         return ""
     try:
         parsed: object = json.loads(decode_base64(text))
-    except ValueError:
+    except (ValueError, RecursionError):
         return ""
     return parsed if isinstance(parsed, str) else ""
 
@@ -206,7 +206,7 @@ def decode_base64(text: str) -> bytes:
     try:
         padding = "=" * (-len(text) % 4)
         return base64.urlsafe_b64decode(text + padding)
-    except ValueError:
+    except (ValueError, RecursionError):
         return b""
 
 

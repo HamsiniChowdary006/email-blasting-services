@@ -10,6 +10,7 @@ from service.domain.identity import (
     IdentityOutcome,
 )
 
+MIN_NAME_TOKENS = 2
 DECISION_BY_STATUS = {
     "Approved": IdentityDecision.PASSED,
     "Declined": IdentityDecision.FAILED,
@@ -93,6 +94,8 @@ def name_match(
     document_tokens = name_tokens(document_name(document))
     expected_tokens = name_tokens(expected_name)
     if not document_tokens or not expected_tokens:
+        return IdentityNameMatch.UNKNOWN
+    if len(document_tokens) < MIN_NAME_TOKENS or len(expected_tokens) < MIN_NAME_TOKENS:
         return IdentityNameMatch.UNKNOWN
     if document_tokens <= expected_tokens or expected_tokens <= document_tokens:
         return IdentityNameMatch.MATCH

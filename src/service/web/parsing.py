@@ -1,13 +1,16 @@
 import base64
 import binascii
-from typing import Mapping
+from typing import Annotated, Mapping
 
+from fastapi import Path as PathParam
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
 from mailer.domain.errors import Err, Ok, Result
 from service.application.types import Failure, FailureKind
 
+MAX_PATH_ID = 9223372036854775807
+BoundedId = Annotated[int, PathParam(ge=1, le=MAX_PATH_ID)]
 FORBIDDEN_FIELDS = frozenset(
     {
         "recipients",
@@ -48,7 +51,7 @@ async def json_body(
 ) -> Result[dict[str, object], Failure]:
     try:
         parsed: object = await request.json()
-    except ValueError:
+    except (ValueError, RecursionError):
         return Err(Failure(FailureKind.VALIDATION, "bad_json", "Body must be JSON."))
     if not isinstance(parsed, dict):
         return Err(Failure(FailureKind.VALIDATION, "bad_json", "Body must be object."))

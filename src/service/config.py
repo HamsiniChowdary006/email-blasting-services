@@ -223,6 +223,11 @@ def production_issues(
     provider = values.get("SERVICE_OTP_PROVIDER", "fake").strip().lower()
     host = values.get("SERVICE_HOST", "127.0.0.1").strip()
     if environment == "production":
+        if not values.get("SERVICE_DATABASE_URL", "").strip():
+            issues.append(
+                "SERVICE_DATABASE_URL: production requires the hosted "
+                "Postgres connection string; local SQLite is development only."
+            )
         if provider in NON_DELIVERING_PROVIDERS:
             issues.append(
                 "SERVICE_ENV: production requires SERVICE_OTP_PROVIDER ses or "

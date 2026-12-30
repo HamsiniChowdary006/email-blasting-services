@@ -68,7 +68,9 @@ def register_pages(router: APIRouter, deps: ServiceDeps) -> None:
 
 def register_activation_page(router: APIRouter, deps: ServiceDeps) -> None:
     @router.get("/admin/ui/accounts/{account_id}/activation")
-    async def activation_page(account_id: int, request: Request) -> Response:
+    async def activation_page(
+        account_id: parsing.BoundedId, request: Request
+    ) -> Response:
         if not admin_enabled(deps):
             return disabled_page(deps)
         if not is_admin(deps, request):
@@ -130,7 +132,7 @@ def register_session(router: APIRouter, deps: ServiceDeps) -> None:
 
 def register_actions(router: APIRouter, deps: ServiceDeps) -> None:
     @router.post("/admin/ui/accounts/{account_id}/review")
-    async def decide(account_id: int, request: Request) -> Response:
+    async def decide(account_id: parsing.BoundedId, request: Request) -> Response:
         form = await request.form()
         denied = action_denied(deps, request, form)
         if denied is not None:
@@ -149,7 +151,7 @@ def register_actions(router: APIRouter, deps: ServiceDeps) -> None:
     register_activation_actions(router, deps)
 
     @router.post("/admin/ui/accounts/{account_id}/suspend")
-    async def suspend(account_id: int, request: Request) -> Response:
+    async def suspend(account_id: parsing.BoundedId, request: Request) -> Response:
         form = await request.form()
         denied = action_denied(deps, request, form)
         if denied is not None:
@@ -161,7 +163,7 @@ def register_actions(router: APIRouter, deps: ServiceDeps) -> None:
         return action_result(result, "/admin/ui/accounts", "Account suspended.")
 
     @router.post("/admin/ui/accounts/{account_id}/reinstate")
-    async def reinstate(account_id: int, request: Request) -> Response:
+    async def reinstate(account_id: parsing.BoundedId, request: Request) -> Response:
         form = await request.form()
         denied = action_denied(deps, request, form)
         if denied is not None:
@@ -172,7 +174,7 @@ def register_actions(router: APIRouter, deps: ServiceDeps) -> None:
 
 def register_activation_actions(router: APIRouter, deps: ServiceDeps) -> None:
     @router.post("/admin/ui/accounts/{account_id}/checklist")
-    async def sign_off(account_id: int, request: Request) -> Response:
+    async def sign_off(account_id: parsing.BoundedId, request: Request) -> Response:
         form = await request.form()
         denied = action_denied(deps, request, form)
         if denied is not None:
@@ -191,7 +193,7 @@ def register_activation_actions(router: APIRouter, deps: ServiceDeps) -> None:
         )
 
     @router.post("/admin/ui/accounts/{account_id}/activation-notice")
-    async def issue_notice(account_id: int, request: Request) -> Response:
+    async def issue_notice(account_id: parsing.BoundedId, request: Request) -> Response:
         form = await request.form()
         denied = action_denied(deps, request, form)
         if denied is not None:

@@ -60,6 +60,8 @@ class EncryptedBackupService:
             payload = json.loads(decrypt_backup(blob, passphrase).decode())
             if (
                 not isinstance(payload, dict)
+                or set(payload) != {"version", "tables", "ses_secret"}
+                or type(payload.get("version")) is not int
                 or payload.get("version") != BACKUP_VERSION
             ):
                 raise BackupError("Backup file is not recognised.")
@@ -67,7 +69,12 @@ class EncryptedBackupService:
             restore_snapshot(self._deps.database, payload.get("tables"))
         except BackupError:
             raise
-        except (BackupDecryptError, BackupSnapshotError, ValueError) as error:
+        except (
+            BackupDecryptError,
+            BackupSnapshotError,
+            ValueError,
+            RecursionError,
+        ) as error:
             raise BackupError("Backup could not be opened.") from error
         if secret is None:
             self._deps.secret_store.delete(SES_SECRET_NAME)

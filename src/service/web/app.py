@@ -31,6 +31,8 @@ def create_app(deps: ServiceDeps) -> FastAPI:
 
     app.add_middleware(ServiceBodyLimitMiddleware)
     app.add_middleware(
-        SecurityHeadersMiddleware, cookie_secure=deps.config.cookie_secure
+        SecurityHeadersMiddleware,
+        cookie_secure=deps.config.cookie_secure,
+        no_store_prefixes=("/admin", "/accounts", "/license"),
     )
     return app

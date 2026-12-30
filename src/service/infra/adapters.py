@@ -6,6 +6,9 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from http.client import HTTPMessage
+from typing import IO, Protocol, cast
+from urllib.parse import urlsplit
 
 from mailer.domain.errors import Ok, Result, SendError
 from mailer.infra.system.http_client import http_request
@@ -25,6 +28,8 @@ DNS_RESPONSE_FLAG = 0x8000
 DNS_RCODE_MASK = 0x000F
 MAX_NAME_POINTER_JUMPS = 10
 REGISTRABLE_LABELS = 2
+MAX_FETCH_JSON_BYTES = 256 * 1024
+REDIRECT_ARG_COUNT = 5
 MULTI_PART_SUFFIXES = frozenset(
     {
         "ac.in",
@@ -254,6 +259,48 @@ class FakeDomainIntel:
         return self.website_live
 
 
+class Opener(Protocol):
+    def open(
+        self, request: urllib.request.Request, timeout: float = 0
+    ) -> IO[bytes]: ...
+
+
+class NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(
+        self, req: urllib.request.Request, *args: object
+    ) -> urllib.request.Request | None:
+        return None
+
+
+class HttpsOnlyRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(
+        self, req: urllib.request.Request, *args: object
+    ) -> urllib.request.Request | None:
+        if len(args) != REDIRECT_ARG_COUNT:
+            return None
+        fp, code, msg, headers, newurl = args
+        if not isinstance(newurl, str) or urlsplit(newurl).scheme != "https":
+            return None
+        if not isinstance(code, int) or not isinstance(msg, str):
+            return None
+        return super().redirect_request(
+            req,
+            cast(IO[bytes], fp),
+            code,
+            msg,
+            cast(HTTPMessage, headers),
+            newurl,
+        )
+
+
+def no_redirect_opener() -> urllib.request.OpenerDirector:
+    return urllib.request.build_opener(NoRedirectHandler())
+
+
+def https_only_opener() -> urllib.request.OpenerDirector:
+    return urllib.request.build_opener(HttpsOnlyRedirectHandler())
+
+
 class HttpDomainIntel:
     def domain_age_days(self, domain: str, now: datetime) -> int | None:
         payload = fetch_json(f"https://rdap.org/domain/{registrable_domain(domain)}")
@@ -267,7 +314,9 @@ class HttpDomainIntel:
     def live_website(self, domain: str) -> bool | None:
         request = http_request(f"https://{domain}/", method="HEAD")
         try:
-            with urllib.request.urlopen(request, timeout=HTTP_TIMEOUT_SECONDS) as resp:
+            with no_redirect_opener().open(
+                request, timeout=HTTP_TIMEOUT_SECONDS
+            ) as resp:
                 return HTTP_OK <= int(resp.status) < HTTP_SERVER_ERROR
         except urllib.error.HTTPError as error:
             return error.code < HTTP_SERVER_ERROR
@@ -275,12 +324,18 @@ class HttpDomainIntel:
             return None
 
 
-def fetch_json(url: str) -> dict[str, object] | None:
+def fetch_json(url: str, opener: Opener | None = None) -> dict[str, object] | None:
+    if urlsplit(url).scheme != "https":
+        return None
     request = http_request(url)
+    chosen = opener if opener is not None else https_only_opener()
     try:
-        with urllib.request.urlopen(request, timeout=HTTP_TIMEOUT_SECONDS) as resp:
-            parsed: object = json.loads(resp.read().decode())
-    except (urllib.error.URLError, OSError, ValueError):
+        with chosen.open(request, timeout=HTTP_TIMEOUT_SECONDS) as resp:
+            raw = resp.read(MAX_FETCH_JSON_BYTES + 1)
+            if len(raw) > MAX_FETCH_JSON_BYTES:
+                return None
+            parsed: object = json.loads(raw.decode())
+    except (urllib.error.URLError, OSError, ValueError, RecursionError):
         return None
     return parsed if isinstance(parsed, dict) else None
 

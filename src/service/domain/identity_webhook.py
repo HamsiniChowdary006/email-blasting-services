@@ -63,7 +63,7 @@ def timestamp_fresh(raw: str, now: datetime) -> bool:
 def parse_payload(raw_body: bytes) -> dict[str, object] | None:
     try:
         parsed: object = json.loads(raw_body.decode("utf-8"))
-    except (UnicodeDecodeError, ValueError):
+    except (UnicodeDecodeError, ValueError, RecursionError):
         return None
     if not isinstance(parsed, dict):
         return None

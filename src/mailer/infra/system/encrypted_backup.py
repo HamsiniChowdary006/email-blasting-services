@@ -9,6 +9,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 FORMAT = "claims-mailer-encrypted-backup"
 VERSION = 1
 MIN_PASSPHRASE_LENGTH = 12
+MAX_PASSPHRASE_LENGTH = 256
 MAX_BACKUP_BYTES = 16 * 1024 * 1024
 SALT_BYTES = 16
 NONCE_BYTES = 12
@@ -27,6 +28,8 @@ def encrypt_backup(
 ) -> bytes:
     if len(passphrase) < MIN_PASSPHRASE_LENGTH:
         raise ValueError("Passphrase must be at least 12 characters.")
+    if len(passphrase) > MAX_PASSPHRASE_LENGTH:
+        raise ValueError("Passphrase must be at most 256 characters.")
     if len(salt) != SALT_BYTES or len(nonce) != NONCE_BYTES:
         raise ValueError("Invalid backup salt or nonce length.")
     header = {
@@ -46,6 +49,8 @@ def encrypt_backup(
 
 
 def decrypt_backup(blob: bytes, passphrase: str) -> bytes:
+    if len(passphrase) > MAX_PASSPHRASE_LENGTH:
+        raise BackupDecryptError("Backup could not be opened.")
     try:
         if len(blob) > MAX_BACKUP_BYTES:
             raise BackupDecryptError("Backup file is too large.")
@@ -59,7 +64,13 @@ def decrypt_backup(blob: bytes, passphrase: str) -> bytes:
         return AESGCM(_key(passphrase, salt)).decrypt(nonce, ciphertext, _aad(header))
     except BackupDecryptError:
         raise
-    except (InvalidTag, ValueError, TypeError, UnicodeDecodeError) as error:
+    except (
+        InvalidTag,
+        ValueError,
+        TypeError,
+        UnicodeDecodeError,
+        RecursionError,
+    ) as error:
         raise BackupDecryptError("Backup could not be opened.") from error
 
 
@@ -75,7 +86,26 @@ def _key(passphrase: str, salt: bytes) -> bytes:
     )
 
 
+ENVELOPE_FIELDS = frozenset(
+    {
+        "format",
+        "version",
+        "kdf",
+        "time_cost",
+        "memory_cost_kib",
+        "parallelism",
+        "salt",
+        "nonce",
+        "ciphertext",
+    }
+)
+
+
 def _header(envelope: dict[str, object]) -> dict[str, object]:
+    if set(envelope) != ENVELOPE_FIELDS:
+        raise BackupDecryptError("Backup file is not recognised.")
+    if type(envelope.get("version")) is not int:
+        raise BackupDecryptError("Backup file is not recognised.")
     header = {
         "format": envelope.get("format"),
         "version": envelope.get("version"),

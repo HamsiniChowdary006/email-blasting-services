@@ -11,12 +11,20 @@ from mailer.domain.errors import Err, Ok, Result
 TOKEN_PARTS = 3
 ED25519_PUBLIC_KEY_BYTES = 32
 ED25519_SIGNATURE_BYTES = 64
+MAX_TOKEN_LENGTH = 4096
+MIN_TIMESTAMP = 0
+MAX_TIMESTAMP = 4102444800
+MAX_SUBJECT_LENGTH = 19
+MAX_DOMAIN_LENGTH = 253
+MAX_TOKEN_ID_LENGTH = 128
 
 
 class Ed25519LicenseVerifier:
     def verify(
         self, public_key: bytes, token: str, now: datetime
     ) -> Result[LicenseClaims, str]:
+        if len(token) > MAX_TOKEN_LENGTH:
+            return Err("malformed_token")
         parts = token.split(".")
         if len(parts) != TOKEN_PARTS:
             return Err("malformed_token")
@@ -65,9 +73,9 @@ def decode_claims(payload: str) -> LicenseClaims | None:
     issued = int_field(parsed, "iat")
     expires = int_field(parsed, "exp")
     token_id = text_field(parsed, "jti")
-    if not subject.isdigit() or not domain or not token_id:
-        return None
     if issued is None or expires is None:
+        return None
+    if not claims_within_bounds(subject, domain, token_id, issued, expires):
         return None
     return LicenseClaims(
         int(subject),
@@ -75,6 +83,21 @@ def decode_claims(payload: str) -> LicenseClaims | None:
         datetime.fromtimestamp(issued, UTC),
         datetime.fromtimestamp(expires, UTC),
         token_id,
+    )
+
+
+def claims_within_bounds(
+    subject: str, domain: str, token_id: str, issued: int, expires: int
+) -> bool:
+    return (
+        subject.isdigit()
+        and len(subject) <= MAX_SUBJECT_LENGTH
+        and bool(domain)
+        and len(domain) <= MAX_DOMAIN_LENGTH
+        and bool(token_id)
+        and len(token_id) <= MAX_TOKEN_ID_LENGTH
+        and MIN_TIMESTAMP <= issued <= MAX_TIMESTAMP
+        and MIN_TIMESTAMP <= expires <= MAX_TIMESTAMP
     )
 
 
@@ -96,7 +119,7 @@ def decode_json(text: str) -> object:
         return None
     try:
         parsed: object = json.loads(raw)
-    except (ValueError, UnicodeDecodeError):
+    except (ValueError, UnicodeDecodeError, RecursionError):
         return None
     return parsed
 

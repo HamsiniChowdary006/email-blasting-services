@@ -35,6 +35,9 @@ EMPTY_FIELDS: frozenset[str] = frozenset()
 DOCUMENT_FIELDS = frozenset({"kind", "filename", "content_type", "content_base64"})
 LICENSE_FIELDS = frozenset({"license_token"})
 HTTP_CREATED = 201
+LICENSE_VERIFY_IP_LIMIT = 120
+LICENSE_PUBLIC_KEY_IP_LIMIT = 60
+LICENSE_IP_WINDOW_SECONDS = 3600
 
 
 def account_router(deps: ServiceDeps) -> APIRouter:
@@ -106,7 +109,9 @@ def register_login_verify(router: APIRouter, deps: ServiceDeps) -> None:
 
 def register_verify_email(router: APIRouter, deps: ServiceDeps) -> None:
     @router.post("/accounts/{account_id}/verify-email")
-    async def verify_email(account_id: int, request: Request) -> JSONResponse:
+    async def verify_email(
+        account_id: parsing.BoundedId, request: Request
+    ) -> JSONResponse:
         body = await parsing.json_body(request, CODE_FIELDS)
         if isinstance(body, Err):
             return parsing.failure_response(body.error)
@@ -132,7 +137,9 @@ def signup_request(body: dict[str, object], request: Request) -> SignupRequest:
 
 def register_get_account(router: APIRouter, deps: ServiceDeps) -> None:
     @router.get("/accounts/{account_id}")
-    async def get_account(account_id: int, request: Request) -> JSONResponse:
+    async def get_account(
+        account_id: parsing.BoundedId, request: Request
+    ) -> JSONResponse:
         account = authorized(deps, account_id, request)
         if isinstance(account, Err):
             return parsing.failure_response(account.error)
@@ -141,7 +148,9 @@ def register_get_account(router: APIRouter, deps: ServiceDeps) -> None:
 
 def register_verify_domain(router: APIRouter, deps: ServiceDeps) -> None:
     @router.post("/accounts/{account_id}/verify-domain")
-    async def verify_domain(account_id: int, request: Request) -> JSONResponse:
+    async def verify_domain(
+        account_id: parsing.BoundedId, request: Request
+    ) -> JSONResponse:
         ready = await authorized_body(deps, account_id, request, EMPTY_FIELDS)
         if isinstance(ready, Err):
             return parsing.failure_response(ready.error)
@@ -152,7 +161,7 @@ def register_verify_domain(router: APIRouter, deps: ServiceDeps) -> None:
 
 def register_evaluate(router: APIRouter, deps: ServiceDeps) -> None:
     @router.post("/accounts/{account_id}/evaluate")
-    async def evaluate(account_id: int, request: Request) -> JSONResponse:
+    async def evaluate(account_id: parsing.BoundedId, request: Request) -> JSONResponse:
         ready = await authorized_body(deps, account_id, request, EMPTY_FIELDS)
         if isinstance(ready, Err):
             return parsing.failure_response(ready.error)
@@ -163,7 +172,9 @@ def register_evaluate(router: APIRouter, deps: ServiceDeps) -> None:
 
 def register_upload_document(router: APIRouter, deps: ServiceDeps) -> None:
     @router.post("/accounts/{account_id}/documents", status_code=HTTP_CREATED)
-    async def upload_document(account_id: int, request: Request) -> JSONResponse:
+    async def upload_document(
+        account_id: parsing.BoundedId, request: Request
+    ) -> JSONResponse:
         ready = await authorized_body(deps, account_id, request, DOCUMENT_FIELDS)
         if isinstance(ready, Err):
             return parsing.failure_response(ready.error)
@@ -208,7 +219,9 @@ def parse_upload(body: dict[str, object]) -> Result[review.DocumentUpload, Failu
 
 def register_issue_license(router: APIRouter, deps: ServiceDeps) -> None:
     @router.post("/accounts/{account_id}/license")
-    async def issue_license(account_id: int, request: Request) -> JSONResponse:
+    async def issue_license(
+        account_id: parsing.BoundedId, request: Request
+    ) -> JSONResponse:
         ready = await authorized_body(deps, account_id, request, EMPTY_FIELDS)
         if isinstance(ready, Err):
             return parsing.failure_response(ready.error)
@@ -217,7 +230,9 @@ def register_issue_license(router: APIRouter, deps: ServiceDeps) -> None:
 
 def register_refresh_license(router: APIRouter, deps: ServiceDeps) -> None:
     @router.post("/accounts/{account_id}/license/refresh")
-    async def refresh_license(account_id: int, request: Request) -> JSONResponse:
+    async def refresh_license(
+        account_id: parsing.BoundedId, request: Request
+    ) -> JSONResponse:
         ready = await authorized_body(deps, account_id, request, LICENSE_FIELDS)
         if isinstance(ready, Err):
             return parsing.failure_response(ready.error)
@@ -231,7 +246,9 @@ def register_refresh_license(router: APIRouter, deps: ServiceDeps) -> None:
 
 def register_revoke_license(router: APIRouter, deps: ServiceDeps) -> None:
     @router.post("/accounts/{account_id}/license/revoke")
-    async def revoke_license(account_id: int, request: Request) -> JSONResponse:
+    async def revoke_license(
+        account_id: parsing.BoundedId, request: Request
+    ) -> JSONResponse:
         ready = await authorized_body(deps, account_id, request, LICENSE_FIELDS)
         if isinstance(ready, Err):
             return parsing.failure_response(ready.error)
@@ -246,7 +263,15 @@ def register_revoke_license(router: APIRouter, deps: ServiceDeps) -> None:
 
 def register_public_key(router: APIRouter, deps: ServiceDeps) -> None:
     @router.get("/license/public-key")
-    async def public_key() -> JSONResponse:
+    async def public_key(request: Request) -> JSONResponse:
+        if not deps.rate_limiter.allow(
+            f"license-public-key:{parsing.client_ip(request)}",
+            LICENSE_PUBLIC_KEY_IP_LIMIT,
+            LICENSE_IP_WINDOW_SECONDS,
+        ):
+            return parsing.failure_response(
+                Failure(FailureKind.RATE_LIMITED, "rate_limited", "Too many requests.")
+            )
         key = encode(public_key_bytes(deps.config.app_secret))
         return JSONResponse({"algorithm": "EdDSA", "public_key": key})
 
@@ -254,6 +279,14 @@ def register_public_key(router: APIRouter, deps: ServiceDeps) -> None:
 def register_verify_license(router: APIRouter, deps: ServiceDeps) -> None:
     @router.post("/license/verify")
     async def verify_license(request: Request) -> JSONResponse:
+        if not deps.rate_limiter.allow(
+            f"license-verify:{parsing.client_ip(request)}",
+            LICENSE_VERIFY_IP_LIMIT,
+            LICENSE_IP_WINDOW_SECONDS,
+        ):
+            return parsing.failure_response(
+                Failure(FailureKind.RATE_LIMITED, "rate_limited", "Too many requests.")
+            )
         token = await license_token_from(request)
         if isinstance(token, Err):
             return parsing.failure_response(token.error)

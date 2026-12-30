@@ -12,6 +12,7 @@ from mailer.domain.import_types import (
 DELIMITERS = ",;\t|"
 FIELD_SIZE_LIMIT = 200_000
 SNIFF_SAMPLE_LENGTH = 8192
+MAX_COLUMNS = 64
 
 
 class CsvRecipientReader:
@@ -70,7 +71,9 @@ def read_rows(text: str, limits: ImportLimits) -> Result[RawTable, ImportFailure
     rows: list[RawRow] = []
     cell_cap = max(1000, limits.max_field_length + 1)
     for raw_cells in reader:
-        cells = tuple(cell[:cell_cap] for cell in raw_cells)
+        cells = capped_cells(raw_cells, cell_cap)
+        if cells is None:
+            return Err(ImportFailure.unreadable())
         if not any(cell.strip() for cell in cells):
             continue
         if headers is None:
@@ -82,3 +85,9 @@ def read_rows(text: str, limits: ImportLimits) -> Result[RawTable, ImportFailure
     if headers is None:
         return Err(ImportFailure.empty_file())
     return Ok(RawTable(headers, tuple(rows)))
+
+
+def capped_cells(raw_cells: list[str], cell_cap: int) -> tuple[str, ...] | None:
+    if len(raw_cells) > MAX_COLUMNS:
+        return None
+    return tuple(cell[:cell_cap] for cell in raw_cells)

@@ -55,6 +55,7 @@ def issue_for_account(
     issued = issue_license(deps.config.app_secret, claims)
     if isinstance(issued, Err):
         return failure(FailureKind.VALIDATION, issued.error, "License not issued.")
+    deps.licenses.revoke_all_for_account(account.id, now)
     deps.licenses.record_issued(claims.token_id, account.id, claims.expires_at)
     audit(deps, account, "account", "license_issued", f"jti={claims.token_id}")
     return Ok(LicenseGrant(issued.value, claims.expires_at, account))
