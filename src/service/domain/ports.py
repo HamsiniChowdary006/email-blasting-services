@@ -6,6 +6,7 @@ from mailer.domain.errors import Result, SendError
 from mailer.domain.ports import Clock as Clock
 from mailer.domain.ports import RateLimiter as RateLimiter
 from mailer.domain.ports import SecretSource as SecretSource
+from service.domain.activation import ActivationNotice, ChecklistEntry
 from service.domain.identity import (
     IdentityAttempt,
     IdentityCheckRequest,
@@ -168,3 +169,15 @@ class IdentitySessionRepository(Protocol):
     def list_attempts(self, account_id: AccountId) -> tuple[IdentityAttempt, ...]: ...
 
     def claim_webhook_event(self, event_id: str, at: datetime) -> bool: ...
+
+
+class ActivationRepository(Protocol):
+    def checklist_entries(
+        self, account_id: AccountId
+    ) -> tuple[ChecklistEntry, ...]: ...
+
+    def save_checklist_entry(self, entry: ChecklistEntry) -> None: ...
+
+    def notice_for(self, account_id: AccountId) -> ActivationNotice | None: ...
+
+    def save_notice(self, notice: ActivationNotice) -> None: ...

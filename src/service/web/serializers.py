@@ -1,5 +1,10 @@
 from service.application.identity_progress import PublicVerificationProgress
-from service.application.types import Evaluation, LicenseGrant, SignupGrant
+from service.application.types import (
+    ActivationState,
+    Evaluation,
+    LicenseGrant,
+    SignupGrant,
+)
 from service.domain.identity import IdentityAttempt, IdentitySession
 from service.domain.records import (
     Account,
@@ -33,8 +38,40 @@ def account_json(account: Account) -> dict[str, object]:
     }
 
 
-def admin_account_json(account: Account) -> dict[str, object]:
+def activation_json(state: ActivationState) -> dict[str, object]:
+    notice = state.notice
     return {
+        "activation_status": state.status.value,
+        "submission_complete": state.submission_complete,
+        "checklist": {
+            "complete": state.checklist.complete,
+            "missing": [item.value for item in state.checklist.missing],
+            "entries": [
+                {
+                    "item": entry.item.value,
+                    "evidence": entry.evidence,
+                    "signed_by": entry.signed_by,
+                    "signed_at": entry.signed_at.isoformat(),
+                }
+                for entry in state.checklist.entries
+            ],
+        },
+        "activation_notice": (
+            {
+                "reference": notice.reference,
+                "issued_by": notice.issued_by,
+                "issued_at": notice.issued_at.isoformat(),
+            }
+            if notice is not None
+            else None
+        ),
+    }
+
+
+def admin_account_json(
+    account: Account, activation: ActivationState | None = None
+) -> dict[str, object]:
+    body: dict[str, object] = {
         **account_json(account),
         "status": account.status.value,
         "risk_score": account.risk_score,
@@ -43,6 +80,9 @@ def admin_account_json(account: Account) -> dict[str, object]:
         "duplicate_identity": account.duplicate_identity,
         "identity_fingerprint_present": account.identity_fingerprint is not None,
     }
+    if activation is not None:
+        body.update(activation_json(activation))
+    return body
 
 
 def verification_json(progress: PublicVerificationProgress) -> dict[str, object]:

@@ -4,7 +4,7 @@
 <h1>Accounts</h1>
 {% if rows %}
 <div class="table-scroll" tabindex="0"><table>
-<thead><tr><th scope="col">ID</th><th scope="col">Business</th><th scope="col">Email</th><th scope="col">Domain</th><th scope="col">Status</th><th scope="col">Verified</th><th scope="col">Risk</th><th scope="col">Licence</th><th scope="col">Action</th></tr></thead>
+<thead><tr><th scope="col">ID</th><th scope="col">Business</th><th scope="col">Email</th><th scope="col">Domain</th><th scope="col">Status</th><th scope="col">Verified</th><th scope="col">Risk</th><th scope="col">Activation</th><th scope="col">Licence</th><th scope="col">Action</th></tr></thead>
 <tbody>
 {% for row in rows %}
 <tr>
@@ -15,6 +15,7 @@
 <td><span class="badge {{ row.badge }}">{{ row.status }}</span>{% if row.decision_reason %}<br>{{ row.decision_reason }}{% endif %}</td>
 <td>email {{ row.email_verified }}<br>domain {{ row.domain_verified }}</td>
 <td class="count">{{ row.risk_score }}</td>
+<td><strong>{{ row.activation_status }}</strong><br>Checklist: {{ 'complete' if row.checklist_complete else 'incomplete' }}<br>Notice: {{ row.notice_reference or 'not issued' }}<br><a href="/admin/ui/accounts/{{ row.id }}/activation">Activation</a></td>
 <td>{{ row.licence_label }}</td>
 <td>
 {% if row.status == "approved" %}

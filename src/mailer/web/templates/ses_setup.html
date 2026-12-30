@@ -105,6 +105,9 @@
 <button class="button-primary" type="submit">{{ inboxes_save }}</button>
 </form>
 {% elif step == 4 %}
+{% if not production_unlocked %}
+<div class="banner banner-warning" role="alert"><p>{{ production_locked }}</p></div>
+{% else %}
 <p>{{ production_intro }}</p>
 {% if quota_line %}
 <h3>{{ quota_heading }}</h3>
@@ -120,6 +123,7 @@
 <label for="production_requested"><input id="production_requested" name="production_requested" type="checkbox" value="1"{% if production_requested %} checked{% endif %}>{{ production_requested_label }}</label>
 <button class="button-primary" type="submit">{{ production_save }}</button>
 </form>
+{% endif %}
 {% elif step == 5 %}
 <p>{{ credentials_intro }}</p>
 <p>{{ policy_label }}</p>

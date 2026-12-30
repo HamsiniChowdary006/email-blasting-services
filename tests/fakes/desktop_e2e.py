@@ -20,15 +20,19 @@ from mailer.desktop import (
     desktop_settings,
     ensure_unsubscribe_secret,
 )
+from mailer.domain.errors import Ok
 from mailer.domain.rendering import RenderedMessage
 from mailer.infra.db.campaign_repository import SqliteCampaignRepository
 from mailer.infra.db.database import Database
 from mailer.infra.mail.fake_gateway import FakeMailGateway
+from service.application import review as service_review
 from tests.fakes.http_client import HttpClient, csrf_token
 from tests.fakes.service_env import (
     ADMIN_TOKEN,
     JsonClient,
     ServiceEnv,
+    issue_activation_notice,
+    sign_checklist,
 )
 from tests.fakes.system import FakeClock
 
@@ -119,6 +123,22 @@ def approve_with_domain_proof(client: HttpClient, env: ServiceEnv, body: str) ->
     txt_name, txt_value = domain_proof_from(body)
     env.dns.add(txt_name, txt_value)
     checked = client.request("POST", "/setup/check", {"csrf_token": csrf_token(body)})
+    assert checked.status == HTTP_OK, checked.body
+    assert "Verification in progress" in checked.body
+    for kind in DOCUMENT_KINDS:
+        page = client.request("GET", "/setup")
+        upload_document(client, page.body, kind)
+    account = env.deps.accounts.list_all()[0]
+    sign_checklist(env, int(account.id))
+    approved = service_review.decide_review(
+        env.deps, account.id, True, "checklist checked"
+    )
+    assert isinstance(approved, Ok), approved
+    issue_activation_notice(env, int(account.id))
+    page = client.request("GET", "/setup")
+    checked = client.request(
+        "POST", "/setup/check", {"csrf_token": csrf_token(page.body)}
+    )
     assert checked.status == HTTP_OK, checked.body
     assert "approved and licensed" in checked.body
 

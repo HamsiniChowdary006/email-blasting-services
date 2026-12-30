@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 from tests.fakes.identity_helpers import (
+    BUSINESS_KINDS,
     audit_actions,
     decided_session,
     enabled_deps,
@@ -14,7 +15,12 @@ from tests.fakes.identity_helpers import (
     started_session_id,
     upload,
 )
-from tests.fakes.service_env import START, make_service_env
+from tests.fakes.service_env import (
+    START,
+    issue_activation_notice,
+    make_service_env,
+    sign_checklist,
+)
 
 from mailer.domain.errors import Ok
 from service.application import accounts as account_cases
@@ -88,18 +94,29 @@ def test_attempt_counter_is_server_side_and_survives_new_client(
     assert stored.status is HUMAN
 
 
-def test_pass_approves_and_licence_is_issuable(tmp_path: Path) -> None:
+def test_pass_waits_for_checklist_then_licence_after_notice(
+    tmp_path: Path,
+) -> None:
     env = make_service_env(tmp_path)
     account = seeded_account(env, PENDING, "asha@asha-traders.example")
     deps, fake = enabled_deps(env)
     decided_session(deps, fake, account, IdentityDecision.PASSED)
     stored = must_account(deps, account.id)
-    assert stored.status is AccountStatus.APPROVED
-    assert isinstance(licensing.issue_for_account(deps, stored), Ok)
+    assert stored.status is AccountStatus.PENDING_REVIEW
+    assert error_code(licensing.issue_for_account(deps, stored)) == "not_approved"
+    upload(deps, stored, BUSINESS_KINDS)
+    sign_checklist(env, int(account.id))
+    approved = review.decide_review(deps, account.id, True, "checked")
+    assert isinstance(approved, Ok)
+    assert error_code(licensing.issue_for_account(deps, approved.value)) == (
+        "activation_notice_pending"
+    )
+    issue_activation_notice(env, int(account.id))
+    assert isinstance(licensing.issue_for_account(deps, approved.value), Ok)
     assert "account_verified" in audit_actions(deps, account)
 
 
-def test_pass_before_domain_proof_waits_then_domain_proof_approves(
+def test_pass_before_domain_proof_waits_then_domain_proof_pends(
     tmp_path: Path,
 ) -> None:
     env = make_service_env(tmp_path)
@@ -112,7 +129,7 @@ def test_pass_before_domain_proof_waits_then_domain_proof_approves(
     env.dns.add(txt_name(account), txt_value(account))
     result = account_cases.verify_domain(deps, must_account(deps, account.id))
     assert isinstance(result, Ok)
-    assert result.value.account.status is AccountStatus.APPROVED
+    assert result.value.account.status is AccountStatus.PENDING_REVIEW
 
 
 def test_pass_with_name_mismatch_goes_to_human_review(tmp_path: Path) -> None:
@@ -176,7 +193,7 @@ def test_same_identity_fingerprint_on_second_account_is_duplicate(
         details=ScriptedIdentityDetails(identity_fingerprint="fake-doc-hash-1"),
     )
     assert isinstance(identity.record_identity_outcome(deps, passed), Ok)
-    assert must_account(deps, first.id).status is AccountStatus.APPROVED
+    assert must_account(deps, first.id).status is AccountStatus.PENDING_REVIEW
     second_id = started_session_id(deps, second)
     again = fake.script_outcome(
         second_id,
@@ -187,7 +204,7 @@ def test_same_identity_fingerprint_on_second_account_is_duplicate(
     stored = must_account(deps, second.id)
     assert stored.status is HUMAN
     assert stored.duplicate_identity is True
-    assert must_account(deps, first.id).status is AccountStatus.APPROVED
+    assert must_account(deps, first.id).status is AccountStatus.PENDING_REVIEW
 
 
 def test_human_review_approve_and_reject_to_permanent_ban(tmp_path: Path) -> None:
@@ -211,9 +228,11 @@ def test_human_review_approve_needs_no_uploaded_documents(tmp_path: Path) -> Non
     env = make_service_env(tmp_path)
     account = seeded_account(env, HUMAN, "asha@asha-traders.example")
     deps, _fake = enabled_deps(env)
+    sign_checklist(env, int(account.id))
     approved = review.decide_review(deps, account.id, True, "checked in provider")
     assert isinstance(approved, Ok)
     assert approved.value.status is AccountStatus.APPROVED
+    issue_activation_notice(env, int(account.id))
     assert isinstance(licensing.issue_for_account(deps, approved.value), Ok)
     assert "review_approved" in audit_actions(deps, account)
 
@@ -341,6 +360,7 @@ def test_document_retention_purge_only_for_decided_accounts(
     deps, _fake = enabled_deps(env)
     upload(deps, decided, (DocumentKind.GOVERNMENT_ID,))
     upload(deps, pending, (DocumentKind.GOVERNMENT_ID,))
+    sign_checklist(env, int(decided.id))
     assert isinstance(review.decide_review(deps, decided.id, True, "checked"), Ok)
     env.clock.value = START + timedelta(days=31)
     purged = review.purge_expired_documents(deps)
@@ -358,16 +378,17 @@ def test_grey_zone_failures_also_exhaust_into_human_review(tmp_path: Path) -> No
     for _ in range(3):
         fail_attempt(deps, fake, account)
     assert must_account(deps, account.id).status is HUMAN
+    sign_checklist(env, int(account.id))
     approved = review.decide_review(deps, account.id, True, "manual check passed")
     assert isinstance(approved, Ok)
 
 
-def test_flag_off_evaluate_still_auto_approves(tmp_path: Path) -> None:
+def test_flag_off_evaluate_waits_for_checklist(tmp_path: Path) -> None:
     env = make_service_env(tmp_path)
     account = seeded_account(
         env, AccountStatus.PENDING_EMAIL, "asha@asha-traders.example"
     )
     result = account_cases.evaluate(env.deps, account)
     assert isinstance(result, Ok)
-    assert result.value.account.status is AccountStatus.APPROVED
+    assert result.value.account.status is AccountStatus.PENDING_REVIEW
     assert replace(env.deps.config).identity_check_enabled is False

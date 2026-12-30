@@ -10,6 +10,7 @@ from service.config import (
     environment_mapping,
     settings_from_mapping,
 )
+from service.domain.activation import ActivationNotice, ChecklistEntry, ChecklistItem
 from service.domain.records import (
     Account,
     AccountStatus,
@@ -20,7 +21,7 @@ from service.domain.records import (
 )
 from service.infra.db import ServiceDatabase
 from service.infra.repositories import AccountRepository
-from service.infra.repositories_records import AuditRepository
+from service.infra.repositories_records import ActivationRepository, AuditRepository
 
 DEMO_EMAIL = "demo@demo.example.com"
 DEMO_DOMAIN = "demo.example.com"
@@ -81,7 +82,16 @@ def seed_demo_account(settings: ServiceSettings) -> Account:
     accounts.set_email_verified(account_id, now)
     accounts.set_domain_verified(account_id, now)
     accounts.set_risk(account_id, 0, "local_demo_seed", now)
+    activation = ActivationRepository(database)
+    for item in ChecklistItem:
+        activation.save_checklist_entry(
+            ChecklistEntry(account_id, item, "local demo seed", "local_demo_seed", now)
+        )
     accounts.set_status(account_id, AccountStatus.APPROVED, "local_demo_seed", now)
+    if activation.notice_for(account_id) is None:
+        activation.save_notice(
+            ActivationNotice(account_id, "local-demo-seed", "local_demo_seed", now)
+        )
     audit.append(
         AuditRecord(account_id, now, "local_demo_seed", "demo_seeded", "localhost only")
     )

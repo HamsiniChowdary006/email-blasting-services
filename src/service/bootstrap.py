@@ -27,6 +27,7 @@ from service.infra.repositories import (
     OtpRepository,
 )
 from service.infra.repositories_records import (
+    ActivationRepository,
     AuditRepository,
     IdentitySessionRepository,
     LicenseRepository,
@@ -73,6 +74,7 @@ def build_service(
         rate_limiter=SingleProcessRateLimiter(clock),
         config=config,
         identity_sessions=IdentitySessionRepository(database),
+        activation=ActivationRepository(database),
         identity_provider=identity_provider_from_config(config, clock),
     )
     return BuiltService(create_app(deps), deps, database)

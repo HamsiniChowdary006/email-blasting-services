@@ -24,7 +24,13 @@ from tests.fakes.desktop_e2e import (
     verify_code,
 )
 from tests.fakes.http_client import HttpClient, RunningServer, csrf_token
-from tests.fakes.service_env import JsonClient, make_service_env, running_client
+from tests.fakes.service_env import (
+    JsonClient,
+    issue_activation_notice,
+    make_service_env,
+    running_client,
+    sign_checklist,
+)
 from tests.fakes.system import FakeClock
 
 from mailer.application.sending import tick
@@ -120,6 +126,7 @@ def test_grey_zone_documents_admin_approve_then_license(tmp_path: Path) -> None:
             accounts = queue.body["queue"]
             assert isinstance(accounts, list) and len(accounts) == 1
             account_id = accounts[0]["account_id"]
+            sign_checklist(service, int(account_id))
             approved = admin.request(
                 "POST",
                 f"/admin/accounts/{account_id}/review",
@@ -127,6 +134,7 @@ def test_grey_zone_documents_admin_approve_then_license(tmp_path: Path) -> None:
                 headers,
             )
             assert approved.status == HTTP_OK, approved.body
+            issue_activation_notice(service, int(account_id))
             page = client.request("GET", "/setup")
             checked = client.request(
                 "POST", "/setup/check", {"csrf_token": csrf_token(page.body)}
