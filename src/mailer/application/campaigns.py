@@ -7,7 +7,17 @@ from mailer.application.campaign_screening import (
     screening_violations,
 )
 from mailer.application.campaigns_dashboard import (
+    audit_rejected_upload,
+    upload_audit_detail,
+)
+from mailer.application.campaigns_dashboard import (
     campaign_counts as campaign_counts,
+)
+from mailer.application.campaigns_dashboard import (
+    campaigns_export as campaigns_export,
+)
+from mailer.application.campaigns_dashboard import (
+    contacts_export as contacts_export,
 )
 from mailer.application.campaigns_dashboard import (
     current_draft as current_draft,
@@ -173,6 +183,7 @@ def upload_list(
     request = ImportRequest(filename, data, deps.limits)
     result = import_recipients(request, deps.readers, deps.suppressions)
     if isinstance(result, Err):
+        audit_rejected_upload(deps, filename, data, result.error.kind.value)
         return result
     report = result.value
     now = deps.clock.now()
@@ -195,6 +206,7 @@ def upload_list(
             "client",
             "list_uploaded",
             {
+                **upload_audit_detail(filename, data, ""),
                 "campaign_id": str(int(campaign_id)),
                 "kept": str(len(report.kept)),
                 "skipped": str(len(report.skipped)),

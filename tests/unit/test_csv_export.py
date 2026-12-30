@@ -1,8 +1,17 @@
 from datetime import UTC, datetime
 
 from mailer.domain.import_types import SkippedRow, SkipReason
-from mailer.domain.records import Suppression, SuppressionReason
-from mailer.domain.values import EmailAddress
+from mailer.domain.records import (
+    Campaign,
+    CampaignExportRow,
+    CampaignStatus,
+    ListType,
+    NewRecipient,
+    Suppression,
+    SuppressionReason,
+)
+from mailer.domain.states import RecipientStatus
+from mailer.domain.values import CampaignId, EmailAddress
 from mailer.infra.files.csv_export import CsvExporter
 
 CREATED = datetime(2026, 12, 8, 12, 30, tzinfo=UTC)
@@ -95,4 +104,51 @@ def test_example_csv_has_header_and_two_sample_rows() -> None:
         "email,first_name,last_name,company,list_type\n"
         "jane@example.com,Jane,Doe,Acme,cold\n"
         "bob@example.com,Bob,Smith,Globex,opt_in\n"
+    )
+
+
+def test_contacts_csv_is_reimportable_and_neutralizes_formulas() -> None:
+    rows = (
+        NewRecipient(
+            EmailAddress("jane@example.com"), ListType.COLD, "Jane", "Doe", "=Acme"
+        ),
+        NewRecipient(
+            EmailAddress("bob@example.org"), ListType.OPT_IN, "Bob", "Smith", "Globex"
+        ),
+    )
+
+    assert CsvExporter().contacts_csv(rows) == (
+        "email,first_name,last_name,company,list_type\n"
+        "jane@example.com,Jane,Doe,'=Acme,cold\n"
+        "bob@example.org,Bob,Smith,Globex,opt_in\n"
+    )
+    assert CsvExporter().contacts_csv(()) == (
+        "email,first_name,last_name,company,list_type\n"
+    )
+
+
+def test_campaigns_csv_has_campaign_and_outcome_columns() -> None:
+    campaign = Campaign(
+        CampaignId(7),
+        CREATED,
+        "December list",
+        "december.csv",
+        "Following up",
+        "Hello",
+        CampaignStatus.COMPLETED,
+        3,
+    )
+    rows = (
+        CampaignExportRow(
+            campaign,
+            {RecipientStatus.SENT: 2, RecipientStatus.SUPPRESSED: 1},
+        ),
+    )
+
+    assert CsvExporter().campaigns_csv(rows) == (
+        "campaign_id,name,created_at,status,source_filename,subject,total,"
+        "pending,scheduled,sending,sent,suppressed,cancelled,failed,"
+        "needs_review,bounced,complained\n"
+        "7,December list,2026-12-08T12:30:00+00:00,completed,december.csv,"
+        "Following up,3,0,0,0,2,1,0,0,0,0,0\n"
     )

@@ -199,3 +199,29 @@ def test_page_without_legal_links_fails(tmp_path: Path) -> None:
 
     assert any("terms of use" in failure for failure in failures)
     assert any("privacy notice" in failure for failure in failures)
+
+
+def test_terms_material_breach_clause_removal_fails(tmp_path: Path) -> None:
+    root = copied_site(tmp_path)
+    terms = root / "site" / "terms.html"
+    terms.write_text(
+        terms.read_text(encoding="utf-8").replace("material breach", "a problem"),
+        encoding="utf-8",
+    )
+
+    failures = download_site.check(root)
+
+    assert any("terms.html" in failure for failure in failures)
+
+
+def test_privacy_log_retention_clause_removal_fails(tmp_path: Path) -> None:
+    root = copied_site(tmp_path)
+    privacy = root / "site" / "privacy.html"
+    privacy.write_text(
+        privacy.read_text(encoding="utf-8").replace("24 months", "a while"),
+        encoding="utf-8",
+    )
+
+    failures = download_site.check(root)
+
+    assert any("privacy.html" in failure for failure in failures)

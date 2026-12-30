@@ -238,6 +238,7 @@ All settings come from environment variables, parsed into one typed immutable ob
 | Session | 60 minutes idle, 8 hours absolute |
 | Guard | at least 50 sends; pause at bounce rate of 5 percent or complaint rate of 0.1 percent |
 | Recipient data retention | 90 days after campaign completion; suppressions kept forever |
+| Audit log retention | 24 months, pruned on append in both the desktop and service audit repositories (`domain/retention.py`); upload and export events are audit-logged without recipient addresses |
 | Backups | daily, keep 14 |
 
 These are product choices, not provider-documented limits; they can be tuned without code changes where marked configurable.

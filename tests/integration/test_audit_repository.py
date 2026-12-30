@@ -105,3 +105,21 @@ def repository_for(tmp_path: Path) -> tuple[Database, AuditRepository]:
         datetime(2026, 1, 1, tzinfo=UTC),
     )
     return database, SqliteAuditRepository(database)
+
+
+def test_audit_repository_prunes_entries_older_than_24_months_on_append(
+    tmp_path: Path,
+) -> None:
+    database, repository = repository_for(tmp_path)
+    old = datetime(2024, 12, 29, 12, tzinfo=UTC)
+    boundary = datetime(2024, 12, 30, 12, tzinfo=UTC)
+    now = datetime(2026, 12, 30, 12, tzinfo=UTC)
+    try:
+        repository.append(old, "client", "too_old", {})
+        repository.append(boundary, "client", "exactly_24_months", {})
+        repository.append(now, "client", "current", {})
+        actions = tuple(entry.action for entry in repository.recent(10))
+    finally:
+        database.close()
+
+    assert actions == ("current", "exactly_24_months")

@@ -64,7 +64,7 @@ IDs are used by tests and the feature map. Defaults and numbers live in `ARCHITE
 
 ### Compliance and reputation
 - **F-06 Unsubscribe.** Every email has a visible unsubscribe link and standard one-click unsubscribe headers. The recipient's page confirms in one step, no login. Unsubscribed addresses are never emailed again, in any campaign, ever. Suppression is checked at upload and again at the moment of sending.
-- **F-07 Suppression list view.** The client can view and export the suppression list. Removing an address is not possible in the app (re-adding requires the developer), to prevent accidental re-mailing.
+- **F-07 Suppression list view.** The client can view and export the suppression list. Removing an address is not possible in the app (re-adding requires the developer), to prevent accidental re-mailing. The dashboard also exports every uploaded contact (deduplicated, re-importable CSV) and a campaigns record (status and outcome counts), so the 30-day post-termination export promised in the terms can be exercised in the app; exports and uploads (accepted and rejected) are audit-logged, and audit logs are retained 24 months.
 - **F-12 Automatic bounce and complaint handling [v1.1].** Hard bounces and spam complaints reported by the mail provider are added to the suppression list automatically.
 - **F-13 Auto-pause guard.** If recorded bounce or complaint rates cross thresholds (bounce above 5%, complaint above 0.1%, after at least 50 outcomes in a rolling 7-day window), sending pauses itself, shows a banner explaining why, and writes an audit entry. Only the client's explicit resume continues it, and the window restarts at that resume (ADR-21).
 
