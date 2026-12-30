@@ -200,6 +200,12 @@ class SessionRecord:
 
 
 @dataclass(frozen=True)
+class CampaignExportRow:
+    campaign: Campaign
+    counts: Mapping[RecipientStatus, int]
+
+
+@dataclass(frozen=True)
 class AuditEntry:
     id: int
     at: datetime
