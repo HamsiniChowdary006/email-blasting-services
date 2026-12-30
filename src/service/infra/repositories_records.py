@@ -1,5 +1,6 @@
 from datetime import datetime
 
+from mailer.domain.retention import audit_log_cutoff
 from service.domain.activation import ActivationNotice, ChecklistEntry, ChecklistItem
 from service.domain.identity import (
     IdentityAttempt,
@@ -32,6 +33,10 @@ class AuditRepository:
     def append(self, record: AuditRecord) -> None:
         account_id = record.account_id
         with self.database.transaction():
+            self.database.connection.execute(
+                "DELETE FROM audit_log WHERE at < ?",
+                (stamp(audit_log_cutoff(record.at)),),
+            )
             self.database.connection.execute(
                 "INSERT INTO audit_log(account_id, at, actor, action, detail) "
                 "VALUES (?, ?, ?, ?, ?)",

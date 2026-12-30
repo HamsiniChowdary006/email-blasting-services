@@ -584,6 +584,51 @@ Reviewer and support rules:
   `site/privacy.html` and `site/verification.html`; `make check`
   rejects review-mechanics language on the site.
 
+### 16.1 Review SOP, outcome reasons and log retention
+
+For every account needing additional verification or review, work this
+list in order and record the outcome in the admin audit log:
+
+1. Completeness: identity result, business registration, authorisation
+   to act for the business, domain proof, AWS account name, list source
+   and consent records, sample email with subject, landing page and
+   forms, and a working reply mailbox are all present.
+2. Consistency: legal name matches across the identity document, the
+   signed declaration (real legal name, e-sign audit certificate
+   received) and the AWS account; business name, domain and sender
+   identity agree; any mismatch is corrected or authorised and
+   evidenced by the applicant before approval.
+3. Independent verification: check the business against public
+   registries and records, and verify contact details obtained
+   independently of the applicant, not only details the applicant
+   supplied. Branding of any third party (government, postal service,
+   courier, other organisation) needs written authorisation on file
+   before the account is approved.
+4. Timing: decide within 7 business days of a complete submission. If
+   the submission is incomplete or inconsistent, send one cure notice
+   naming what is missing and allow 14 calendar days; sending stays
+   locked and the 7-business-day clock runs from completeness.
+5. Outcome notice: tell the applicant the outcome in writing with the
+   reason category only (incomplete information, inconsistent details,
+   identity or name mismatch, business or domain authority not shown,
+   list source or consent not shown, sample content or branding not
+   authorised, AWS account mismatch, suspected fraud or
+   impersonation). Never disclose detection methods, thresholds, or
+   that a person reviewed the account; the terms promise the reason
+   category, not the mechanics.
+6. Evidence: keep the checklist result, decision, reason category and
+   reviewer in the audit log. Uploaded documents follow the 30-day
+   purge above; audit logs (account, verification, upload and campaign
+   events on the service and in the desktop app) are pruned in code to
+   24 months on every append (`mailer.domain.retention`), so no manual
+   log deletion is needed. The permanent-ban fingerprint is not an
+   audit log and is kept to enforce the ban.
+7. Data export and account end: contacts, campaigns and the suppression
+   list export from the desktop dashboard ("Your data") and the
+   suppression page. After an account ends the customer has 30 days to
+   export; then account data may be deleted subject to the 24-month
+   log retention and the permanent-ban record.
+
 ## 17. Account service database (Postgres / Supabase)
 
 By default the account service uses a local SQLite file
