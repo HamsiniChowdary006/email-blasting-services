@@ -61,7 +61,7 @@ def fetch_doh_json(url: str) -> dict[str, object] | None:
     try:
         with urllib.request.urlopen(request, timeout=HTTP_TIMEOUT_SECONDS) as resp:
             parsed: object = json.loads(resp.read(DOH_MAX_BYTES).decode())
-    except (urllib.error.URLError, OSError, ValueError):
+    except (urllib.error.URLError, OSError, ValueError, RecursionError):
         return None
     return parsed if isinstance(parsed, dict) else None
 

@@ -37,7 +37,12 @@ class FileSecretStore:
             return {}
         try:
             parsed: object = json.loads(self._path.read_text(encoding="utf-8"))
-        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+        except (
+            OSError,
+            UnicodeDecodeError,
+            json.JSONDecodeError,
+            RecursionError,
+        ) as error:
             raise ProgrammerError(
                 "Secret store file is unreadable; restore it or delete it and "
                 "enter the secret again in Settings."

@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 from mailer.domain.errors import Err, Ok, Result
 from mailer.domain.values import email_address, valid_domain
 from service.application.activation import approve_if_identity_passed
+from service.application.otp_limits import otp_send_rate_limited
 from service.application.types import (
     Evaluation,
     Failure,
@@ -109,12 +110,18 @@ def request_login_otp(
     account = deps.accounts.get_by_email(email.strip().lower())
     if account is None:
         return Ok(None)
-    return send_otp(deps, account, deps.clock.now())
+    delivered = send_otp(deps, account, deps.clock.now())
+    if isinstance(delivered, Err):
+        return Ok(None)
+    return delivered
 
 
 def send_otp(
     deps: ServiceDeps, account: Account, now: datetime
 ) -> Result[str | None, Failure]:
+    limited = otp_send_rate_limited(deps, account)
+    if limited is not None:
+        return limited
     code = deps.secrets.numeric_code(deps.config.otp_digits)
     expiry = now + timedelta(minutes=deps.config.otp_expiry_minutes)
     deps.otps.create(
@@ -151,7 +158,13 @@ def verify_login_otp(
     account = deps.accounts.get_by_email(email.strip().lower())
     if account is None:
         return failure(FailureKind.INVALID_CODE, "invalid_code", "Incorrect code.")
-    return verify_account_otp(deps, account, code)
+    result = verify_account_otp(deps, account, code)
+    if isinstance(result, Err) and result.error.code in (
+        "no_challenge",
+        "code_expired",
+    ):
+        return failure(FailureKind.INVALID_CODE, "invalid_code", "Incorrect code.")
+    return result
 
 
 def otp_verify_rate_limited(deps: ServiceDeps, ip: str) -> Err[Failure] | None:
@@ -348,7 +361,7 @@ def authenticate_account(
 ) -> Result[Account, Failure]:
     account = deps.accounts.get(account_id)
     if account is None:
-        return failure(FailureKind.NOT_FOUND, "account_not_found", "No such account.")
+        return failure(FailureKind.UNAUTHORIZED, "bad_account_token", "Bad token.")
     if not token or not hmac.compare_digest(
         token_hash(token), account.account_token_hash
     ):

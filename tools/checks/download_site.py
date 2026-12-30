@@ -217,10 +217,10 @@ def check_config(config_source: str, manifest: dict[str, object]) -> list[str]:
             f"{CONFIG_RELATIVE}:1: Set the support email to help@{domain} "
             "instead; that is the monitored support mailbox."
         )
-    if not config_value(config_source, "downloadBaseUrl").endswith(domain):
+    if config_value(config_source, "downloadBaseUrl") != f"https://downloads.{domain}":
         failures.append(
-            f"{CONFIG_RELATIVE}:1: Derive the download base URL from the one "
-            "domain constant instead."
+            f"{CONFIG_RELATIVE}:1: Set the download base URL to exactly "
+            f"https://downloads.{domain} instead."
         )
     failures.extend(check_launch_gate(config_source, domain, manifest))
     return failures
@@ -370,7 +370,13 @@ def check_assets(root: Path) -> list[str]:
         marker_failures(
             "site/_headers",
             headers,
-            ("Content-Security-Policy: default-src 'self'", "nosniff"),
+            (
+                "Content-Security-Policy: default-src 'self'",
+                "object-src 'none'",
+                "Strict-Transport-Security: max-age=",
+                "Permissions-Policy: camera=()",
+                "nosniff",
+            ),
             "header",
         )
     )

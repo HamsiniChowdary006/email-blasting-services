@@ -1,5 +1,6 @@
 from enum import Enum
 from typing import Callable
+from urllib.parse import urlsplit
 
 from starlette.responses import Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -46,26 +47,84 @@ def apply_security_headers(response: Response, cookie_secure: bool) -> None:
 
 
 class SecurityHeadersMiddleware:
-    def __init__(self, app: ASGIApp, cookie_secure: bool) -> None:
+    def __init__(
+        self,
+        app: ASGIApp,
+        cookie_secure: bool,
+        no_store_prefixes: tuple[str, ...] = (),
+    ) -> None:
         self._app = app
         self._headers = tuple(
             (name.lower().encode("latin-1"), value.encode("latin-1"))
             for name, value in security_headers(cookie_secure)
         )
+        self._no_store_prefixes = no_store_prefixes
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             await self._app(scope, receive, send)
             return
+        path = str(scope.get("path", ""))
+        no_store = (
+            path.startswith(self._no_store_prefixes)
+            if self._no_store_prefixes
+            else False
+        )
 
         async def send_with_headers(message: Message) -> None:
             if message["type"] == "http.response.start":
                 headers: list[tuple[bytes, bytes]] = list(message.get("headers", []))
                 headers.extend(self._headers)
+                if no_store and not any(
+                    name.lower() == b"cache-control" for name, _value in headers
+                ):
+                    headers.append((b"cache-control", b"no-store"))
                 message = {**message, "headers": headers}
             await send(message)
 
         await self._app(scope, receive, send_with_headers)
+
+
+LOCAL_HOSTS = frozenset({"127.0.0.1", "localhost"})
+HTTP_FORBIDDEN = 403
+
+
+def local_host_allowed(host_header: str) -> bool:
+    host = host_header.strip().lower()
+    if host.startswith("["):
+        return False
+    name = host.rpartition(":")[0] if ":" in host else host
+    return name in LOCAL_HOSTS
+
+
+def local_origin_allowed(origin: str) -> bool:
+    if not origin:
+        return True
+    parsed = urlsplit(origin)
+    return parsed.scheme == "http" and parsed.hostname in LOCAL_HOSTS
+
+
+class LocalHostMiddleware:
+    def __init__(self, app: ASGIApp) -> None:
+        self._app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self._app(scope, receive, send)
+            return
+        headers = {
+            name.lower().decode("latin-1"): value.decode("latin-1")
+            for name, value in scope.get("headers", [])
+        }
+        method = str(scope.get("method", ""))
+        origin_ok = method not in BODY_METHODS or local_origin_allowed(
+            headers.get("origin", "")
+        )
+        if not local_host_allowed(headers.get("host", "")) or not origin_ok:
+            response = Response("Forbidden", status_code=HTTP_FORBIDDEN)
+            await response(scope, receive, send)
+            return
+        await self._app(scope, receive, send)
 
 
 def body_limit_for(method: str, path: str) -> int | None:

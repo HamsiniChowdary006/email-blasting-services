@@ -146,7 +146,12 @@ class DpapiSecretStore:
             return {}
         try:
             parsed: object = json.loads(self._path.read_text(encoding="utf-8"))
-        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+        except (
+            OSError,
+            UnicodeDecodeError,
+            json.JSONDecodeError,
+            RecursionError,
+        ) as error:
             raise ProgrammerError(UNREADABLE) from error
         if not isinstance(parsed, dict) or not all(
             isinstance(key, str) and isinstance(value, str)

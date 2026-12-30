@@ -41,8 +41,8 @@ class OtpMailIdentity:
     expiry_minutes: int
 
 
-def otp_subject(product_name: str, code: str) -> str:
-    return f"{product_name} verification code: {code}"
+def otp_subject(product_name: str) -> str:
+    return f"{product_name} verification code"
 
 
 def otp_body(product_name: str, code: str, expiry_minutes: int) -> str:
@@ -114,7 +114,7 @@ class ResendOtpMailer:
         payload = {
             "from": self._identity.from_address,
             "to": [email],
-            "subject": otp_subject(self._identity.product_name, code),
+            "subject": otp_subject(self._identity.product_name),
             "text": otp_body(
                 self._identity.product_name, code, self._identity.expiry_minutes
             ),
@@ -143,7 +143,7 @@ def read_error_body(error: urllib.error.HTTPError) -> bytes:
 def resend_error_detail(body: bytes) -> str:
     try:
         parsed: object = json.loads(body.decode("utf-8"))
-    except (UnicodeDecodeError, ValueError):
+    except (UnicodeDecodeError, ValueError, RecursionError):
         return ""
     if not isinstance(parsed, dict):
         return ""
@@ -232,7 +232,7 @@ class SesOtpMailer:
     def _content(self, code: str) -> OtpSesContent:
         return {
             "Simple": {
-                "Subject": {"Data": otp_subject(self._identity.product_name, code)},
+                "Subject": {"Data": otp_subject(self._identity.product_name)},
                 "Body": {
                     "Text": {
                         "Data": otp_body(

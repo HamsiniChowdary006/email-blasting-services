@@ -45,6 +45,10 @@ class ServiceConfig:
     license_account_limit: int = 60
     license_window_seconds: int = 3600
     max_document_bytes: int = 10 * 1024 * 1024
+    max_documents_per_kind: int = 3
+    max_document_total_bytes: int = 30 * 1024 * 1024
+    otp_account_cooldown_seconds: int = 60
+    otp_account_hourly_limit: int = 5
     domain_verify_limit: int = 10
     evaluate_limit: int = 10
     verification_window_seconds: int = 3600

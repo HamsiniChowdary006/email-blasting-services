@@ -5,6 +5,9 @@ on:
   push:
     tags: ["v*"]
 
+permissions:
+  contents: read
+
 concurrency:
   group: build-windows-${{ github.ref }}
   cancel-in-progress: false

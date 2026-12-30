@@ -17,6 +17,12 @@ MAX_LICENSE_LIFETIME = timedelta(hours=48)
 DEFAULT_LICENSE_LIFETIME = timedelta(hours=48)
 TOKEN_PARTS = 3
 HEADER = {"alg": "EdDSA", "typ": "JWT"}
+MAX_TOKEN_LENGTH = 4096
+MIN_TIMESTAMP = 0
+MAX_TIMESTAMP = 4102444800
+MAX_SUBJECT_LENGTH = 19
+MAX_DOMAIN_LENGTH = 253
+MAX_TOKEN_ID_LENGTH = 128
 
 
 def signing_key(secret: bytes) -> Ed25519PrivateKey:
@@ -62,6 +68,8 @@ def verify_license(
 def verify_with_public_key(
     public_key: bytes, token: str, now: datetime
 ) -> Result[LicenseClaims, str]:
+    if len(token) > MAX_TOKEN_LENGTH:
+        return Err("malformed_token")
     parts = token.split(".")
     if len(parts) != TOKEN_PARTS:
         return Err("malformed_token")
@@ -97,7 +105,7 @@ def claims_problem(claims: LicenseClaims, now: datetime) -> str:
 def decode_claims(body: str) -> LicenseClaims | None:
     try:
         parsed: object = json.loads(decode(body))
-    except (ValueError, UnicodeDecodeError):
+    except (ValueError, UnicodeDecodeError, RecursionError):
         return None
     if not isinstance(parsed, dict):
         return None
@@ -110,11 +118,15 @@ def claims_from(parsed: dict[str, object]) -> LicenseClaims | None:
     issued = parsed.get("iat")
     expires = parsed.get("exp")
     token_id = parsed.get("jti")
-    if not isinstance(subject, str) or not subject.isdigit():
+    if not isinstance(subject, str) or not isinstance(domain, str):
         return None
-    if not isinstance(domain, str) or not isinstance(token_id, str):
+    if not isinstance(token_id, str):
         return None
-    if not isinstance(issued, int) or not isinstance(expires, int):
+    if isinstance(issued, bool) or not isinstance(issued, int):
+        return None
+    if isinstance(expires, bool) or not isinstance(expires, int):
+        return None
+    if not claims_within_bounds(subject, domain, token_id, issued, expires):
         return None
     return LicenseClaims(
         AccountId(int(subject)),
@@ -122,6 +134,21 @@ def claims_from(parsed: dict[str, object]) -> LicenseClaims | None:
         datetime.fromtimestamp(issued, UTC),
         datetime.fromtimestamp(expires, UTC),
         token_id,
+    )
+
+
+def claims_within_bounds(
+    subject: str, domain: str, token_id: str, issued: int, expires: int
+) -> bool:
+    return (
+        subject.isdigit()
+        and len(subject) <= MAX_SUBJECT_LENGTH
+        and bool(domain)
+        and len(domain) <= MAX_DOMAIN_LENGTH
+        and bool(token_id)
+        and len(token_id) <= MAX_TOKEN_ID_LENGTH
+        and MIN_TIMESTAMP <= issued <= MAX_TIMESTAMP
+        and MIN_TIMESTAMP <= expires <= MAX_TIMESTAMP
     )
 
 

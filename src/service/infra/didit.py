@@ -124,7 +124,7 @@ def decision_map(payload: Mapping[str, object]) -> Mapping[str, object]:
 def parse_object(raw: bytes) -> dict[str, object] | None:
     try:
         parsed: object = json.loads(raw.decode("utf-8"))
-    except (UnicodeDecodeError, ValueError):
+    except (UnicodeDecodeError, ValueError, RecursionError):
         return None
     if not isinstance(parsed, dict):
         return None

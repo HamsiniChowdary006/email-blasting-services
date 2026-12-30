@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 from mailer.domain.errors import Err, Ok, Result
 from service.application import activation
 from service.application.accounts import audit, failure, must_get
+from service.application.document_quota import document_quota_failure
 from service.application.identity import (
     current_identity_session,
     required_document_kinds,
@@ -146,7 +147,7 @@ def validate_upload(
         )
     if not upload.filename.strip():
         return failure(FailureKind.VALIDATION, "bad_filename", "Filename required.")
-    return None
+    return document_quota_failure(deps, account, upload.kind, len(upload.content))
 
 
 def safe_filename(filename: str) -> str:

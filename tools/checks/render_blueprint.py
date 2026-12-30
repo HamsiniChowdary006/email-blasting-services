@@ -54,6 +54,7 @@ EXPECTED_HEADERS = frozenset(
         "X-Content-Type-Options",
         "X-Frame-Options",
         "Permissions-Policy",
+        "Strict-Transport-Security",
     }
 )
 EXPECTED_PACKAGE_DATA = {
@@ -193,11 +194,24 @@ def static_failures(root: Path, service: dict[str, object]) -> list[str]:
     failures = field_failures(service, EXPECTED_STATIC_FIELDS, "download site")
     if not service.get("buildCommand"):
         failures.append(failure("Give the download site a buildCommand instead."))
-    names = {entry.get("name", "") for entry in entries(service, "headers")}
+    headers = {
+        entry.get("name", ""): entry.get("value", "")
+        for entry in entries(service, "headers")
+    }
     failures += [
         failure(f"Serve the {name} header from the download site instead.")
-        for name in sorted(EXPECTED_HEADERS - names)
+        for name in sorted(EXPECTED_HEADERS - set(headers))
     ]
+    if "object-src 'none'" not in headers.get("Content-Security-Policy", ""):
+        failures.append(
+            failure("Keep object-src 'none' in the download site CSP instead.")
+        )
+    if not headers.get("Strict-Transport-Security", "").startswith("max-age="):
+        failures.append(
+            failure("Serve Strict-Transport-Security with max-age instead.")
+        )
+    if "camera=()" not in headers.get("Permissions-Policy", ""):
+        failures.append(failure("Keep the restrictive Permissions-Policy instead."))
     if not (root / "site" / "index.html").exists():
         failures.append(
             failure("Publish ./site only while site/index.html exists instead.")

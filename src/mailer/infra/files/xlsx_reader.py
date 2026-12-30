@@ -29,6 +29,8 @@ class WorkbookLike(Protocol):
 
 MAX_ARCHIVE_ENTRIES = 200
 MAX_UNCOMPRESSED_BYTES = 32 * 1024 * 1024
+MAX_COLUMNS = 64
+MAX_SCANNED_SLACK_ROWS = 1000
 
 UNREADABLE_ERRORS = (
     exceptions.InvalidFileException,
@@ -73,7 +75,10 @@ def table_from_rows(
     rows: list[RawRow] = []
     cell_cap = max(1000, limits.max_field_length + 1)
     for index, sheet_row in enumerate(sheet_rows):
-        cells = tuple(cell_text(value)[:cell_cap] for value in sheet_row)
+        scanned = scanned_cells(index, sheet_row, limits, cell_cap)
+        if isinstance(scanned, Err):
+            return scanned
+        cells = scanned.value
         if not any(cell.strip() for cell in cells):
             continue
         if headers is None:
@@ -85,6 +90,19 @@ def table_from_rows(
     if headers is None:
         return Err(ImportFailure.empty_file())
     return Ok(RawTable(headers, tuple(rows)))
+
+
+def scanned_cells(
+    index: int,
+    sheet_row: tuple[object, ...],
+    limits: ImportLimits,
+    cell_cap: int,
+) -> Result[tuple[str, ...], ImportFailure]:
+    if index >= limits.max_rows + MAX_SCANNED_SLACK_ROWS:
+        return Err(ImportFailure.too_many_rows())
+    if len(sheet_row) > MAX_COLUMNS:
+        return Err(ImportFailure.unreadable())
+    return Ok(tuple(cell_text(value)[:cell_cap] for value in sheet_row))
 
 
 def cell_text(value: object) -> str:

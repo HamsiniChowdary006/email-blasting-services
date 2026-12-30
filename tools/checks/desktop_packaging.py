@@ -9,6 +9,7 @@ REQUIRED_DATAS = (
     ("mailer/infra/db/migrations", "src/mailer/infra/db/migrations"),
 )
 WORKFLOW_REQUIREMENTS = (
+    "permissions:\n  contents: read",
     "runs-on: windows-latest",
     "packaging/claims-mailer.spec",
     "packaging\\claims-mailer.iss",
@@ -100,12 +101,25 @@ def check_workflow(root: Path) -> list[str]:
             f"{staged}:1: Install PyInstaller from the pinned build extra instead."
         )
     live = root / ".github" / "workflows" / "build-windows.yml"
-    if live.exists() and live.read_text(encoding="utf-8") != source:
-        failures.append(
-            ".github/workflows/build-windows.yml:1: Keep the live Windows "
-            "workflow identical to packaging/build-windows.yml instead."
-        )
+    if live.exists():
+        live_source = live.read_text(encoding="utf-8")
+        if without_permissions(live_source) != without_permissions(source):
+            failures.append(
+                ".github/workflows/build-windows.yml:1: Keep the live Windows "
+                "workflow identical to packaging/build-windows.yml instead."
+            )
+        if "permissions:" in live_source and (
+            "permissions:\n  contents: read" not in live_source
+        ):
+            failures.append(
+                ".github/workflows/build-windows.yml:1: Keep workflow "
+                "permissions at contents: read instead."
+            )
     return failures
+
+
+def without_permissions(source: str) -> str:
+    return source.replace("permissions:\n  contents: read\n\n", "")
 
 
 def check_installer(root: Path) -> list[str]:

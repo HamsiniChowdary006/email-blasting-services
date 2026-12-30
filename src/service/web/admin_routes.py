@@ -97,7 +97,9 @@ def register_queue(router: APIRouter, deps: ServiceDeps) -> None:
         return JSONResponse({"queue": items})
 
     @router.get("/admin/accounts/{account_id}/documents")
-    async def account_documents(account_id: int, request: Request) -> JSONResponse:
+    async def account_documents(
+        account_id: parsing.BoundedId, request: Request
+    ) -> JSONResponse:
         denied = require_admin(deps, request, csrf=False)
         if denied is not None:
             return denied
@@ -107,7 +109,9 @@ def register_queue(router: APIRouter, deps: ServiceDeps) -> None:
         )
 
     @router.get("/admin/accounts/{account_id}/audit")
-    async def account_audit(account_id: int, request: Request) -> JSONResponse:
+    async def account_audit(
+        account_id: parsing.BoundedId, request: Request
+    ) -> JSONResponse:
         denied = require_admin(deps, request, csrf=False)
         if denied is not None:
             return denied
@@ -120,7 +124,7 @@ def register_queue(router: APIRouter, deps: ServiceDeps) -> None:
 def register_document_view(router: APIRouter, deps: ServiceDeps) -> None:
     @router.get("/admin/accounts/{account_id}/documents/{document_id}")
     async def view_document(
-        account_id: int, document_id: int, request: Request
+        account_id: parsing.BoundedId, document_id: parsing.BoundedId, request: Request
     ) -> Response:
         denied = require_admin(deps, request, csrf=False)
         if denied is not None:
@@ -141,7 +145,7 @@ def register_decisions(router: APIRouter, deps: ServiceDeps) -> None:
 
 def register_review(router: APIRouter, deps: ServiceDeps) -> None:
     @router.post("/admin/accounts/{account_id}/review")
-    async def decide(account_id: int, request: Request) -> JSONResponse:
+    async def decide(account_id: parsing.BoundedId, request: Request) -> JSONResponse:
         ready = await admin_body(deps, request, REVIEW_FIELDS)
         if isinstance(ready, Err):
             return parsing.failure_response(ready.error)
@@ -167,7 +171,7 @@ def register_review(router: APIRouter, deps: ServiceDeps) -> None:
 
 def register_suspend(router: APIRouter, deps: ServiceDeps) -> None:
     @router.post("/admin/accounts/{account_id}/suspend")
-    async def suspend(account_id: int, request: Request) -> JSONResponse:
+    async def suspend(account_id: parsing.BoundedId, request: Request) -> JSONResponse:
         ready = await admin_body(deps, request, NOTE_FIELDS)
         if isinstance(ready, Err):
             return parsing.failure_response(ready.error)
@@ -185,7 +189,9 @@ def register_suspend(router: APIRouter, deps: ServiceDeps) -> None:
 
 def register_reinstate(router: APIRouter, deps: ServiceDeps) -> None:
     @router.post("/admin/accounts/{account_id}/reinstate")
-    async def reinstate(account_id: int, request: Request) -> JSONResponse:
+    async def reinstate(
+        account_id: parsing.BoundedId, request: Request
+    ) -> JSONResponse:
         ready = await admin_body(deps, request, EMPTY_FIELDS)
         if isinstance(ready, Err):
             return parsing.failure_response(ready.error)
@@ -267,7 +273,13 @@ def csrf_token(deps: ServiceDeps, cookie: str) -> str:
 
 
 def admin_signature(deps: ServiceDeps, payload: str) -> str:
-    key = hashlib.sha256(b"account-service:admin:" + deps.config.app_secret).digest()
+    material = (
+        b"account-service:admin:"
+        + deps.config.app_secret
+        + b":"
+        + deps.config.admin_token_hash.encode()
+    )
+    key = hashlib.sha256(material).digest()
     return hmac.new(key, payload.encode(), hashlib.sha256).hexdigest()
 
 
@@ -297,7 +309,9 @@ def register_activation(router: APIRouter, deps: ServiceDeps) -> None:
 
 def register_activation_read(router: APIRouter, deps: ServiceDeps) -> None:
     @router.get("/admin/accounts/{account_id}/activation")
-    async def read_activation(account_id: int, request: Request) -> JSONResponse:
+    async def read_activation(
+        account_id: parsing.BoundedId, request: Request
+    ) -> JSONResponse:
         denied = require_admin(deps, request, csrf=False)
         if denied is not None:
             return denied
@@ -317,7 +331,7 @@ def register_activation_read(router: APIRouter, deps: ServiceDeps) -> None:
 
 def register_checklist(router: APIRouter, deps: ServiceDeps) -> None:
     @router.post("/admin/accounts/{account_id}/checklist")
-    async def sign_off(account_id: int, request: Request) -> JSONResponse:
+    async def sign_off(account_id: parsing.BoundedId, request: Request) -> JSONResponse:
         ready = await admin_body(deps, request, CHECKLIST_FIELDS)
         if isinstance(ready, Err):
             return parsing.failure_response(ready.error)
@@ -359,7 +373,9 @@ def parsed_sign_offs(
 
 def register_notice(router: APIRouter, deps: ServiceDeps) -> None:
     @router.post("/admin/accounts/{account_id}/activation-notice")
-    async def issue_notice(account_id: int, request: Request) -> JSONResponse:
+    async def issue_notice(
+        account_id: parsing.BoundedId, request: Request
+    ) -> JSONResponse:
         ready = await admin_body(deps, request, NOTICE_FIELDS)
         if isinstance(ready, Err):
             return parsing.failure_response(ready.error)

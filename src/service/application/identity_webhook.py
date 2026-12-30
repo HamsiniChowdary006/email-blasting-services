@@ -22,7 +22,8 @@ def handle_didit_webhook(
         )
     verified = verify_webhook_signature(secret, raw_body, headers, deps.clock.now())
     if isinstance(verified, Err):
-        audit_system(deps, "didit_webhook_rejected", verified.error)
+        if deps.rate_limiter.allow("didit-webhook-rejected-audit", 20, 3600):
+            audit_system(deps, "didit_webhook_rejected", verified.error)
         return failure(
             FailureKind.UNAUTHORIZED, "bad_signature", "Signature check failed."
         )
@@ -37,7 +38,8 @@ def process_webhook_event(
 ) -> Result[str, Failure]:
     session = deps.identity_sessions.get_by_provider_session_id(event.session_id)
     if session is None:
-        audit_system(deps, "didit_webhook_unknown_session", event.webhook_type)
+        if deps.rate_limiter.allow("didit-webhook-unknown-audit", 20, 3600):
+            audit_system(deps, "didit_webhook_unknown_session", event.webhook_type)
         return Ok("unknown_session_ignored")
     account = deps.accounts.get(session.account_id)
     expected_name = account.name if account is not None else ""

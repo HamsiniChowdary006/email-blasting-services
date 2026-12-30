@@ -33,6 +33,7 @@ from mailer.web.dashboard_routes import create_dashboard_router
 from mailer.web.rendering import business_name, render_page
 from mailer.web.security import (
     BodyLimitMiddleware,
+    LocalHostMiddleware,
     SecurityHeadersMiddleware,
     apply_security_headers,
 )
@@ -69,6 +70,7 @@ class AppDeps:
     database_ping: Callable[[], bool]
     worker_heartbeat: Callable[[], datetime | None] | None = None
     worker: WorkerHandle | None = None
+    local_only: bool = False
 
 
 def create_app(deps: AppDeps) -> FastAPI:
@@ -104,6 +106,8 @@ def create_app(deps: AppDeps) -> FastAPI:
         BodyLimitMiddleware, company_name=lambda: business_name(deps.user_config)
     )
     app.add_middleware(SecurityHeadersMiddleware, cookie_secure=deps.cookie_secure)
+    if deps.local_only:
+        app.add_middleware(LocalHostMiddleware)
     return app
 
 

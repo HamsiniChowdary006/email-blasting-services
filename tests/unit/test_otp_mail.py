@@ -67,7 +67,7 @@ def test_resend_sends_code_over_https_with_bearer_key() -> None:
     body = json.loads(data.decode())
     assert body["from"] == FROM_ADDRESS
     assert body["to"] == [TO_ADDRESS]
-    assert CODE in body["subject"]
+    assert CODE not in body["subject"]
     assert CODE in body["text"]
     assert "10 minutes" in body["text"]
 
@@ -179,7 +179,7 @@ def test_ses_sends_simple_email_with_code() -> None:
     assert from_address == FROM_ADDRESS
     assert destination == {"ToAddresses": [TO_ADDRESS]}
     simple = content["Simple"]
-    assert CODE in simple["Subject"]["Data"]
+    assert CODE not in simple["Subject"]["Data"]
     assert CODE in simple["Body"]["Text"]["Data"]
     assert "10 minutes" in simple["Body"]["Text"]["Data"]
 

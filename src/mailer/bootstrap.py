@@ -316,6 +316,7 @@ def build_app_runtime(
     database: Database,
     adapters: RuntimeAdapters | None = None,
     worker_enabled: bool = True,
+    local_only: bool = False,
 ) -> AppRuntime:
     chosen = adapters if adapters is not None else RuntimeAdapters()
     clock = chosen.clock if chosen.clock is not None else SystemClock()
@@ -356,14 +357,18 @@ def build_app_runtime(
         database_ping=database.ping,
         worker_heartbeat=heartbeat_for(worker, clock, worker_enabled),
         worker=worker if worker_enabled else None,
+        local_only=local_only,
     )
     return AppRuntime(create_app(app_deps), sending, worker, database)
 
 
 def web_app(
-    settings: Settings, database: Database, adapters: RuntimeAdapters | None = None
+    settings: Settings,
+    database: Database,
+    adapters: RuntimeAdapters | None = None,
+    local_only: bool = False,
 ) -> FastAPI:
-    return build_app_runtime(settings, database, adapters).app
+    return build_app_runtime(settings, database, adapters, local_only=local_only).app
 
 
 HOST = "127.0.0.1"
@@ -375,7 +380,7 @@ def serve(settings: Settings) -> None:
     lock.acquire()
     database = open_database(settings)
     try:
-        uvicorn.run(web_app(settings, database), host=HOST, port=PORT)
+        uvicorn.run(web_app(settings, database, local_only=True), host=HOST, port=PORT)
     finally:
         database.close()
         lock.close()
